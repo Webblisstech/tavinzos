@@ -4,8 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-    <meta name="theme-color" content="#100c0c" media="(prefers-color-scheme: dark)">
+    <meta name="theme-color" content="#0e1a33">
 
     <title>@hasSection('title')@yield('title') · @endif{{ config('app.name', 'Numera') }}</title>
 
@@ -20,365 +19,588 @@
 
     @include('partials.head')
 
+    {{-- Layout styles are self-contained: no Tailwind rebuild needed. --}}
+    <style>
+        :root {
+            --side:      #0e1a33;   /* sidebar navy        */
+            --side-2:    #15254a;   /* sidebar raised      */
+            --side-line: rgba(255,255,255,.08);
+            --side-text: #aab4cc;
+            --accent:    #f26b1d;   /* active / highlights */
+            --accent-2:  #ff8a3d;
+            --bg:        #f4f6fb;   /* page background     */
+            --surface:   #ffffff;
+            --line:      #e7eaf2;
+            --ink:       #0f172a;
+            --muted:     #6b7489;
+            --ease:      cubic-bezier(.2,.7,.2,1);
+        }
+        .dark {
+            --side:      #0a1226;
+            --side-2:    #121c38;
+            --bg:        #0b1020;
+            --surface:   #11182b;
+            --line:      #222a40;
+            --ink:       #e8ebf3;
+            --muted:     #959db3;
+        }
+
+        html, body { height:100%; }
+        body.app-body { margin:0; background:var(--bg); color:var(--ink); }
+        .app-shell { display:flex; height:100vh; height:100dvh; overflow:hidden; }
+
+        /* ── Sidebar ─────────────────────────────────────────── */
+        .app-side {
+            position:fixed; inset:0 auto 0 0; z-index:50; width:272px; display:flex; flex-direction:column;
+            background:var(--side); color:#fff; transform:translateX(-100%);
+            transition:transform .32s var(--ease); box-shadow:none;
+        }
+        .app-side.is-open { transform:none; box-shadow:24px 0 60px -20px rgba(0,0,0,.5); }
+        @media (min-width:1024px) {
+            .app-side { position:static; transform:none; flex-shrink:0; }
+        }
+        .app-side-top { display:flex; align-items:center; justify-content:space-between; height:76px; padding:0 20px; flex-shrink:0; }
+        .app-logo, .app-logo * { color:#fff !important; }
+        .app-icon-btn {
+            display:grid; place-items:center; width:38px; height:38px; border:0; border-radius:12px;
+            background:transparent; color:inherit; cursor:pointer; transition:background .2s;
+        }
+        .app-side .app-icon-btn:hover { background:var(--side-line); }
+
+        .app-wallet {
+            position:relative; margin:4px 16px 18px; padding:16px; border-radius:20px; overflow:hidden;
+            background:linear-gradient(135deg, var(--accent) 0%, #e2531a 100%);
+            box-shadow:0 18px 36px -18px rgba(242,107,29,.8);
+        }
+        .app-wallet::after {   /* soft moving sheen */
+            content:""; position:absolute; inset:-40% -60%; pointer-events:none;
+            background:linear-gradient(115deg, transparent 40%, rgba(255,255,255,.22) 50%, transparent 60%);
+            animation:app-sheen 6s ease-in-out infinite;
+        }
+        .app-wallet-row { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+        .app-wallet small { font-size:10.5px; font-weight:700; letter-spacing:.12em; opacity:.9; }
+        .app-wallet-amt { margin:8px 0 0; font-size:23px; font-weight:800; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
+        .app-wallet a {
+            display:grid; place-items:center; width:30px; height:30px; border-radius:999px;
+            background:rgba(255,255,255,.2); color:#fff; transition:background .2s, transform .2s;
+        }
+        .app-wallet a:hover { background:rgba(255,255,255,.32); transform:rotate(90deg); }
+
+        .app-nav { flex:1; overflow-y:auto; padding:0 12px 12px; scrollbar-width:none; }
+        .app-nav::-webkit-scrollbar { display:none; }
+        .app-nav-head { margin:6px 0 8px; padding:0 12px; font-size:10px; font-weight:700; letter-spacing:.16em; color:#6f7a96; }
+        .app-link {
+            position:relative; display:flex; align-items:center; gap:13px; height:46px; margin-bottom:3px; padding:0 14px;
+            border-radius:14px; color:var(--side-text); font-size:14px; font-weight:600; text-decoration:none;
+            transition:background .2s, color .2s;
+            animation:app-slide-in .45s var(--ease) backwards; animation-delay:calc(var(--i, 0) * 35ms + 80ms);
+        }
+        .app-link svg { width:19px; height:19px; flex-shrink:0; transition:transform .25s var(--ease); }
+        .app-link:hover { background:var(--side-line); color:#fff; }
+        .app-link:hover svg { transform:translateX(2px); }
+        .app-link.is-active {
+            background:var(--accent); color:#fff;
+            box-shadow:0 12px 26px -12px rgba(242,107,29,.9);
+        }
+        .app-link span.app-link-text { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+        .app-help {
+            margin:0 16px 16px; padding:18px; border-radius:20px; flex-shrink:0;
+            background:var(--side-2); border:1px solid var(--side-line);
+        }
+        .app-help b { display:block; font-size:15px; line-height:1.3; }
+        .app-help b em { font-style:normal; color:var(--accent-2); }
+        .app-help p { margin:6px 0 12px; font-size:12px; color:var(--side-text); }
+        .app-help a {
+            display:flex; align-items:center; justify-content:center; gap:6px; height:38px; margin-top:8px;
+            border-radius:12px; font-size:12.5px; font-weight:700; text-decoration:none; transition:transform .15s, background .2s;
+        }
+        .app-help a:active { transform:scale(.98); }
+        .app-help .app-help-ghost { border:1px solid var(--side-line); color:#fff; }
+        .app-help .app-help-ghost:hover { background:var(--side-line); }
+        .app-help .app-help-green { background:#22c55e; color:#fff; }
+        .app-help .app-help-green:hover { background:#16a34a; }
+
+        .app-scrim {
+            position:fixed; inset:0; z-index:45; background:rgba(8,12,28,.5); backdrop-filter:blur(2px);
+            opacity:0; pointer-events:none; transition:opacity .3s;
+        }
+        .app-scrim.is-open { opacity:1; pointer-events:auto; }
+        @media (min-width:1024px) { .app-scrim { display:none; } }
+
+        /* ── Main column ─────────────────────────────────────── */
+        .app-main { display:flex; flex-direction:column; flex:1; min-width:0; overflow:hidden; }
+
+        .app-top {
+            display:flex; align-items:center; gap:12px; height:68px; padding:0 16px; flex-shrink:0;
+            background:var(--surface); border-bottom:1px solid var(--line);
+        }
+        @media (min-width:640px)  { .app-top { padding:0 24px; } }
+        @media (min-width:1024px) { .app-top { height:78px; padding:0 32px; } }
+        .app-top .app-icon-btn { color:var(--muted); border:1px solid var(--line); background:var(--surface); }
+        .app-top .app-icon-btn:hover { background:var(--bg); color:var(--ink); }
+
+        .app-hello { min-width:0; flex:1; }
+        .app-hello h1 { margin:0; font-size:20px; font-weight:800; letter-spacing:-.02em; color:var(--ink);
+                        overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        .app-hello p  { margin:2px 0 0; font-size:12.5px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        @media (max-width:1023px) { .app-hello { display:none; } }
+
+        .app-search {
+            display:none; align-items:center; gap:10px; width:300px; height:44px; padding:0 14px;
+            border:1px solid var(--line); border-radius:14px; background:var(--bg); transition:border-color .2s, box-shadow .2s, width .3s var(--ease);
+        }
+        .app-search:focus-within { border-color:var(--accent); box-shadow:0 0 0 4px rgba(242,107,29,.12); width:340px; }
+        .app-search input { flex:1; min-width:0; border:0; outline:0; background:transparent; padding:0; font-size:13px; color:var(--ink); box-shadow:none !important; }
+        .app-search input::placeholder { color:var(--muted); }
+        .app-search kbd { font-family:ui-monospace,monospace; font-size:10px; padding:2px 6px; border:1px solid var(--line); border-radius:6px; color:var(--muted); }
+        @media (min-width:1280px) { .app-search { display:flex; } }
+
+        .app-status {
+            display:none; align-items:center; gap:8px; height:40px; padding:0 14px; border-radius:12px;
+            background:rgba(34,197,94,.1); color:#15803d; font-size:12px; font-weight:700;
+        }
+        .dark .app-status { color:#4ade80; }
+        .app-status i { width:7px; height:7px; border-radius:999px; background:currentColor; animation:app-pulse 2s infinite; }
+        @media (min-width:1440px) { .app-status { display:inline-flex; } }
+
+        .app-bell { position:relative; }
+        .app-bell b {
+            position:absolute; top:7px; right:8px; width:8px; height:8px; border-radius:999px;
+            background:var(--accent); box-shadow:0 0 0 2px var(--surface); animation:app-pulse 2s infinite;
+        }
+
+        .app-account { position:relative; }
+        .app-account-btn {
+            display:flex; align-items:center; gap:10px; padding:4px 8px 4px 4px; border:0; border-radius:14px;
+            background:transparent; color:var(--ink); cursor:pointer; transition:background .2s;
+        }
+        .app-account-btn:hover { background:var(--bg); }
+        .app-avatar {
+            display:grid; place-items:center; width:38px; height:38px; border-radius:999px; flex-shrink:0;
+            background:linear-gradient(135deg, var(--side-2), var(--side)); color:#fff; font-size:12.5px; font-weight:800;
+        }
+        .app-account-name { display:none; text-align:left; line-height:1.2; }
+        .app-account-name b { display:block; font-size:13px; }
+        .app-account-name small { font-size:11px; color:var(--muted); }
+        @media (min-width:640px) { .app-account-name { display:block; } }
+        .app-menu {
+            position:absolute; right:0; top:calc(100% + 8px); z-index:60; width:230px; padding:6px;
+            border:1px solid var(--line); border-radius:18px; background:var(--surface);
+            box-shadow:0 24px 50px -16px rgba(15,23,42,.28);
+            opacity:0; transform:translateY(-6px) scale(.98); transform-origin:top right; pointer-events:none;
+            transition:opacity .18s, transform .22s var(--ease);
+        }
+        .app-menu.is-open { opacity:1; transform:none; pointer-events:auto; }
+        .app-menu a, .app-menu button {
+            display:flex; align-items:center; gap:10px; width:100%; height:42px; padding:0 12px; border:0; border-radius:12px;
+            background:transparent; color:var(--ink); font-size:13px; font-weight:600; text-decoration:none; cursor:pointer;
+        }
+        .app-menu a:hover { background:var(--bg); }
+        .app-menu hr { margin:6px 0; border:0; border-top:1px solid var(--line); }
+        .app-menu .app-danger { color:#dc2626; }
+        .app-menu .app-danger:hover { background:rgba(220,38,38,.08); }
+
+        .app-scroll { flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch; }
+        .app-content { max-width:1400px; margin:0 auto; padding:22px 16px 110px; }
+        @media (min-width:640px)  { .app-content { padding:26px 24px 110px; } }
+        @media (min-width:1024px) { .app-content { padding:30px 32px 40px; } }
+
+        /* Page enters: fade + rise. "backwards" leaves no transform behind,
+           so fixed-position modals inside pages keep working. */
+        .app-page > * { animation:app-rise .55s var(--ease) backwards; }
+        .app-page > *:nth-child(2) { animation-delay:.06s; }
+        .app-page > *:nth-child(3) { animation-delay:.12s; }
+        .app-page > *:nth-child(4) { animation-delay:.18s; }
+        .app-page > *:nth-child(n+5) { animation-delay:.22s; }
+        .app-leaving .app-content { opacity:0; transform:translateY(6px); transition:opacity .16s, transform .16s; }
+
+        .app-page-head { margin-bottom:22px; }
+
+        .app-flash {
+            display:flex; align-items:flex-start; gap:12px; margin-bottom:20px; padding:14px 16px; border-radius:16px;
+            background:rgba(34,197,94,.1); border:1px solid rgba(34,197,94,.25); color:#166534; font-size:13px; font-weight:600;
+        }
+        .dark .app-flash { color:#86efac; }
+
+        .app-foot {
+            display:flex; flex-wrap:wrap; justify-content:space-between; gap:10px; margin-top:36px; padding-top:20px;
+            border-top:1px solid var(--line); font-size:12px; color:var(--muted);
+        }
+        .app-foot a { color:inherit; text-decoration:none; margin-left:18px; }
+        .app-foot a:hover { color:var(--ink); }
+
+        /* ── Mobile bottom nav ───────────────────────────────── */
+        .app-tabs {
+            position:fixed; left:0; right:0; bottom:0; z-index:40; display:grid; grid-template-columns:repeat(5, 1fr);
+            background:color-mix(in srgb, var(--surface) 94%, transparent); backdrop-filter:blur(14px);
+            border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom, 0px);
+        }
+        @media (min-width:1024px) { .app-tabs { display:none; } }
+        .app-tab {
+            position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
+            padding:10px 0 9px; font-size:10.5px; font-weight:700; color:var(--muted); text-decoration:none;
+            transition:color .2s;
+        }
+        .app-tab svg { width:22px; height:22px; transition:transform .25s var(--ease); }
+        .app-tab:active svg { transform:scale(.88); }
+        .app-tab.is-active { color:var(--accent); }
+        .app-tab.is-active::before {
+            content:""; position:absolute; top:0; left:50%; width:28px; height:3px; margin-left:-14px;
+            border-radius:0 0 4px 4px; background:var(--accent); animation:app-grow .35s var(--ease);
+        }
+
+        .app-imp {
+            position:fixed; inset:0 0 auto; z-index:70; display:flex; align-items:center; justify-content:center; gap:12px;
+            padding:8px 16px; background:#f59e0b; color:#451a03; font-size:12.5px; font-weight:700;
+        }
+        .app-imp button { padding:5px 10px; border:0; border-radius:8px; background:rgba(69,26,3,.15); font-weight:700; cursor:pointer; }
+        .app-imp + .app-shell { padding-top:38px; }
+
+        /* ── Motion ──────────────────────────────────────────── */
+        @keyframes app-rise     { from { opacity:0; transform:translateY(14px); } to { opacity:1; transform:none; } }
+        @keyframes app-slide-in { from { opacity:0; transform:translateX(-12px); } to { opacity:1; transform:none; } }
+        @keyframes app-grow     { from { transform:scaleX(0); } to { transform:scaleX(1); } }
+        @keyframes app-pulse    { 0%,100% { opacity:1; } 50% { opacity:.4; } }
+        @keyframes app-sheen    { 0%,70% { transform:translateX(-60%); } 100% { transform:translateX(60%); } }
+
+        @media (min-width:1024px) { .app-mobile-only { display:none !important; } }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation:none !important; transition:none !important; }
+        }
+    </style>
+
     @stack('head')
 </head>
 
-<body class="h-full bg-white font-sans text-ink-900 antialiased dark:bg-ink-950 dark:text-ink-50">
-
-@if (session()->has('impersonator_admin_id'))
-    <div class="fixed inset-x-0 top-0 z-[60] flex items-center justify-center gap-3 bg-amber-500 px-4 py-2 text-[12.5px] font-bold text-amber-950">
-        <span class="flex items-center gap-1.5">
-            <svg width="15" height="15" class="h-[15px] w-[15px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
-            {{ __('Viewing as :name', ['name' => auth()->user()->name ?? __('customer')]) }}
-        </span>
-        <form method="POST" action="{{ route('impersonate.stop') }}">
-            @csrf
-            <button type="submit" class="rounded-md bg-amber-950/15 px-2.5 py-1 text-[11.5px] font-bold transition hover:bg-amber-950/25">{{ __('Return to admin') }}</button>
-        </form>
-    </div>
-    <div class="h-9"></div>
-@endif
+<body class="app-body font-sans antialiased">
 
 @php
-    $navGroups = [
-        __('Menu') => [
-            ['label' => __('Overview'),        'route' => 'dashboard',     'icon' => 'grid'],
-            ['label' => __('Virtual numbers'), 'route' => 'numbers.index', 'icon' => 'hash'],
-            ['label' => __('Logs store'),      'route' => 'logs.index',    'icon' => 'layers'],
-            ['label' => __('Add funds'),       'route' => 'wallet.index',  'icon' => 'wallet'],
-            ['label' => __('Transactions'),    'route' => 'transactions.index', 'icon' => 'list'],
-            ['label' => __('Orders'),          'route' => 'orders.index',  'icon' => 'list'],
-            ['label' => __('Affiliates'),      'route' => 'affiliates.index', 'icon' => 'users'],
-            ['label' => __('Support'),         'route' => 'support.index', 'icon' => 'help'],
-            ['label' => __('Settings'),        'route' => 'settings.index', 'icon' => 'cog'],
-        ],
+    $navItems = [
+        ['label' => __('Overview'),        'route' => 'dashboard',          'icon' => 'grid'],
+        ['label' => __('Virtual numbers'), 'route' => 'numbers.index',      'icon' => 'hash'],
+        ['label' => __('Logs store'),      'route' => 'logs.index',         'icon' => 'layers'],
+        ['label' => __('Add funds'),       'route' => 'wallet.index',       'icon' => 'wallet'],
+        ['label' => __('Transactions'),    'route' => 'transactions.index', 'icon' => 'swap'],
+        ['label' => __('Orders'),          'route' => 'orders.index',       'icon' => 'list'],
+        ['label' => __('Affiliates'),      'route' => 'affiliates.index',   'icon' => 'users'],
+        ['label' => __('Support'),         'route' => 'support.index',      'icon' => 'help'],
+        ['label' => __('Settings'),        'route' => 'settings.index',     'icon' => 'cog'],
     ];
 
-    $userName = auth()->user()->name ?? __('Guest');
-    $initials = Str::of($userName)->explode(' ')->take(2)
+    $bottomNav = [
+        ['label' => __('Home'),     'route' => 'dashboard',     'icon' => 'grid'],
+        ['label' => __('Numbers'),  'route' => 'numbers.index', 'icon' => 'hash'],
+        ['label' => __('Accounts'), 'route' => 'logs.index',    'icon' => 'layers'],
+        ['label' => __('Orders'),   'route' => 'orders.index',  'icon' => 'list'],
+        ['label' => __('Wallet'),   'route' => 'wallet.index',  'icon' => 'wallet'],
+    ];
+
+    $icons = [
+        'grid'   => '<rect x="3" y="3" width="7" height="8" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="11" width="7" height="10" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/>',
+        'hash'   => '<path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/>',
+        'layers' => '<path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/>',
+        'wallet' => '<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18"/><circle cx="17" cy="14.5" r="1.2"/>',
+        'swap'   => '<path d="M7 4 3 8l4 4"/><path d="M3 8h13"/><path d="m17 20 4-4-4-4"/><path d="M21 16H8"/>',
+        'list'   => '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
+        'users'  => '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 20a5.5 5.5 0 0 1 11 0"/><path d="M16 5.2a3.2 3.2 0 0 1 0 6M18.5 20a5.5 5.5 0 0 0-3-4.9"/>',
+        'help'   => '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.5 1.5c0 1.5-2 2-2 3M12 17h.01"/>',
+        'cog'    => '<circle cx="12" cy="12" r="3.2"/><path d="M12 3v2.2M12 18.8V21M21 12h-2.2M5.2 12H3M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6M18.4 18.4l-1.6-1.6M7.2 7.2 5.6 5.6"/>',
+    ];
+
+    $svg = fn (string $name) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . ($icons[$name] ?? $icons['cog']) . '</svg>';
+
+    $user      = auth()->user();
+    $userName  = $user->name ?? __('Guest');
+    $firstName = Str::of($userName)->explode(' ')->first();
+    $initials  = Str::of($userName)->explode(' ')->take(2)
         ->map(fn ($w) => Str::upper(Str::substr($w, 0, 1)))->implode('');
+
+    $hour     = (int) now()->format('G');
+    $greeting = $hour < 12 ? __('Good morning') : ($hour < 17 ? __('Good afternoon') : __('Good evening'));
+
+    $sset       = \Illuminate\Support\Facades\Cache::get('settings') ?: [];
+    $groupUrl   = trim((string) ($sset['support.group'] ?? ''));
+    $groupLabel = trim((string) ($sset['support.group_label'] ?? '')) ?: __('Join our group');
+
+    $balanceText = config('services.numbers.currency.symbol', '₦') . number_format((float) ($user->wallet_balance ?? 0), 2);
 @endphp
 
-<div class="flex h-screen overflow-hidden">
+@if (session()->has('impersonator_admin_id'))
+    <div class="app-imp">
+        <span>{{ __('Viewing as :name', ['name' => $user->name ?? __('customer')]) }}</span>
+        <form method="POST" action="{{ route('impersonate.stop') }}">
+            @csrf
+            <button type="submit">{{ __('Return to admin') }}</button>
+        </form>
+    </div>
+@endif
 
-    {{-- Mobile scrim --}}
-    <div id="scrim" data-cloak
-         class="fixed inset-0 z-30 bg-ink-950/50 backdrop-blur-[2px] lg:hidden"></div>
+<div class="app-shell">
+
+    <div id="scrim" class="app-scrim"></div>
 
     {{-- ───────────────── Sidebar ───────────────── --}}
-    <aside id="sidebar"
-           class="fixed inset-y-0 left-0 z-40 flex h-full w-[264px] shrink-0 -translate-x-full flex-col border-r border-ink-200 bg-white transition-transform duration-200 lg:static lg:translate-x-0 dark:border-ink-800 dark:bg-ink-950">
+    <aside id="sidebar" class="app-side" aria-label="{{ __('Navigation') }}">
 
-        <div class="flex h-16 shrink-0 items-center justify-between px-4 lg:h-[72px] lg:px-5">
-            @include('partials.logo', ['size' => 'md'])
-
-            <button type="button" data-close-sidebar
-                    class="grid h-9 w-9 place-items-center rounded-lg text-ink-600 transition hover:bg-ink-100 lg:hidden dark:text-ink-300 dark:hover:bg-ink-900"
-                    aria-label="{{ __('Close navigation') }}">
-                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        <div class="app-side-top">
+            <div class="app-logo">@include('partials.logo', ['size' => 'md'])</div>
+            <button type="button" class="app-icon-btn app-mobile-only" data-close-sidebar aria-label="{{ __('Close navigation') }}">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
             </button>
         </div>
 
-        {{-- Balance first: it decides whether anything else on the page is
-             possible, so it should not be buried in a nav row. --}}
-        <div class="mx-3 mb-5 rounded-2xl border border-brand-200 bg-brand-50 p-4 dark:border-brand-500/25 dark:bg-brand-500/10">
-            <div class="flex items-start justify-between gap-2">
-                <span class="text-[11px] font-bold tracking-[0.08em] text-brand-800 dark:text-brand-300">{{ __('CURRENT BALANCE') }}</span>
-                <a href="{{ Route::has('wallet.index') ? route('wallet.index') : '#' }}"
-                   class="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-brand-300 text-brand-700 transition hover:bg-brand-100 dark:border-brand-400/40 dark:text-brand-300 dark:hover:bg-brand-500/20"
-                   aria-label="{{ __('Add funds') }}">
-                    <svg width="12" height="12" class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        <div class="app-wallet">
+            <div class="app-wallet-row">
+                <small>{{ __('WALLET BALANCE') }}</small>
+                <a href="{{ Route::has('wallet.index') ? route('wallet.index') : '#' }}" aria-label="{{ __('Add funds') }}">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
                 </a>
             </div>
-            <p data-wallet-balance class="mt-2 font-mono text-[24px] font-medium tracking-[-0.03em] text-brand-700 dark:text-brand-400">
-                {{ config('services.numbers.currency.symbol', '₦') }}{{ number_format((float) (auth()->user()->wallet_balance ?? 0), 2) }}
-            </p>
+            <p class="app-wallet-amt" data-wallet-balance data-count-up>{{ $balanceText }}</p>
         </div>
 
-        <nav class="flex-1 space-y-6 overflow-y-auto px-3 py-2">
-            @foreach ($navGroups as $heading => $items)
-                <div class="space-y-0.5">
-                    <p class="px-3 pb-2 text-[9.5px] font-bold tracking-[0.13em] text-ink-500 dark:text-ink-400">
-                        {{ Str::upper($heading) }}
-                    </p>
-
-                    @foreach ($items as $item)
-                        @php
-                            $exists = Route::has($item['route']);
-                            $url    = $exists ? route($item['route']) : '#';
-                            $active = $exists && request()->routeIs($item['route'] . '*');
-                        @endphp
-
-                        <a href="{{ $url }}" @if ($active) aria-current="page" @endif
-                           class="nav-link group {{ $active ? 'nav-link-active' : '' }}">
-                            <span class="shrink-0">
-                                @switch($item['icon'])
-                                    @case('grid')
-                                        <svg class="h-[19px] w-[19px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="8" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="11" width="7" height="10" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/></svg>
-                                        @break
-                                    @case('hash')
-                                        <svg class="h-[19px] w-[19px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/></svg>
-                                        @break
-                                    @case('layers')
-                                        <svg class="h-[19px] w-[19px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/></svg>
-                                        @break
-                                    @case('wallet')
-                                        <svg class="h-[19px] w-[19px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18"/><circle cx="17" cy="14.5" r="1.2"/></svg>
-                                        @break
-                                    @case('list')
-                                        <svg class="h-[19px] w-[19px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M4 12h16M4 17h7"/></svg>
-                                        @break
-                                    @case('code')
-                                        <svg class="h-[19px] w-[19px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-12"/><path d="m6 9-4 3 4 3"/><path d="m18 9 4 3-4 3"/></svg>
-                                        @break
-                                    @case('users')
-                                        <svg class="h-[19px] w-[19px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 20a5.5 5.5 0 0 1 11 0"/><path d="M16 5.2a3.2 3.2 0 0 1 0 6M18.5 20a5.5 5.5 0 0 0-3-4.9"/></svg>
-                                        @break
-                                    @case('help')
-                                        <svg class="h-[19px] w-[19px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.5 1.5c0 1.5-2 2-2 3M12 17h.01"/></svg>
-                                        @break
-                                    @default
-                                        <svg class="h-[19px] w-[19px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v2.2M12 18.8V21M21 12h-2.2M5.2 12H3M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6M18.4 18.4l-1.6-1.6M7.2 7.2 5.6 5.6"/></svg>
-                                @endswitch
-                            </span>
-
-                            <span class="flex-1 truncate">{{ $item['label'] }}</span>
-
-                            @isset($item['badge'])
-                                <span data-wallet-balance class="shrink-0 rounded-md bg-ink-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-ink-600 dark:bg-ink-800 dark:text-ink-300">{{ $item['badge'] }}</span>
-                            @endisset
-                        </a>
-                    @endforeach
-                </div>
+        <nav class="app-nav">
+            <p class="app-nav-head">{{ __('MENU') }}</p>
+            @foreach ($navItems as $i => $item)
+                @php
+                    $exists = Route::has($item['route']);
+                    $active = $exists && request()->routeIs($item['route'] . '*');
+                @endphp
+                <a href="{{ $exists ? route($item['route']) : '#' }}" data-nav
+                   class="app-link {{ $active ? 'is-active' : '' }}" style="--i: {{ $i }}"
+                   @if ($active) aria-current="page" @endif>
+                    {!! $svg($item['icon']) !!}
+                    <span class="app-link-text">{{ $item['label'] }}</span>
+                </a>
             @endforeach
         </nav>
 
-        <div class="m-3 mt-0 rounded-2xl border border-ink-200 p-3.5 dark:border-ink-800">
-            @php
-                $sset = \Illuminate\Support\Facades\Cache::get('settings') ?: [];
-                $groupUrl = trim((string) ($sset['support.group'] ?? ''));
-                $groupLabel = trim((string) ($sset['support.group_label'] ?? '')) ?: __('Join our group');
-            @endphp
-            <p class="text-[12px] leading-snug text-ink-600 dark:text-ink-300">
-                {{ __('Need help with an order?') }}
-            </p>
-            <a href="{{ Route::has('support.index') ? route('support.index') : '#' }}"
-               class="mt-2 flex h-9 w-full items-center justify-center rounded-lg border border-ink-300 text-[12px] font-semibold transition hover:bg-ink-100 dark:border-ink-700 dark:hover:bg-ink-800">
-                {{ __('Contact support') }}
-            </a>
+        <div class="app-help">
+            <b>{{ __('Need help?') }}<br><em>{{ __('We reply fast.') }}</em></b>
+            <p>{{ __('Questions about an order or a code that didn’t arrive.') }}</p>
+            <a href="{{ Route::has('support.index') ? route('support.index') : '#' }}" class="app-help-ghost">{{ __('Contact support') }}</a>
             @if ($groupUrl !== '')
-                <a href="{{ $groupUrl }}" target="_blank" rel="noopener"
-                   class="mt-2 flex h-9 w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-500 text-[12px] font-bold text-white transition hover:bg-emerald-600">
-                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                <a href="{{ $groupUrl }}" target="_blank" rel="noopener" class="app-help-green">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                     {{ $groupLabel }}
                 </a>
             @endif
         </div>
-
     </aside>
 
     {{-- ───────────────── Main column ───────────────── --}}
-    <div class="flex min-w-0 flex-1 flex-col overflow-hidden">
+    <div class="app-main">
 
-        <header class="app-header flex h-16 shrink-0 items-center gap-3 border-b border-ink-200 bg-white/85 px-4 backdrop-blur-md sm:px-6 lg:h-[72px] lg:px-8 dark:border-ink-800 dark:bg-ink-950/85">
-
-            <button type="button" data-open-sidebar
-                    class="-ml-1 grid h-10 w-10 shrink-0 place-items-center rounded-xl text-ink-600 transition hover:bg-ink-100 lg:hidden dark:text-ink-300 dark:hover:bg-ink-900"
-                    aria-label="{{ __('Open navigation') }}">
-                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+        <header class="app-top">
+            <button type="button" class="app-icon-btn app-mobile-only" data-open-sidebar aria-label="{{ __('Open navigation') }}">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
             </button>
 
-            {{-- Logo — mobile only (desktop shows it in the sidebar) --}}
-            <div class="lg:hidden">
-                @include('partials.logo', ['size' => 'sm'])
+            <div class="app-mobile-only" style="min-width:0;flex:1">@include('partials.logo', ['size' => 'sm'])</div>
+
+            <div class="app-hello">
+                @hasSection('header')
+                    <h1>{{ $greeting }}, {{ $firstName }} 👋</h1>
+                    <p>{{ now()->translatedFormat('l, j F Y') }}</p>
+                @else
+                    <h1>@hasSection('title')@yield('title')@else{{ __('Overview') }}@endif</h1>
+                    <p>{{ $greeting }}, {{ $firstName }} — {{ __('here’s what’s happening today.') }}</p>
+                @endif
             </div>
 
-            <form action="#" method="GET" class="hidden min-w-0 flex-1 md:flex md:max-w-md">
+            <form action="#" method="GET" class="app-search" role="search">
                 <label for="global-search" class="sr-only">{{ __('Search') }}</label>
-                <div class="flex h-11 w-full items-center gap-2.5 rounded-xl border border-ink-200 bg-ink-50 px-3.5 transition focus-within:border-brand-500 focus-within:ring-4 focus-within:ring-brand-500/10 dark:border-ink-800 dark:bg-ink-900">
-                    <svg class="h-[17px] w-[17px] shrink-0 text-ink-500 dark:text-ink-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
-                    <input id="global-search" name="q" type="search"
-                           placeholder="{{ __('Search service, country or order ID') }}"
-                           class="min-w-0 flex-1 border-0 bg-transparent p-0 text-[13px] text-ink-900 placeholder:text-ink-500 focus:ring-0 dark:text-ink-50 dark:placeholder:text-ink-400">
-                    <kbd class="hidden shrink-0 rounded-md border border-ink-200 px-1.5 py-0.5 font-mono text-[10px] text-ink-500 lg:block dark:border-ink-700 dark:text-ink-400">⌘K</kbd>
-                </div>
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="color:var(--muted)" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+                <input id="global-search" name="q" type="search" placeholder="{{ __('Search service, country or order ID') }}">
+                <kbd>⌘K</kbd>
             </form>
 
-            <div class="flex-1 md:flex-none"></div>
+            <span class="app-status"><i></i>{{ __('All gateways online') }}</span>
 
-            <span class="hidden h-10 items-center gap-2 rounded-xl border border-ink-200 bg-ink-50 px-3.5 text-[12px] font-semibold text-ink-600 xl:inline-flex dark:border-ink-800 dark:bg-ink-900 dark:text-ink-300">
-                <span class="dot-live h-1.5 w-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400"></span>
-                {{ __('All gateways online') }}
-            </span>
-
-            <button type="button" data-theme-toggle
-                    class="grid h-10 w-10 place-items-center rounded-xl border border-ink-200 text-ink-700 transition hover:bg-ink-100 dark:border-ink-800 dark:text-ink-200 dark:hover:bg-ink-900"
-                    aria-label="{{ __('Toggle dark mode') }}">
-                <svg class="h-[18px] w-[18px] dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z"/></svg>
-                <svg class="hidden h-[18px] w-[18px] dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M21.5 12h-2M4.5 12h-2M18.4 5.6l-1.4 1.4M7 17l-1.4 1.4M18.4 18.4 17 17M7 7 5.6 5.6"/></svg>
+            <button type="button" class="app-icon-btn" data-theme-toggle aria-label="{{ __('Toggle dark mode') }}">
+                <svg class="dark:hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z"/></svg>
+                <svg class="hidden dark:block" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M21.5 12h-2M4.5 12h-2M18.4 5.6l-1.4 1.4M7 17l-1.4 1.4M18.4 18.4 17 17M7 7 5.6 5.6"/></svg>
             </button>
 
-            <a href="#" class="relative grid h-10 w-10 place-items-center rounded-xl border border-ink-200 text-ink-700 transition hover:bg-ink-100 dark:border-ink-800 dark:text-ink-200 dark:hover:bg-ink-900"
-               aria-label="{{ __('Notifications') }}">
-                <svg class="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6Z"/><path d="M10.5 20a2 2 0 0 0 3 0"/></svg>
-                <span class="halo-live absolute right-2 top-2 h-2 w-2 rounded-full bg-brand-600 ring-2 ring-white dark:ring-ink-950"></span>
+            <a href="#" class="app-icon-btn app-bell" aria-label="{{ __('Notifications') }}">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6Z"/><path d="M10.5 20a2 2 0 0 0 3 0"/></svg>
+                <b></b>
             </a>
 
-            {{-- Account menu --}}
-            <div class="relative ml-1" id="account-menu">
-                <button type="button" data-menu-button aria-expanded="false" aria-haspopup="true"
-                        class="flex items-center gap-2.5 rounded-xl p-1 pr-2 transition hover:bg-ink-100 dark:hover:bg-ink-900">
-                    <span class="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] bg-ink-900 text-[12px] font-bold text-white dark:bg-ink-100 dark:text-ink-900">{{ $initials }}</span>
-                    <span class="hidden text-left leading-tight sm:block">
-                        <span class="block text-[12.5px] font-semibold">{{ $userName }}</span>
-                        <span class="block text-[11px] text-ink-500 dark:text-ink-400">{{ __('Member') }}</span>
+            <div class="app-account" id="account-menu">
+                <button type="button" class="app-account-btn" data-menu-button aria-expanded="false" aria-haspopup="true">
+                    <span class="app-avatar">{{ $initials }}</span>
+                    <span class="app-account-name">
+                        <b>{{ $userName }}</b>
+                        <small>{{ __('Member') }}</small>
                     </span>
-                    <svg class="hidden h-4 w-4 text-ink-500 sm:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                    <svg class="hidden sm:block" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="color:var(--muted)" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
                 </button>
 
-                <div data-menu-panel data-cloak
-                     class="anim-pop absolute right-0 mt-2 w-56 overflow-hidden rounded-2xl border border-ink-200 bg-white p-1.5 shadow-xl shadow-ink-900/5 dark:border-ink-800 dark:bg-ink-900 dark:shadow-black/40">
-                    <a href="{{ Route::has('profile.edit') ? route('profile.edit') : '#' }}" class="flex h-10 items-center rounded-xl px-3 text-[13px] font-medium text-ink-700 transition hover:bg-ink-100 dark:text-ink-200 dark:hover:bg-ink-800">{{ __('Profile') }}</a>
-                    <div class="my-1.5 h-px bg-ink-200 dark:bg-ink-800"></div>
+                <div class="app-menu" data-menu-panel>
+                    <a href="{{ Route::has('profile.edit') ? route('profile.edit') : '#' }}">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+                        {{ __('Profile') }}
+                    </a>
+                    <a href="{{ Route::has('wallet.index') ? route('wallet.index') : '#' }}">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18"/></svg>
+                        {{ __('Add funds') }}
+                    </a>
+                    <hr>
                     <form method="POST" action="{{ Route::has('logout') ? route('logout') : '#' }}">
                         @csrf
-                        <button type="submit" class="flex h-10 w-full items-center rounded-xl px-3 text-[13px] font-medium text-brand-700 transition hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-brand-500/10">{{ __('Log out') }}</button>
+                        <button type="submit" class="app-danger">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="m10 17-5-5 5-5"/><path d="M15 12H5"/></svg>
+                            {{ __('Log out') }}
+                        </button>
                     </form>
                 </div>
             </div>
         </header>
 
-        {{-- Page header. On desktop it sits above the scroll (pinned); on
-             mobile it scrolls away with the content, so long pages aren't
-             stuck behind the title + summary. --}}
-        @hasSection('header')
-            <div class="hidden border-b border-ink-200 px-4 py-6 sm:px-6 lg:block lg:px-8 dark:border-ink-800">
-                <div class="mx-auto max-w-[1400px]">@yield('header')</div>
-            </div>
-        @endif
+        <main class="app-scroll scroll-y" id="app-scroll">
+            <div class="app-content app-page">
+                {{-- Rendered once (not twice for mobile/desktop), so ids inside
+                     page headers — like the balance — stay unique. --}}
+                @hasSection('header')
+                    <div class="app-page-head">@yield('header')</div>
+                @endif
 
-        <main class="flex-1 overflow-y-auto scroll-y px-4 py-6 pb-24 sm:px-6 lg:px-8 lg:pb-6">
-            @hasSection('header')
-                <div class="mx-auto mb-5 max-w-[1400px] lg:hidden">@yield('header')</div>
-            @endif
-            <div class="mx-auto max-w-[1400px]">
                 @if (session('status'))
-                    <div class="anim-fade mb-5 flex items-start gap-3 rounded-2xl border border-emerald-600/25 bg-emerald-50 p-4 text-[13px] font-medium text-emerald-800 dark:border-emerald-400/25 dark:bg-emerald-400/10 dark:text-emerald-300">
-                        <svg class="mt-px h-[18px] w-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+                    <div class="app-flash">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
                         {{ session('status') }}
                     </div>
                 @endif
 
-                @yield('content')
+                <div>@yield('content')</div>
+
+                <footer class="app-foot">
+                    <span>&copy; {{ date('Y') }} {{ config('app.name', 'Numera') }}. {{ __('All rights reserved.') }}</span>
+                    <span>
+                        <a href="#">{{ __('Status') }}</a>
+                        <a href="{{ Route::has('support.index') ? route('support.index') : '#' }}">{{ __('Support') }}</a>
+                    </span>
+                </footer>
             </div>
         </main>
 
-        <footer class="border-t border-ink-200 px-4 py-5 sm:px-6 lg:px-8 dark:border-ink-800">
-            <div class="mx-auto flex max-w-[1400px] flex-col gap-2 text-[12px] text-ink-500 sm:flex-row sm:items-center sm:justify-between dark:text-ink-400">
-                <span>&copy; {{ date('Y') }} {{ config('app.name', 'Numera') }}. {{ __('All rights reserved.') }}</span>
-                <span class="flex gap-5">
-                    <a href="#" class="transition hover:text-ink-900 dark:hover:text-ink-100">{{ __('Status') }}</a>
-                    <a href="#" class="transition hover:text-ink-900 dark:hover:text-ink-100">{{ __('Support') }}</a>
-                </span>
-            </div>
-        </footer>
-
         {{-- ═══════════ Mobile bottom nav ═══════════ --}}
-        @php
-            $bottomNav = [
-                ['label' => __('Home'),    'route' => 'dashboard',     'icon' => 'grid'],
-                ['label' => __('Numbers'), 'route' => 'numbers.index', 'icon' => 'hash'],
-                ['label' => __('Accounts'),'route' => 'logs.index',    'icon' => 'layers'],
-                ['label' => __('Orders'),  'route' => 'orders.index',  'icon' => 'list'],
-                ['label' => __('Wallet'),  'route' => 'wallet.index',  'icon' => 'wallet'],
-            ];
-        @endphp
-        <nav class="fixed inset-x-0 bottom-0 z-30 border-t border-ink-200 bg-white/95 backdrop-blur-md lg:hidden dark:border-ink-800 dark:bg-ink-950/95"
-             style="padding-bottom: env(safe-area-inset-bottom, 0px);"
-             aria-label="{{ __('Primary') }}">
-            <div class="grid grid-cols-5">
-                @foreach ($bottomNav as $item)
-                    @php
-                        $exists = Route::has($item['route']);
-                        $url    = $exists ? route($item['route']) : '#';
-                        $active = $exists && request()->routeIs($item['route'] . '*');
-                    @endphp
-                    <a href="{{ $url }}" @if ($active) aria-current="page" @endif
-                       class="flex flex-col items-center justify-center gap-0.5 py-2.5 text-[10px] font-semibold transition
-                              {{ $active ? 'text-brand-600 dark:text-brand-400' : 'text-ink-500 dark:text-ink-400' }}">
-                        <span class="grid h-6 w-6 place-items-center">
-                            @switch($item['icon'])
-                                @case('grid')   <svg class="h-[21px] w-[21px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="8" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="11" width="7" height="10" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/></svg> @break
-                                @case('hash')   <svg class="h-[21px] w-[21px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/></svg> @break
-                                @case('layers') <svg class="h-[21px] w-[21px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/></svg> @break
-                                @case('list')   <svg class="h-[21px] w-[21px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M4 12h16M4 17h7"/></svg> @break
-                                @default        <svg class="h-[21px] w-[21px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M2 10h20"/></svg>
-                            @endswitch
-                        </span>
-                        {{ $item['label'] }}
-                    </a>
-                @endforeach
-            </div>
+        <nav class="app-tabs" aria-label="{{ __('Primary') }}">
+            @foreach ($bottomNav as $item)
+                @php
+                    $exists = Route::has($item['route']);
+                    $active = $exists && request()->routeIs($item['route'] . '*');
+                @endphp
+                <a href="{{ $exists ? route($item['route']) : '#' }}" data-nav
+                   class="app-tab {{ $active ? 'is-active' : '' }}" @if ($active) aria-current="page" @endif>
+                    {!! $svg($item['icon']) !!}
+                    {{ $item['label'] }}
+                </a>
+            @endforeach
         </nav>
     </div>
 </div>
 
 @verbatim
 <script>
-    (function () {
-        var sidebar = document.getElementById('sidebar');
-        var scrim   = document.getElementById('scrim');
+(function () {
+    var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-        function openSidebar() {
-            sidebar.classList.remove('-translate-x-full');
-            scrim.removeAttribute('data-cloak');
-        }
-        function closeSidebar() {
-            sidebar.classList.add('-translate-x-full');
-            scrim.setAttribute('data-cloak', '');
-        }
+    /* Sidebar (mobile) */
+    var sidebar = document.getElementById('sidebar');
+    var scrim   = document.getElementById('scrim');
 
-        document.querySelectorAll('[data-open-sidebar]').forEach(function (el) {
-            el.addEventListener('click', openSidebar);
+    function openSidebar()  { sidebar.classList.add('is-open');    scrim.classList.add('is-open');    document.body.style.overflow = 'hidden'; }
+    function closeSidebar() { sidebar.classList.remove('is-open'); scrim.classList.remove('is-open'); document.body.style.overflow = ''; }
+
+    document.querySelectorAll('[data-open-sidebar]').forEach(function (el) { el.addEventListener('click', openSidebar); });
+    document.querySelectorAll('[data-close-sidebar]').forEach(function (el) { el.addEventListener('click', closeSidebar); });
+    scrim.addEventListener('click', closeSidebar);
+
+    /* Theme */
+    document.querySelectorAll('[data-theme-toggle]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var dark = document.documentElement.classList.toggle('dark');
+            localStorage.setItem('theme', dark ? 'dark' : 'light');
         });
-        document.querySelectorAll('[data-close-sidebar]').forEach(function (el) {
-            el.addEventListener('click', closeSidebar);
-        });
-        scrim.addEventListener('click', closeSidebar);
+    });
 
-        // Theme
-        document.querySelectorAll('[data-theme-toggle]').forEach(function (btn) {
-            btn.addEventListener('click', function () {
-                var dark = document.documentElement.classList.toggle('dark');
-                localStorage.setItem('theme', dark ? 'dark' : 'light');
+    /* Account menu */
+    var menu   = document.getElementById('account-menu');
+    var button = menu.querySelector('[data-menu-button]');
+    var panel  = menu.querySelector('[data-menu-panel]');
+
+    function setMenu(open) {
+        panel.classList.toggle('is-open', open);
+        button.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+    button.addEventListener('click', function (e) { e.stopPropagation(); setMenu(!panel.classList.contains('is-open')); });
+    document.addEventListener('click', function (e) { if (!menu.contains(e.target)) setMenu(false); });
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') { setMenu(false); closeSidebar(); }
+        // ⌘K / Ctrl+K focuses the search
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+            var s = document.getElementById('global-search');
+            if (s && s.offsetParent) { e.preventDefault(); s.focus(); }
+        }
+    });
+
+    /* Balance counts up once on load */
+    if (!reduce) {
+        document.querySelectorAll('[data-count-up]').forEach(function (node) {
+            var text  = node.textContent.trim();
+            var match = text.match(/^([^\d-]*)([\d,]+(?:\.\d+)?)(.*)$/);
+            if (!match) return;
+            var prefix = match[1], suffix = match[3];
+            var target = parseFloat(match[2].replace(/,/g, ''));
+            var decimals = (match[2].split('.')[1] || '').length;
+            if (!isFinite(target) || target <= 0) return;
+
+            var start = null, duration = 900, last = '', stopped = false;
+            function write(v) { last = v; node.textContent = v; }
+            function frame(ts) {
+                if (stopped) return;
+                if (start === null) start = ts;
+                var p = Math.min((ts - start) / duration, 1);
+                var eased = 1 - Math.pow(1 - p, 3);
+                write(prefix + (target * eased).toLocaleString(undefined, {
+                    minimumFractionDigits: decimals, maximumFractionDigits: decimals,
+                }) + suffix);
+                if (p < 1) requestAnimationFrame(frame);
+                else { write(text); obs.disconnect(); }
+            }
+
+            // If a page script changes the balance mid-animation, it wins.
+            var obs = new MutationObserver(function () {
+                if (node.textContent !== last) { stopped = true; obs.disconnect(); }
+            });
+
+            write(prefix + (0).toFixed(decimals) + suffix);
+            obs.observe(node, { childList: true, characterData: true, subtree: true });
+            requestAnimationFrame(frame);
+        });
+    }
+
+    /* Soft fade between pages for nav links */
+    if (!reduce) {
+        document.querySelectorAll('a[data-nav]').forEach(function (a) {
+            a.addEventListener('click', function (e) {
+                var href = a.getAttribute('href');
+                if (!href || href === '#' || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+                if (a.classList.contains('is-active')) return;
+                e.preventDefault();
+                closeSidebar();
+                document.body.classList.add('app-leaving');
+                setTimeout(function () { window.location.href = href; }, 150);
             });
         });
-
-        // Account dropdown
-        var menu   = document.getElementById('account-menu');
-        var button = menu.querySelector('[data-menu-button]');
-        var panel  = menu.querySelector('[data-menu-panel]');
-
-        button.addEventListener('click', function (e) {
-            e.stopPropagation();
-            var open = panel.hasAttribute('data-cloak');
-            panel.toggleAttribute('data-cloak', !open);
-            button.setAttribute('aria-expanded', open ? 'true' : 'false');
-        });
-        document.addEventListener('click', function (e) {
-            if (!menu.contains(e.target)) {
-                panel.setAttribute('data-cloak', '');
-                button.setAttribute('aria-expanded', 'false');
-            }
-        });
-        document.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape') {
-                panel.setAttribute('data-cloak', '');
-                button.setAttribute('aria-expanded', 'false');
-                closeSidebar();
-            }
-        });
-    })();
+        // Coming back via the back button: never stay faded out.
+        window.addEventListener('pageshow', function () { document.body.classList.remove('app-leaving'); });
+    }
+})();
 </script>
 @endverbatim
 
@@ -387,7 +609,7 @@
 
 @stack('scripts')
 
-    <script type="text/javascript">
+<script type="text/javascript">
     var _smartsupp = _smartsupp || {};
     _smartsupp.key = 'e1b4775f63bb0e1902aa06e3549ff9af67e3141b';
     window.smartsupp||(function(d){
@@ -398,8 +620,8 @@
         c.src='https://www.smartsuppchat.com/loader.js?';
         s.parentNode.insertBefore(c,s);
     })(document);
-    </script>
-    <noscript>Powered by <a href="https://www.smartsupp.com" target="_blank">Smartsupp</a></noscript>
-    <script>smartsupp('group','RUsqMaIw3e');</script>
+</script>
+<noscript>Powered by <a href="https://www.smartsupp.com" target="_blank">Smartsupp</a></noscript>
+<script>smartsupp('group','RUsqMaIw3e');</script>
 </body>
 </html>
