@@ -202,8 +202,8 @@
         .app-menu .app-danger:hover { background:rgba(220,38,38,.08); }
 
         .app-scroll { flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch; }
-        .app-content { max-width:1400px; margin:0 auto; padding:22px 16px 110px; }
-        @media (min-width:640px)  { .app-content { padding:26px 24px 110px; } }
+        .app-content { max-width:1400px; margin:0 auto; padding:22px 16px 130px; }
+        @media (min-width:640px)  { .app-content { padding:26px 24px 130px; } }
         @media (min-width:1024px) { .app-content { padding:30px 32px 40px; } }
 
         /* Page enters: fade + rise. "backwards" leaves no transform behind,
@@ -230,25 +230,49 @@
         .app-foot a { color:inherit; text-decoration:none; margin-left:18px; }
         .app-foot a:hover { color:var(--ink); }
 
-        /* ── Mobile bottom nav ───────────────────────────────── */
+        /* ── Mobile bottom nav: floating bar, raised centre button ── */
         .app-tabs {
-            position:fixed; left:0; right:0; bottom:0; z-index:40; display:grid; grid-template-columns:repeat(5, 1fr);
-            background:color-mix(in srgb, var(--surface) 94%, transparent); backdrop-filter:blur(14px);
-            border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom, 0px);
+            position:fixed; left:12px; right:12px; bottom:calc(10px + env(safe-area-inset-bottom, 0px)); z-index:40;
+            display:grid; grid-template-columns:repeat(5, 1fr); align-items:end;
+            height:70px; padding:0 4px 9px; border-radius:28px;
+            background:var(--surface); border:1px solid var(--line);
+            box-shadow:0 18px 40px -18px rgba(15,23,42,.35), 0 2px 8px -4px rgba(15,23,42,.08);
+            animation:app-tabs-in .55s var(--ease) .15s backwards;
         }
         @media (min-width:1024px) { .app-tabs { display:none; } }
+
         .app-tab {
-            position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
-            padding:10px 0 9px; font-size:10px; font-weight:700; color:var(--muted); text-decoration:none;
-            transition:color .2s;
+            position:relative; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:4px;
+            height:100%; border-radius:20px; color:var(--muted); text-decoration:none; transition:color .2s;
         }
-        .app-tab svg { width:20px; height:20px; transition:transform .25s var(--ease); }
-        .app-tab:active svg { transform:scale(.88); }
-        .app-tab.is-active { color:var(--accent); }
-        .app-tab.is-active::before {
-            content:""; position:absolute; top:0; left:50%; width:28px; height:3px; margin-left:-14px;
-            border-radius:0 0 4px 4px; background:var(--accent); animation:app-grow .35s var(--ease);
+        .app-tab-ico { display:grid; place-items:center; width:42px; height:30px; border-radius:12px; transition:background .25s, transform .25s var(--ease); }
+        .app-tab-ico svg { width:21px; height:21px; }
+        .app-tab-label { font-size:10.5px; font-weight:700; letter-spacing:-.01em; white-space:nowrap; }
+        .app-tab:active .app-tab-ico { transform:scale(.9); }
+        .app-tab.is-active { color:var(--ink); }
+        .app-tab.is-active .app-tab-ico { background:rgba(242,107,29,.12); color:var(--accent); animation:app-hop .5s var(--ease); }
+
+        /* Raised centre action */
+        .app-tab-center .app-tab-ico {
+            position:absolute; left:50%; top:-30px; width:62px; height:62px; margin-left:-31px; border-radius:999px;
+            background:var(--side); color:#fff;
+            box-shadow:0 0 0 6px var(--surface), 0 0 0 7px var(--line), 0 16px 26px -10px rgba(14,26,51,.6);
+            transition:transform .25s var(--ease), background .25s, box-shadow .25s;
         }
+        .app-tab-center .app-tab-ico svg { width:26px; height:26px; }
+        .app-tab-center:hover .app-tab-ico { transform:translateY(-2px); }
+        .app-tab-center:active .app-tab-ico { transform:scale(.92); }
+        .app-tab-center.is-active .app-tab-ico {
+            background:linear-gradient(135deg, var(--accent), #e2531a); color:#fff; animation:none;
+            box-shadow:0 0 0 6px var(--surface), 0 0 0 7px var(--line), 0 16px 28px -10px rgba(242,107,29,.75);
+        }
+        .app-tab-center .app-tab-ico::after {   /* gentle breathing glow */
+            content:""; position:absolute; inset:-6px; border-radius:inherit; pointer-events:none;
+            box-shadow:0 0 0 0 rgba(242,107,29,.35); animation:app-breathe 3s ease-in-out infinite;
+        }
+
+        @keyframes app-tabs-in { from { opacity:0; transform:translateY(24px); } to { opacity:1; transform:none; } }
+        @keyframes app-breathe { 0%,100% { box-shadow:0 0 0 0 rgba(242,107,29,0); } 50% { box-shadow:0 0 0 8px rgba(242,107,29,.16); } }
 
         .app-imp {
             position:fixed; inset:0 0 auto; z-index:70; display:flex; align-items:center; justify-content:center; gap:12px;
@@ -267,7 +291,7 @@
 
         /* ── WhatsApp button ─────────────────────────────────── */
         .app-wa {
-            position:fixed; right:16px; bottom:calc(76px + env(safe-area-inset-bottom, 0px)); z-index:45;
+            position:fixed; right:16px; bottom:calc(104px + env(safe-area-inset-bottom, 0px)); z-index:45;
             display:flex; align-items:center; gap:0; height:54px; padding:0 15px 0 15px; border-radius:999px;
             background:#25d366; color:#fff; text-decoration:none; font-size:13px; font-weight:700;
             box-shadow:0 14px 30px -10px rgba(37,211,102,.75);
@@ -335,8 +359,6 @@
             background:currentColor; opacity:.18; animation:app-ripple .55s ease-out forwards;
         }
 
-        /* Bottom tab icon hops when it becomes active */
-        .app-tab.is-active svg { animation:app-hop .5s var(--ease); }
 
         @keyframes app-drift  { 0%,100% { transform:translate(0,0) scale(1); } 50% { transform:translate(40px,60px) scale(1.15); } }
         @keyframes app-ripple { to { transform:scale(2.6); opacity:0; } }
@@ -366,10 +388,10 @@
     ];
 
     $bottomNav = [
-        ['label' => __('Home'),     'route' => 'dashboard',     'icon' => 'grid'],
-        ['label' => __('Numbers'),  'route' => 'numbers.index', 'icon' => 'hash'],
-        ['label' => __('Accounts'), 'route' => 'logs.index',    'icon' => 'layers'],
-        ['label' => __('Orders'),   'route' => 'orders.index',  'icon' => 'list'],
+        ['label' => __('Home'),     'route' => 'dashboard',     'icon' => 'home'],
+        ['label' => __('Numbers'),  'route' => 'numbers.index', 'icon' => 'apps'],
+        ['label' => __('Buy Logs'), 'route' => 'logs.index',    'icon' => 'bag', 'center' => true],
+        ['label' => __('Orders'),   'route' => 'orders.index',  'icon' => 'box'],
         ['label' => __('Wallet'),   'route' => 'wallet.index',  'icon' => 'wallet'],
     ];
 
@@ -382,6 +404,10 @@
         'list'   => '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
         'users'  => '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 20a5.5 5.5 0 0 1 11 0"/><path d="M16 5.2a3.2 3.2 0 0 1 0 6M18.5 20a5.5 5.5 0 0 0-3-4.9"/>',
         'help'   => '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.5 1.5c0 1.5-2 2-2 3M12 17h.01"/>',
+        'home'   => '<path d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5H15v-5.5a3 3 0 0 0-6 0v5.5H5.5A1.5 1.5 0 0 1 4 19z"/>',
+        'apps'   => '<rect x="4" y="4" width="6.5" height="6.5" rx="2.2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2.2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2.2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2.2"/>',
+        'bag'    => '<path d="M6.5 8h11l1.2 10.4A2.3 2.3 0 0 1 16.4 21H7.6a2.3 2.3 0 0 1-2.3-2.6z"/><path d="M9.5 11a2.5 2.5 0 0 0 5 0"/>',
+        'box'    => '<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9M8 5.3l8 4.5"/>',
         'cog'    => '<circle cx="12" cy="12" r="3.2"/><path d="M12 3v2.2M12 18.8V21M21 12h-2.2M5.2 12H3M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6M18.4 18.4l-1.6-1.6M7.2 7.2 5.6 5.6"/>',
     ];
 
@@ -572,11 +598,13 @@
                 @php
                     $exists = Route::has($item['route']);
                     $active = $exists && request()->routeIs($item['route'] . '*');
+                    $center = ! empty($item['center']);
                 @endphp
                 <a href="{{ $exists ? route($item['route']) : '#' }}" data-nav
-                   class="app-ripple app-tab {{ $active ? 'is-active' : '' }}" @if ($active) aria-current="page" @endif>
-                    {!! $svg($item['icon']) !!}
-                    {{ $item['label'] }}
+                   class="app-tab {{ $center ? 'app-tab-center' : 'app-ripple' }} {{ $active ? 'is-active' : '' }}"
+                   @if ($active) aria-current="page" @endif>
+                    <span class="app-tab-ico">{!! $svg($item['icon']) !!}</span>
+                    <span class="app-tab-label">{{ $item['label'] }}</span>
                 </a>
             @endforeach
         </nav>
