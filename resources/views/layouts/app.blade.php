@@ -264,6 +264,30 @@
         @keyframes app-pulse    { 0%,100% { opacity:1; } 50% { opacity:.4; } }
         @keyframes app-sheen    { 0%,70% { transform:translateX(-60%); } 100% { transform:translateX(60%); } }
 
+
+        /* ── WhatsApp button ─────────────────────────────────── */
+        .app-wa {
+            position:fixed; right:16px; bottom:calc(76px + env(safe-area-inset-bottom, 0px)); z-index:45;
+            display:flex; align-items:center; gap:0; height:54px; padding:0 15px 0 15px; border-radius:999px;
+            background:#25d366; color:#fff; text-decoration:none; font-size:13px; font-weight:700;
+            box-shadow:0 14px 30px -10px rgba(37,211,102,.75);
+            animation:app-wa-in .6s var(--ease) .6s backwards;
+            transition:transform .2s var(--ease), box-shadow .2s;
+        }
+        .app-wa::before {   /* soft pulse ring */
+            content:""; position:absolute; inset:0; border-radius:inherit; border:2px solid #25d366;
+            animation:app-wa-ring 2.4s ease-out infinite; pointer-events:none;
+        }
+        .app-wa:hover { transform:translateY(-2px); box-shadow:0 18px 34px -10px rgba(37,211,102,.85); }
+        .app-wa:active { transform:scale(.96); }
+        .app-wa-ico { display:grid; place-items:center; width:24px; height:24px; }
+        .app-wa-ico img { width:24px; height:24px; }
+        .app-wa-label { max-width:0; overflow:hidden; white-space:nowrap; transition:max-width .35s var(--ease), margin .35s var(--ease); }
+        .app-wa:hover .app-wa-label { max-width:120px; margin-left:9px; }
+        @media (min-width:1024px) { .app-wa { right:28px; bottom:28px; } }
+        @keyframes app-wa-in   { from { opacity:0; transform:translateY(20px) scale(.8); } to { opacity:1; transform:none; } }
+        @keyframes app-wa-ring { 0% { transform:scale(1); opacity:.7; } 100% { transform:scale(1.45); opacity:0; } }
+
         @media (min-width:1024px) { .app-mobile-only { display:none !important; } }
 
 
@@ -710,19 +734,19 @@
 
 @stack('scripts')
 
-<script type="text/javascript">
-    var _smartsupp = _smartsupp || {};
-    _smartsupp.key = 'e1b4775f63bb0e1902aa06e3549ff9af67e3141b';
-    window.smartsupp||(function(d){
-        var s,c,o=smartsupp=function(){o._.push(arguments)};o._=[];
-        s=d.getElementsByTagName('script')[0];
-        c=d.createElement('script');
-        c.type='text/javascript'; c.charset='utf-8'; c.async=true;
-        c.src='https://www.smartsuppchat.com/loader.js?';
-        s.parentNode.insertBefore(c,s);
-    })(document);
-</script>
-<noscript>Powered by <a href="https://www.smartsupp.com" target="_blank">Smartsupp</a></noscript>
-<script>smartsupp('group','RUsqMaIw3e');</script>
+{{-- WhatsApp support button --}}
+@php
+    $waNumber  = '2348051531224';   // 08051531224 in international format
+    $waMessage = rawurlencode('Hello, I need help with my ' . config('app.name', 'account') . ' account.');
+@endphp
+<a href="https://wa.me/{{ $waNumber }}?text={{ $waMessage }}" target="_blank" rel="noopener"
+   class="app-wa" aria-label="{{ __('Chat with us on WhatsApp') }}">
+    <span class="app-wa-ico">
+        <img src="https://cdn.simpleicons.org/whatsapp/ffffff" alt="" width="26" height="26"
+             onerror="this.hidden=true;this.nextElementSibling.hidden=false">
+        <svg hidden width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8.5 8.5 0 0 1-12.6 7.4L3 21l1.6-5.2A8.5 8.5 0 1 1 21 12Z"/></svg>
+    </span>
+    <span class="app-wa-label">{{ __('Chat with us') }}</span>
+</a>
 </body>
 </html>
