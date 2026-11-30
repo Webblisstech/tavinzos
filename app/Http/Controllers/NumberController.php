@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Exceptions\InsufficientFunds;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\JsonResponse;
@@ -15,57 +16,68 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 /**
- * Virtual numbers — everything in one place: upstream calls, caching,
- * retail pricing and the customer-facing responses.
+ * Virtual numbers — upstream calls, caching, retail pricing and the
+ * customer-facing responses.
  *
- * The one rule this file exists to enforce: nothing upstream is ever passed
- * through. Every response is rebuilt from a whitelist, so a customer never
- * sees the supplier, the cost price, a route handle, an activation ID, or
- * upstream error wording.
+ * Nothing upstream is ever passed through. Every response is rebuilt from a
+ * whitelist, so a customer never sees the supplier, the cost price, a route
+ * handle, an activation ID, or upstream error wording.
  *
- * Money rules:
- *   - one purchase at a time per customer (cache lock)
- *   - one cancel at a time per order (cache lock)
- *   - one refund per order, ever (atomic claim on refunded_at)
- *   - the customer is charged exactly the price they were shown
+ * ── Money rules (each enforced in more than one place) ──────────────────
+ *
+ *   PURCHASE   one at a time per customer (cache lock)
+ *              debit first, inside a row lock, then buy
+ *              a failed buy is reversed ONCE — the reversal reference is
+ *              derived from the hold, so a repeat collides on the unique key
+ *
+ *   CANCEL     one at a time per order AND per customer (cache locks) —
+ *              a double-click's second request is refused outright
+ *              refund only through an atomic claim on refunded_at
+ *              the refund reference is derived from the order, so even a
+ *              bug elsewhere cannot write a second refund for one order
+ *
+ *   LEDGER     every balance change is made by walletMove(), inside a
+ *              transaction, with the user row locked, and writes exactly
+ *              one wallet_transactions row with the true balance_after
  */
 class NumberController extends Controller
 {
+    /** Seconds a cancel lock is held — longer than any upstream timeout. */
+    private const CANCEL_LOCK_SECONDS = 45;
+
+    /** Seconds a purchase lock is held. */
+    private const PURCHASE_LOCK_SECONDS = 60;
+
     // ═════════════════════════ Pages ═════════════════════════
 
     public function index(Request $request)
     {
-        // Admin can switch either pool off from settings.
         $usaEnabled    = (bool) $this->setting('numbers.usa.enabled', true);
         $globalEnabled = (bool) $this->setting('numbers.global.enabled', true);
 
-        // If both are off, the page is effectively closed.
         abort_if(! $usaEnabled && ! $globalEnabled, 503, __('Number service is temporarily unavailable.'));
 
-        // Requested tab, but never land on a disabled pool.
         $tab = $request->query('tab') === 'global' ? 'global' : 'usa';
-        if ($tab === 'usa' && ! $usaEnabled)     $tab = 'global';
+        if ($tab === 'usa' && ! $usaEnabled)       $tab = 'global';
         if ($tab === 'global' && ! $globalEnabled) $tab = 'usa';
 
-        // Only hit upstream for pools that are on.
         $catalogue = $usaEnabled ? $this->usaCatalogue() : ['ok' => true, 'data' => []];
         $countries = $globalEnabled ? $this->countries() : ['ok' => true, 'data' => []];
 
         return view('numbers.index', [
-            'tab'          => $tab,
-            'usaEnabled'   => $usaEnabled,
-            'globalEnabled'=> $globalEnabled,
-            'orders'       => $this->activeOrders($request),
-            'balance'      => $this->moneyRaw($this->balance($request)),
-            // Embed URL, not a watch URL — see the note in settings.sql
-            'tutorial'     => (string) $this->setting('site.tutorial_url', ''),
-            'usaServices'  => $catalogue['ok'] ? $this->presentCatalogue($catalogue['data']) : collect(),
-            'usaError'     => $catalogue['ok'] ? null : $this->message($catalogue),
-            'countries'    => $countries['ok'] ? $this->presentCountries($countries['data']) : collect(),
-            'countryError' => $countries['ok'] ? null : $this->message($countries),
-            'pollUsa'      => config('services.numbers.usa.poll'),
-            'pollGlobal'   => config('services.numbers.global.poll'),
-            'cancelLock'   => $this->setting('numbers.cancel_lock'),
+            'tab'           => $tab,
+            'usaEnabled'    => $usaEnabled,
+            'globalEnabled' => $globalEnabled,
+            'orders'        => $this->activeOrders($request),
+            'balance'       => $this->moneyRaw($this->balance($request)),
+            'tutorial'      => (string) $this->setting('site.tutorial_url', ''),
+            'usaServices'   => $catalogue['ok'] ? $this->presentCatalogue($catalogue['data']) : collect(),
+            'usaError'      => $catalogue['ok'] ? null : $this->message($catalogue),
+            'countries'     => $countries['ok'] ? $this->presentCountries($countries['data']) : collect(),
+            'countryError'  => $countries['ok'] ? null : $this->message($countries),
+            'pollUsa'       => config('services.numbers.usa.poll'),
+            'pollGlobal'    => config('services.numbers.global.poll'),
+            'cancelLock'    => $this->setting('numbers.cancel_lock'),
         ]);
     }
 
@@ -75,10 +87,6 @@ class NumberController extends Controller
         return $this->ok($this->activeOrders($request));
     }
 
-    /**
-     * Orders worth showing: anything still waiting, plus recently finished
-     * ones so a code stays on screen after it lands.
-     */
     private function activeOrders(Request $request)
     {
         return DB::table('verifications')
@@ -98,20 +106,18 @@ class NumberController extends Controller
     private function presentOrder(object $row): array
     {
         return [
-            'ref'      => $row->reference,
-            'mode'     => $row->gateway,
-            'service'  => $row->service,
-            'country'  => $row->country,
-            'number'   => $row->phone_number,
-            'status'   => ucfirst($row->status),
-            'code'     => $row->code,
-            'charged'  => [
+            'ref'       => $row->reference,
+            'mode'      => $row->gateway,
+            'service'   => $row->service,
+            'country'   => $row->country,
+            'number'    => $row->phone_number,
+            'status'    => ucfirst($row->status),
+            'code'      => $row->code,
+            'charged'   => [
                 'amount'    => (float) $row->price,
                 'formatted' => $this->format((float) $row->price),
             ],
-            'refunded' => (bool) $row->refunded_at,
-            // Epoch seconds, so the browser can run the 3-minute lock even
-            // after a reload — client clocks drift, purchase time does not.
+            'refunded'  => (bool) $row->refunded_at,
             'bought_at' => $row->purchased_at
                 ? strtotime($row->purchased_at)
                 : strtotime($row->created_at),
@@ -120,7 +126,6 @@ class NumberController extends Controller
 
     // ═══════════════════════ Catalogue ═══════════════════════
 
-    /** USA services, retail-priced. */
     public function usaServices(Request $request): JsonResponse
     {
         $response = $this->usaCatalogue(fresh: $request->boolean('fresh'));
@@ -130,7 +135,6 @@ class NumberController extends Controller
             : $this->fail($response);
     }
 
-    /** Services for one country. 'provider' is stripped. */
     public function globalServices(int $country): JsonResponse
     {
         $response = $this->call('global', 'get', '/services/' . $country);
@@ -157,7 +161,6 @@ class NumberController extends Controller
             'service' => ['required', 'string', 'max:64'],
         ]);
 
-        // Block a disabled service server-side — before asking upstream.
         if (\App\Support\NumberOverrides::serviceBlocked($input['service'], $input['service'])) {
             return $this->fail(['code' => 'INVALID_SERVICE', 'status' => 422]);
         }
@@ -172,7 +175,6 @@ class NumberController extends Controller
         }
 
         $tiers = collect($response['data']['tiers'] ?? [])
-            // Hide individual tiers the admin has disabled.
             ->reject(fn ($tier, $index) => \App\Support\NumberOverrides::tierBlocked(
                 (int) $input['country'], $input['service'], $tier['route'] ?? $index
             ))
@@ -183,7 +185,7 @@ class NumberController extends Controller
                 Cache::put($this->quoteKey($request, $token), [
                     'country' => $input['country'],
                     'service' => $input['service'],
-                    'price'   => (float) $tier['price'],    // cost — server-side only
+                    'price'   => (float) $tier['price'],
                     'route'   => $tier['route'] ?? null,
                 ], config('services.numbers.cache.quote'));
 
@@ -202,53 +204,39 @@ class NumberController extends Controller
     // ════════════════════════ Purchase ═══════════════════════
 
     /**
-     * Buy a number against the customer's own wallet.
-     *
-     * Order of operations matters more than anything else in this file:
-     *
      *   1. work out cost and price WITHOUT calling upstream
      *   2. debit the wallet inside a locked transaction
      *   3. only then buy the number
-     *   4. if the purchase fails, reverse the debit
-     *
-     * Debiting first is what stops two simultaneous requests spending the same
-     * balance twice. Buying first and debiting after would hand out free
-     * numbers whenever the second step failed.
+     *   4. if the purchase fails, reverse the debit — exactly once
      */
     public function purchase(Request $request): JsonResponse
     {
         $request->validate(['mode' => ['required', Rule::in(['usa', 'global'])]]);
 
-        // One number purchase at a time per user — a double-click or a retry
-        // after an error must not buy two numbers or charge twice.
-        $lock = Cache::lock('buy:num:' . $request->user()->id, 60);
+        $lock = Cache::lock('numbers:buy:' . $request->user()->id, self::PURCHASE_LOCK_SECONDS);
+
         if (! $lock->get()) {
-            return response()->json([
-                'success' => false,
-                'message' => __('A purchase is already being processed. Please wait a moment.'),
-            ], 429);
+            return $this->fail(['code' => 'PURCHASE_IN_PROGRESS', 'status' => 429]);
         }
 
         try {
-            return $this->doPurchaseNumber($request);
+            return $this->doPurchase($request);
         } finally {
             $lock->release();
         }
     }
 
-    private function doPurchaseNumber(Request $request): JsonResponse
+    private function doPurchase(Request $request): JsonResponse
     {
-        $mode = $request->input('mode');
+        $mode   = $request->input('mode');
+        $userId = $request->user()->id;
 
-        // Enforce the admin pool toggles server-side — the UI hides a disabled
-        // tab, but a crafted request must be refused too.
         if (! (bool) $this->setting('numbers.' . $mode . '.enabled', true)) {
             return $this->fail(['code' => 'POOL_DISABLED', 'status' => 422]);
         }
 
-        $intent = $mode === 'usa'
-            ? $this->usaIntent($request)
-            : $this->globalIntent($request);
+        // ── 1. Price it ──────────────────────────────────────────────
+        $intent = $mode === 'usa' ? $this->usaIntent($request) : $this->globalIntent($request);
 
         if (isset($intent['error'])) {
             return $this->fail($intent['error']);
@@ -256,32 +244,26 @@ class NumberController extends Controller
 
         $ceiling = (int) $this->setting('numbers.max_active_per_user', 10);
 
-        if ($ceiling > 0 && $this->activeCount($request) >= $ceiling) {
+        if ($ceiling > 0 && $this->activeCount($userId) >= $ceiling) {
             return response()->json([
                 'success' => false,
                 'message' => __('You already have :n numbers waiting. Use or cancel one first.', ['n' => $ceiling]),
             ], 422);
         }
 
-        $cost = (float) $intent['cost'];
-
-        // Charge EXACTLY what the page showed: same service and country keys
-        // the catalogue/prices endpoints use, so admin price rules apply here
-        // too. (Before, purchase ignored them — customers could pay more or
-        // less than the price on screen.)
+        $cost  = (float) $intent['cost'];
         $price = $this->sell($cost, $intent['price_service'] ?? null, $intent['price_country'] ?? null);
 
         if ($price <= 0) {
             return $this->fail(['code' => 'INVALID_SERVICE', 'status' => 422]);
         }
 
-        $hold = 'HOLD' . strtoupper(Str::random(8));
-
         // ── 2. Take the money ────────────────────────────────────────
+        $hold = 'HOLD' . strtoupper(Str::random(10));
+
         try {
-            $balanceAfter = $this->debit($request->user()->id, $price, $hold, $intent['name']);
+            $balanceAfter = $this->debit($userId, $price, $hold, $intent['name']);
         } catch (InsufficientFunds $e) {
-            // The gap is the actionable number: it is what they need to add.
             return response()->json([
                 'success' => false,
                 'message' => __('Short by :gap. This costs :price and your balance is :have.', [
@@ -296,10 +278,6 @@ class NumberController extends Controller
         // ── 3. Buy it ────────────────────────────────────────────────
         $response = $this->call($mode, 'post', '/purchase', $intent['payload']);
 
-        // 3b. A quote upstream only lives five minutes. Rather than making
-        //     that the customer's problem, fetch a fresh tier and buy again.
-        //     They are still charged the price they agreed to; we only accept
-        //     a replacement that costs us no more than the original.
         if (! $response['ok'] && $mode === 'global' && $this->quoteWentStale($response)) {
             $replacement = $this->requote($intent, $cost);
 
@@ -307,51 +285,35 @@ class NumberController extends Controller
                 $response = $this->call('global', 'post', '/purchase', $replacement['payload']);
 
                 if ($response['ok']) {
-                    $cost = $replacement['cost'];   // real margin, agreed price
-                    Log::info('Re-quoted a lapsed price', ['user_id' => $request->user()->id]);
+                    $cost = $replacement['cost'];
+                    Log::info('Re-quoted a lapsed price', ['user_id' => $userId]);
                 }
             }
         }
 
-        // ── 4. Put the money back if it did not work ─────────────────
+        // ── 4. Failed: give the hold back, once ──────────────────────
         if (! $response['ok']) {
             if (($response['code'] ?? null) === 'TRANSPORT_ERROR') {
-                // We could not hear the answer — the number may still have
-                // been issued upstream. Refund (the customer must not pay for
-                // nothing), but log loudly so it can be reconciled.
-                Log::warning('Number purchase outcome unknown — refunded, check upstream', [
-                    'user_id' => $request->user()->id,
-                    'mode'    => $mode,
-                    'hold'    => $hold,
+                Log::warning('Number purchase outcome unknown — reversed, check upstream', [
+                    'user_id' => $userId, 'mode' => $mode, 'hold' => $hold,
                 ]);
             }
 
-            $this->credit($request->user()->id, $price, 'reversal', null,
-                'Purchase failed — hold ' . $hold . ' released');
+            $this->reverseHold($userId, $price, $hold);
 
             return $this->fail($response);
         }
 
-        $data = $response['data'] ?? [];
-        $ref  = $this->record($request, $mode, $data, $cost, $price, $intent);
+        // ── 5. Succeeded: record it and tie the debit to the order ───
+        $ref = $this->record($userId, $mode, $response['data'] ?? [], $cost, $price, $intent, $hold);
 
-        // The number exists now, so retire the quote: one token, one number.
         if (! empty($intent['token'])) {
             Cache::forget($this->quoteKey($request, $intent['token']));
         }
 
+        \App\Support\Referral::recordSpend($userId, $price);
+
         $row = DB::table('verifications')->where('reference', $ref)->first();
-
-        // Tie the debit to the order now that the order exists.
-        DB::table('wallet_transactions')
-            ->where('reference', $hold)
-            ->update([
-                'verification_id' => $row->id,
-                'updated_at'      => now(),
-            ]);
-
-        // Count this toward the buyer's spend — may pay their referrer.
-        \App\Support\Referral::recordSpend($request->user()->id, $price);
 
         return $this->ok(
             $this->presentOrder($row) + ['balance' => $this->moneyRaw($balanceAfter)],
@@ -359,7 +321,6 @@ class NumberController extends Controller
         );
     }
 
-    /** Upstream codes that mean "that price is no longer valid". */
     private function quoteWentStale(array $response): bool
     {
         return in_array($response['code'] ?? null, [
@@ -369,13 +330,7 @@ class NumberController extends Controller
         ], true) || ($response['status'] ?? 0) === 422;
     }
 
-    /**
-     * Fetches live tiers and returns one that costs no more than the quote.
-     *
-     * The ceiling is the point: prices drift both ways, and silently buying a
-     * dearer tier would eat the margin the customer's price was based on. If
-     * nothing fits, we give up and the purchase fails honestly.
-     */
+    /** A live tier that costs no more than the original quote, or null. */
     private function requote(array $intent, float $ceiling): ?array
     {
         $payload = $intent['payload'];
@@ -391,7 +346,7 @@ class NumberController extends Controller
 
         $tier = collect($prices['data']['tiers'] ?? [])
             ->filter(fn ($t) => (float) $t['price'] <= $ceiling + 0.0001)
-            ->sortByDesc('price')     // closest to what we quoted
+            ->sortByDesc('price')
             ->first();
 
         if (! $tier) {
@@ -410,25 +365,16 @@ class NumberController extends Controller
         ];
     }
 
-    /**
-     * What we intend to buy, priced, before any money or network moves.
-     *
-     * price_service / price_country are the exact keys the page used to price
-     * the item, so sell() lands on the same figure the customer saw.
-     */
     private function usaIntent(Request $request): array
     {
         $input = $request->validate(['code' => ['required', 'string', 'max:64']]);
 
-        // Cost comes from our own cached catalogue, never from the request body.
-        $service = collect($this->usaCatalogue()['data'] ?? [])
-            ->firstWhere('code', $input['code']);
+        $service = collect($this->usaCatalogue()['data'] ?? [])->firstWhere('code', $input['code']);
 
         if (! $service) {
             return ['error' => $this->err('INVALID_SERVICE', 422)];
         }
 
-        // A service the admin hid must not be buyable by a crafted request.
         if (\App\Support\NumberOverrides::serviceBlocked($service['name'] ?? null, $service['code'] ?? null)) {
             return ['error' => $this->err('INVALID_SERVICE', 422)];
         }
@@ -437,7 +383,7 @@ class NumberController extends Controller
             'cost'          => (float) $service['price'],
             'name'          => $service['name'] ?? null,
             'code'          => $input['code'],
-            'price_service' => $service['name'] ?? null,     // as presentCatalogue()
+            'price_service' => $service['name'] ?? null,
             'price_country' => null,
             'payload'       => [
                 'country'  => 'USA',
@@ -454,10 +400,8 @@ class NumberController extends Controller
             'service_name' => ['nullable', 'string', 'max:64'],
         ]);
 
-        // READ, don't consume. Pulling here meant a purchase that failed for
-        // any reason — short balance, upstream hiccup — destroyed the quote,
-        // so the customer's very next click died with "quote expired". The
-        // token is only forgotten once a number has actually been issued.
+        // Read, don't consume — the token is forgotten only once a number
+        // has actually been issued.
         $quote = Cache::get($this->quoteKey($request, $input['quote']));
 
         if (! $quote) {
@@ -469,140 +413,57 @@ class NumberController extends Controller
             'name'          => $input['service_name'] ?? null,
             'code'          => $quote['service'],
             'token'         => $input['quote'],
-            'price_service' => $quote['service'],              // as globalPrices()
+            'price_service' => $quote['service'],
             'price_country' => (string) $quote['country'],
             'payload'       => array_filter([
                 'country'      => $quote['country'],
                 'service'      => $quote['service'],
-                'price'        => $quote['price'],   // exactly as quoted
+                'price'        => $quote['price'],
                 'route'        => $quote['route'],
                 'service_name' => $input['service_name'] ?? null,
             ], fn ($v) => $v !== null),
         ];
     }
 
-    // ═══════════════════════ The wallet ══════════════════════
-
     /**
-     * Takes money out. Returns the new balance.
-     *
-     * The row is locked for the length of the transaction, so a customer
-     * firing two purchases at once cannot spend the same naira twice — the
-     * second waits, re-reads the balance, and is refused if it is short.
-     *
-     * @throws InsufficientFunds
+     * Saves the order and links the debit to it, in one transaction. The
+     * number is already bought and paid for, so a failure here is logged with
+     * everything needed to find it.
      */
-    private function debit(int $userId, float $amount, string $reference, ?string $note = null): float
-    {
-        return DB::transaction(function () use ($userId, $amount, $reference, $note) {
-            $balance = (float) DB::table('users')
-                ->where('id', $userId)
-                ->lockForUpdate()
-                ->value('wallet_balance');
-
-            $floor = (float) $this->setting('numbers.min_wallet_balance', 0);
-
-            if ($balance - $amount < $floor) {
-                throw new InsufficientFunds($balance);
-            }
-
-            $after = round($balance - $amount, 2);
-
-            DB::table('users')->where('id', $userId)->update(['wallet_balance' => $after]);
-
-            DB::table('wallet_transactions')->insert([
-                'user_id'       => $userId,
-                'reference'     => $reference,
-                'type'          => 'purchase',
-                'amount'        => -$amount,
-                'balance_after' => $after,
-                'currency'      => (string) $this->setting('numbers.currency.code', 'NGN'),
-                'note'          => $note,
-                'created_at'    => now(),
-                'updated_at'    => now(),
-            ]);
-
-            return $after;
-        });
-    }
-
-    /** Puts money back. Used for refunds and for reversing a failed purchase. */
-    private function credit(int $userId, float $amount, string $type, ?int $verificationId = null, ?string $note = null): float
-    {
-        return DB::transaction(function () use ($userId, $amount, $type, $verificationId, $note) {
-            $balance = (float) DB::table('users')
-                ->where('id', $userId)
-                ->lockForUpdate()
-                ->value('wallet_balance');
-
-            $after = round($balance + $amount, 2);
-
-            DB::table('users')->where('id', $userId)->update(['wallet_balance' => $after]);
-
-            DB::table('wallet_transactions')->insert([
-                'user_id'         => $userId,
-                'verification_id' => $verificationId,
-                'reference'       => ($type === 'refund' ? 'RFND' : 'RVSL') . strtoupper(Str::random(8)),
-                'type'            => $type,
-                'amount'          => $amount,
-                'balance_after'   => $after,
-                'currency'        => (string) $this->setting('numbers.currency.code', 'NGN'),
-                'note'            => $note,
-                'created_at'      => now(),
-                'updated_at'      => now(),
-            ]);
-
-            return $after;
-        });
-    }
-
-    private function balance(Request $request): float
-    {
-        return (float) DB::table('users')
-            ->where('id', $request->user()->id)
-            ->value('wallet_balance');
-    }
-
-    /** An amount already in the display currency, in the usual wire shape. */
-    private function moneyRaw(float $amount): array
-    {
-        return ['amount' => $amount, 'formatted' => $this->format($amount)];
-    }
-
-    /**
-     * Persists the order and returns our public reference.
-     *
-     * The number is bought and the wallet is already debited by the time we
-     * get here, so a write failure must be loud: the activation id goes to the
-     * log or the customer has paid for something nobody can find.
-     */
-    private function record(Request $request, string $mode, array $data, float $cost, float $price, array $intent): string
+    private function record(int $userId, string $mode, array $data, float $cost, float $price, array $intent, string $hold): string
     {
         $ref = strtoupper(Str::random(10));
 
         try {
-            DB::table('verifications')->insert([
-                'user_id'       => $request->user()->id,
-                'reference'     => $ref,
-                'gateway'       => $mode,
-                'activation_id' => (string) ($data['activation_id'] ?? ''),
-                'country'       => $data['country'] ?? null,
-                'service'       => $intent['name'] ?: ($data['service'] ?? null),
-                'service_code'  => $intent['code'] ?? null,
-                'phone_number'  => $data['phone_number'] ?? null,
-                'status'        => 'waiting',
-                'cost'          => $cost,
-                'price'         => $price,
-                'currency'      => (string) $this->setting('numbers.currency.code', 'NGN'),
-                'purchased_at'  => now(),
-                'created_at'    => now(),
-                'updated_at'    => now(),
-            ]);
+            DB::transaction(function () use ($userId, $mode, $data, $cost, $price, $intent, $hold, $ref) {
+                $id = DB::table('verifications')->insertGetId([
+                    'user_id'       => $userId,
+                    'reference'     => $ref,
+                    'gateway'       => $mode,
+                    'activation_id' => (string) ($data['activation_id'] ?? ''),
+                    'country'       => $data['country'] ?? null,
+                    'service'       => $intent['name'] ?: ($data['service'] ?? null),
+                    'service_code'  => $intent['code'] ?? null,
+                    'phone_number'  => $data['phone_number'] ?? null,
+                    'status'        => 'waiting',
+                    'cost'          => $cost,
+                    'price'         => $price,
+                    'currency'      => (string) $this->setting('numbers.currency.code', 'NGN'),
+                    'purchased_at'  => now(),
+                    'created_at'    => now(),
+                    'updated_at'    => now(),
+                ]);
+
+                DB::table('wallet_transactions')
+                    ->where('reference', $hold)
+                    ->update(['verification_id' => $id, 'updated_at' => now()]);
+            });
         } catch (\Throwable $e) {
             Log::error('Verification row failed to save — number is orphaned', [
                 'gateway'       => $mode,
                 'activation_id' => $data['activation_id'] ?? null,
-                'user_id'       => $request->user()->id,
+                'user_id'       => $userId,
+                'hold'          => $hold,
                 'error'         => $e->getMessage(),
             ]);
 
@@ -612,41 +473,40 @@ class NumberController extends Controller
         return $ref;
     }
 
-    private function activeCount(Request $request): int
+    private function activeCount(int $userId): int
     {
         return (int) DB::table('verifications')
-            ->where('user_id', $request->user()->id)
+            ->where('user_id', $userId)
             ->where('status', 'waiting')
             ->count();
     }
 
     // ═════════════════════ Check and cancel ══════════════════
 
+    /** Polls upstream for a code. A poll never moves money. */
     public function check(string $ref, Request $request): JsonResponse
     {
         $order = $this->resolveRef($request, $ref);
 
-        // Once a code is stored it never changes, so stop asking upstream.
         if ($order->status === 'completed' && $order->code) {
             return $this->ok([
-                'ref'    => $ref,
-                'status' => 'Completed',
-                'code'   => $order->code,
-                'number' => $order->phone_number,
-                'refunded' => $order->refunded_at !== null,
+                'ref'              => $ref,
+                'status'           => 'Completed',
+                'code'             => $order->code,
+                'number'           => $order->phone_number,
+                'refunded'         => $order->refunded_at !== null,
                 'refund_claimable' => false,
             ]);
         }
 
-        // Already refunded locally — nothing upstream can change that.
         if ($order->refunded_at) {
             return $this->ok([
-                'ref'    => $ref,
-                'mode'   => $order->gateway,
-                'status' => 'Cancelled',
-                'code'   => null,
-                'number' => $order->phone_number,
-                'refunded' => true,
+                'ref'              => $ref,
+                'mode'             => $order->gateway,
+                'status'           => 'Cancelled',
+                'code'             => null,
+                'number'           => $order->phone_number,
+                'refunded'         => true,
                 'refund_claimable' => false,
             ]);
         }
@@ -663,19 +523,17 @@ class NumberController extends Controller
         $this->syncStatus($order, $status, $data['code'] ?? null);
 
         return $this->ok([
-            'ref'    => $ref,
-            'mode'   => $order->gateway,
-            'status' => $status,
-            'code'   => $data['code'] ?? null,
-            'number' => $data['phone_number'] ?? $order->phone_number,
-            // Whether WE have already refunded this order locally.
-            'refunded' => false,
-            // A poll never moves money: true means the customer may claim it.
+            'ref'              => $ref,
+            'mode'             => $order->gateway,
+            'status'           => $status,
+            'code'             => $data['code'] ?? null,
+            'number'           => $data['phone_number'] ?? $order->phone_number,
+            'refunded'         => false,
             'refund_claimable' => $status === 'Cancelled' && empty($data['code']) && ! $order->code,
         ]);
     }
 
-    /** Mirrors the upstream status onto our row. Writes only on change. */
+    /** Mirrors the upstream status onto our row. Never touches refunded_at. */
     private function syncStatus(object $order, string $status, ?string $code): void
     {
         $next = match ($status) {
@@ -699,161 +557,107 @@ class NumberController extends Controller
     /**
      * Cancels an order and refunds it — exactly once.
      *
-     * Two guards stop a double refund:
-     *
-     *   1. A per-order cache lock, so two cancels for the same order never
-     *      reach upstream together. Without it, the second request got
-     *      ALREADY_CANCELLED back, read that as "upstream voided it", and
-     *      refunded a second time.
-     *   2. An atomic claim on `refunded_at` (UPDATE ... WHERE refunded_at IS
-     *      NULL). Even if the lock is lost, only one request — cancel, admin
-     *      refund, anything — can flip that column, and only it may credit.
+     * Four independent guards:
+     *   1. per-order lock    — a double-click's second request gets 429
+     *   2. per-customer lock — a script can't fire cancels on many orders
+     *                          in parallel to race anything
+     *   3. atomic claim      — UPDATE … WHERE refunded_at IS NULL; only one
+     *                          request can ever win it
+     *   4. unique reference  — the refund row is 'RFND' + order ref, so a
+     *                          second refund for the same order cannot be
+     *                          written even if 1–3 were somehow bypassed
      */
     public function cancel(string $ref, Request $request): JsonResponse
     {
         $order = $this->resolveRef($request, $ref);
 
-        // Already settled — don't let a double click refund twice.
+        // Cheap exits before taking any lock.
         if ($order->refunded_at) {
             return $this->alreadyRefunded($order);
         }
-
-        // A delivered code is never refundable; don't even ask upstream.
-        if ($order->status === 'completed' && $order->code) {
-            return $this->ok([
-                'ref'     => $ref,
-                'status'  => 'Completed',
-                'code'    => $order->code,
-                'outcome' => 'code_received',
-            ]);
+        if ($order->code) {
+            return $this->codeReceived($ref, $order->code);
         }
 
-        $lock = Cache::lock('numbers:cancel:' . $order->id, 30);
+        $orderLock = Cache::lock('numbers:cancel:order:' . $order->id, self::CANCEL_LOCK_SECONDS);
+        if (! $orderLock->get()) {
+            return $this->fail(['code' => 'IN_PROGRESS', 'status' => 429]);
+        }
 
-        if (! $lock->get()) {
-            return $this->fail(['code' => 'IN_PROGRESS', 'status' => 422]);
+        $userLock = Cache::lock('numbers:cancel:user:' . $order->user_id, self::CANCEL_LOCK_SECONDS);
+        if (! $userLock->get()) {
+            $orderLock->release();
+            return $this->fail(['code' => 'IN_PROGRESS', 'status' => 429]);
         }
 
         try {
-            // Re-read under the lock: another request may have finished
-            // between resolveRef() and acquiring the lock.
-            $order = DB::table('verifications')->where('id', $order->id)->first();
-
-            if ($order->refunded_at) {
-                return $this->alreadyRefunded($order);
-            }
-
-            if ($order->code) {
-                return $this->ok([
-                    'ref'     => $ref,
-                    'status'  => 'Completed',
-                    'code'    => $order->code,
-                    'outcome' => 'code_received',
-                ]);
-            }
-
-            $response = $this->call($order->gateway, 'post', '/cancel/' . rawurlencode($order->activation_id));
-
-            // The code landed in the race window. That is a win, not a failure —
-            // the customer keeps the code and the charge stands.
-            if (($response['code'] ?? null) === 'CODE_RECEIVED') {
-                $code = $response['data']['code'] ?? null;
-                $this->syncStatus($order, 'Completed', $code);
-
-                return $this->ok([
-                    'ref'     => $ref,
-                    'status'  => 'Completed',
-                    'code'    => $code,
-                    'outcome' => 'code_received',
-                ]);
-            }
-
-            // Upstream already voided this order (it timed out, was cancelled on
-            // their side, or they no longer know it). If we never received a code,
-            // the customer paid for nothing — refund locally rather than trapping
-            // their money behind an upstream error. The atomic claim below is
-            // what makes this safe against repeats.
-            $goneUpstream = in_array($response['code'] ?? null, [
-                'ALREADY_CANCELLED',
-                'ORDER_CANCELLED',
-                'ORDER_NOT_FOUND',
-                'NOT_FOUND',
-                'ORDER_EXPIRED',
-                'EXPIRED',
-            ], true);
-
-            if (! $response['ok'] && ! $goneUpstream) {
-                return $this->fail($response);
-            }
-
-            $refund = (float) $order->price;
-
-            // The upstream cancel has already succeeded, so the refund must not be
-            // lost if our own write fails — both statements go in one transaction.
-            $balanceAfter = DB::transaction(function () use ($order, $refund) {
-                // Atomic claim: only ONE request can move refunded_at from NULL.
-                // A concurrent request blocks on the row lock, then matches 0 rows.
-                $claimed = DB::table('verifications')
-                    ->where('id', $order->id)
-                    ->whereNull('refunded_at')
-                    ->whereNull('code')
-                    ->update([
-                        'status'        => 'cancelled',
-                        'refund_amount' => $refund,
-                        'refunded_at'   => now(),
-                        'updated_at'    => now(),
-                    ]);
-
-                if ($claimed === 0) {
-                    return null;    // refunded elsewhere, or a code arrived
-                }
-
-                return $this->credit(
-                    $order->user_id,
-                    $refund,
-                    'refund',
-                    $order->id,
-                    'Refund for ' . $order->reference
-                );
-            });
-
-            if ($balanceAfter === null) {
-                Log::warning('Blocked a duplicate refund', ['ref' => $order->reference]);
-
-                $fresh = DB::table('verifications')->where('id', $order->id)->first();
-
-                return $fresh->refunded_at
-                    ? $this->alreadyRefunded($fresh)
-                    : $this->ok([
-                        'ref'     => $ref,
-                        'status'  => 'Completed',
-                        'code'    => $fresh->code,
-                        'outcome' => 'code_received',
-                    ]);
-            }
-
-            // Note when we refund an order the upstream had already dropped, so the
-            // rate of these is visible — a high rate points at a provider problem.
-            if ($goneUpstream) {
-                Log::info('Refunding upstream-voided order', [
-                    'ref'  => $order->reference,
-                    'code' => $response['code'] ?? null,
-                ]);
-            }
-
-            return $this->ok([
-                'ref'     => $ref,
-                'status'  => 'Cancelled',
-                'outcome' => 'refunded',
-                'refund'  => ['amount' => $refund, 'formatted' => $this->format($refund)],
-                'balance' => $this->moneyRaw($balanceAfter),
-            ]);
+            return $this->doCancel($ref, $order->id);
         } finally {
-            $lock->release();
+            $userLock->release();
+            $orderLock->release();
         }
     }
 
-    /** The response for an order that has already been refunded. Moves no money. */
+    private function doCancel(string $ref, int $orderId): JsonResponse
+    {
+        // Re-read under the locks: another request may have finished in between.
+        $order = DB::table('verifications')->where('id', $orderId)->first();
+
+        if ($order->refunded_at) {
+            return $this->alreadyRefunded($order);
+        }
+        if ($order->code) {
+            return $this->codeReceived($ref, $order->code);
+        }
+
+        $response = $this->call($order->gateway, 'post', '/cancel/' . rawurlencode($order->activation_id));
+
+        // Code landed in the race window — customer keeps it, charge stands.
+        if (($response['code'] ?? null) === 'CODE_RECEIVED') {
+            $code = $response['data']['code'] ?? null;
+            $this->syncStatus($order, 'Completed', $code);
+
+            return $this->codeReceived($ref, $code);
+        }
+
+        // Upstream already voided it and we never got a code: refund locally.
+        $goneUpstream = in_array($response['code'] ?? null, [
+            'ALREADY_CANCELLED', 'ORDER_CANCELLED', 'ORDER_NOT_FOUND',
+            'NOT_FOUND', 'ORDER_EXPIRED', 'EXPIRED',
+        ], true);
+
+        if (! $response['ok'] && ! $goneUpstream) {
+            return $this->fail($response);
+        }
+
+        $refund       = (float) $order->price;
+        $balanceAfter = $this->refundOrder($order, $refund);
+
+        if ($balanceAfter === null) {
+            Log::warning('Blocked a duplicate refund', ['ref' => $order->reference]);
+
+            $fresh = DB::table('verifications')->where('id', $order->id)->first();
+
+            return $fresh->code && ! $fresh->refunded_at
+                ? $this->codeReceived($ref, $fresh->code)
+                : $this->alreadyRefunded($fresh);
+        }
+
+        if ($goneUpstream) {
+            Log::info('Refunding upstream-voided order', [
+                'ref' => $order->reference, 'code' => $response['code'] ?? null,
+            ]);
+        }
+
+        return $this->ok([
+            'ref'     => $ref,
+            'status'  => 'Cancelled',
+            'outcome' => 'refunded',
+            'refund'  => ['amount' => $refund, 'formatted' => $this->format($refund)],
+            'balance' => $this->moneyRaw($balanceAfter),
+        ]);
+    }
+
     private function alreadyRefunded(object $order): JsonResponse
     {
         return $this->ok([
@@ -865,6 +669,153 @@ class NumberController extends Controller
                 'formatted' => $this->format((float) $order->refund_amount),
             ],
         ]);
+    }
+
+    private function codeReceived(string $ref, ?string $code): JsonResponse
+    {
+        return $this->ok([
+            'ref'     => $ref,
+            'status'  => 'Completed',
+            'code'    => $code,
+            'outcome' => 'code_received',
+        ]);
+    }
+
+    // ═══════════════════════ The wallet ══════════════════════
+    //
+    // Every balance change goes through walletMove(). Nothing else in this
+    // file writes users.wallet_balance or inserts a wallet_transactions row.
+
+    /** @throws InsufficientFunds */
+    private function debit(int $userId, float $amount, string $hold, ?string $note): float
+    {
+        $floor = (float) $this->setting('numbers.min_wallet_balance', 0);
+
+        return DB::transaction(fn () => $this->walletMove(
+            $userId, -$amount, 'purchase', $hold, null, $note, $floor
+        ));
+    }
+
+    /** Gives back a failed purchase's hold. Safe to call twice — the second is a no-op. */
+    private function reverseHold(int $userId, float $amount, string $hold): ?float
+    {
+        $reference = 'RVSL' . substr($hold, 4);   // HOLDXXXXXXXXXX → RVSLXXXXXXXXXX
+
+        try {
+            return DB::transaction(fn () => $this->walletMove(
+                $userId, $amount, 'reversal', $reference, null,
+                'Purchase failed — hold ' . $hold . ' released'
+            ));
+        } catch (QueryException $e) {
+            if ($this->isDuplicateKey($e)) {
+                Log::warning('Blocked a duplicate reversal', ['hold' => $hold]);
+                return null;
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Claims the order's refund and credits it in ONE transaction.
+     * Returns the new balance, or null if this order was already refunded.
+     */
+    private function refundOrder(object $order, float $refund): ?float
+    {
+        try {
+            return DB::transaction(function () use ($order, $refund) {
+                $claimed = DB::table('verifications')
+                    ->where('id', $order->id)
+                    ->whereNull('refunded_at')
+                    ->whereNull('code')
+                    ->update([
+                        'status'        => 'cancelled',
+                        'refund_amount' => $refund,
+                        'refunded_at'   => now(),
+                        'updated_at'    => now(),
+                    ]);
+
+                if ($claimed !== 1) {
+                    return null;
+                }
+
+                return $this->walletMove(
+                    $order->user_id, $refund, 'refund',
+                    'RFND' . $order->reference,          // one possible refund row per order
+                    $order->id,
+                    'Refund for ' . $order->reference
+                );
+            });
+        } catch (QueryException $e) {
+            if ($this->isDuplicateKey($e)) {
+                return null;   // a refund row for this order already exists
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * The single place a balance changes. MUST be called inside a transaction.
+     * Locks the user row, applies the change, and writes one ledger row whose
+     * balance_after is the true balance.
+     *
+     * @throws InsufficientFunds when a debit would go below $floor
+     */
+    private function walletMove(
+        int $userId,
+        float $signedAmount,
+        string $type,
+        string $reference,
+        ?int $verificationId,
+        ?string $note,
+        ?float $floor = null
+    ): float {
+        $balance = (float) DB::table('users')
+            ->where('id', $userId)
+            ->lockForUpdate()
+            ->value('wallet_balance');
+
+        $after = round($balance + $signedAmount, 2);
+
+        if ($signedAmount < 0 && $floor !== null && $after < $floor) {
+            throw new InsufficientFunds($balance);
+        }
+
+        // Ledger row first: a duplicate reference throws here, before the
+        // balance is touched, and the whole transaction rolls back.
+        DB::table('wallet_transactions')->insert([
+            'user_id'         => $userId,
+            'verification_id' => $verificationId,
+            'reference'       => $reference,
+            'type'            => $type,
+            'status'          => 'settled',
+            'amount'          => $signedAmount,
+            'balance_after'   => $after,
+            'currency'        => (string) $this->setting('numbers.currency.code', 'NGN'),
+            'note'            => $note,
+            'created_at'      => now(),
+            'updated_at'      => now(),
+        ]);
+
+        DB::table('users')->where('id', $userId)->update(['wallet_balance' => $after]);
+
+        return $after;
+    }
+
+    private function isDuplicateKey(QueryException $e): bool
+    {
+        return (int) ($e->errorInfo[1] ?? 0) === 1062;   // MySQL/MariaDB duplicate entry
+    }
+
+    private function balance(Request $request): float
+    {
+        return (float) DB::table('users')
+            ->where('id', $request->user()->id)
+            ->value('wallet_balance');
+    }
+
+    private function moneyRaw(float $amount): array
+    {
+        return ['amount' => $amount, 'formatted' => $this->format($amount)];
     }
 
     // ═════════════════════ Upstream plumbing ═════════════════
@@ -882,10 +833,7 @@ class NumberController extends Controller
     }
 
     /**
-     * Single entry point for every upstream call.
-     *
-     * Never auto-retried: a purchase that times out may still have gone
-     * through, and a blind retry risks a second charge.
+     * Single entry point for every upstream call. Never auto-retried.
      *
      * @return array{ok: bool, status: int, data: mixed, message: ?string, code: ?string}
      */
@@ -896,7 +844,6 @@ class NumberController extends Controller
                 ? $this->client($gateway)->get($path, $payload)
                 : $this->client($gateway)->post($path, $payload);
         } catch (ConnectionException) {
-            // The host is deliberately kept out of the log line.
             Log::warning('Number gateway unreachable', ['gateway' => $gateway, 'path' => $path]);
 
             return $this->err('TRANSPORT_ERROR', 0);
@@ -906,9 +853,7 @@ class NumberController extends Controller
 
         if (! is_array($body)) {
             Log::warning('Number gateway bad payload', [
-                'gateway' => $gateway,
-                'path'    => $path,
-                'status'  => $response->status(),
+                'gateway' => $gateway, 'path' => $path, 'status' => $response->status(),
             ]);
 
             return $this->err('TRANSPORT_ERROR', 0);
@@ -924,10 +869,8 @@ class NumberController extends Controller
 
         if (! $result['ok']) {
             Log::info('Number gateway error', [
-                'gateway' => $gateway,
-                'path'    => $path,
-                'status'  => $result['status'],
-                'code'    => $result['code'],
+                'gateway' => $gateway, 'path' => $path,
+                'status'  => $result['status'], 'code' => $result['code'],
             ]);
         }
 
@@ -941,12 +884,6 @@ class NumberController extends Controller
 
     // ══════════════════════ Admin catalog ════════════════════
 
-    /**
-     * Every service ENTRY in the USA pool — one row per code, not collapsed by
-     * name. The upstream lists e.g. four "WhatsApp" codes at different prices;
-     * the admin sees all four so they can hide a specific one. Blocking is by
-     * code, since names repeat.
-     */
     public function catalogServiceNames(): array
     {
         $usa = $this->usaCatalogue();
@@ -966,50 +903,50 @@ class NumberController extends Controller
             ->all();
     }
 
-    /** Distinct country names in the global pool — for the admin catalog page. */
     public function catalogCountryNames(): array
     {
         $c = $this->countries();
         if (! ($c['ok'] ?? false)) {
             return [];
         }
+
         return collect($c['data']['countries'] ?? [])
             ->pluck('name')->filter()->unique()->sort()->values()->all();
     }
 
-    /** Countries as [id, name] pairs — for the admin drill-down selector. */
     public function catalogCountries(): array
     {
         $c = $this->countries();
         if (! ($c['ok'] ?? false)) {
             return [];
         }
+
         return collect($c['data']['countries'] ?? [])
             ->map(fn ($x) => ['id' => $x['id'] ?? null, 'name' => $x['name'] ?? ''])
             ->filter(fn ($x) => $x['id'] !== null && $x['name'] !== '')
             ->sortBy('name')->values()->all();
     }
 
-    /** Services available for one country — [code, name] — for the drill-down. */
     public function catalogCountryServices(int $country): array
     {
         $r = $this->call('global', 'get', '/services/' . $country);
         if (! ($r['ok'] ?? false)) {
             return [];
         }
+
         return collect($r['data']['services'] ?? [])
             ->map(fn ($s) => ['code' => (string) ($s['code'] ?? ''), 'name' => (string) ($s['name'] ?? '')])
             ->filter(fn ($s) => $s['code'] !== '')
             ->sortBy('name')->values()->all();
     }
 
-    /** Raw price tiers for a country+service — cost, available — for admin view. */
     public function catalogTiers(int $country, string $service): array
     {
         $r = $this->call('global', 'post', '/prices', ['country' => $country, 'service' => $service]);
         if (! ($r['ok'] ?? false)) {
             return [];
         }
+
         return collect($r['data']['tiers'] ?? [])
             ->map(fn ($t, $i) => [
                 'index'     => $i,
@@ -1023,14 +960,6 @@ class NumberController extends Controller
 
     // ═════════════════════════ Caches ════════════════════════
 
-    /**
-     * Cached so purchase() can read cost without trusting the browser.
-     *
-     * A second, long-lived copy is kept as a fallback. Upstream hiccups are
-     * routine — rate limits, brief outages — and a four-minute cache expiring
-     * during one should not blank the whole tab. Prices go slightly stale
-     * instead, and the purchase itself still validates server-side.
-     */
     private function usaCatalogue(bool $fresh = false): array
     {
         $key  = 'numbers:usa:catalogue';
@@ -1062,7 +991,6 @@ class NumberController extends Controller
         return $response;
     }
 
-    /** Same fallback as the catalogue: the country list barely changes. */
     private function countries(bool $fresh = false): array
     {
         $key  = 'numbers:global:countries';
@@ -1094,16 +1022,8 @@ class NumberController extends Controller
 
     // ══════════════════════ Retail pricing ═══════════════════
 
-    /** Memoized for the request — Cache::remember still hits the driver every call. */
     private ?array $settingsCache = null;
 
-    /**
-     * A setting from the `settings` table, falling back to config.
-     *
-     * With thousands of services on the page this is called constantly, so the
-     * whole table is loaded once per request and cached for five minutes.
-     * Credentials stay in .env and are never read from here.
-     */
     private function setting(string $key, mixed $default = null): mixed
     {
         if ($this->settingsCache === null) {
@@ -1119,9 +1039,6 @@ class NumberController extends Controller
                         }])
                         ->all();
                 } catch (\Throwable) {
-                    // Table not migrated yet, or the DB is down — fall through to
-                    // config rather than taking the storefront offline over a
-                    // markup value.
                     return [];
                 }
             });
@@ -1130,13 +1047,7 @@ class NumberController extends Controller
         return $this->settingsCache[$key] ?? $default ?? config('services.' . $key);
     }
 
-    /**
-     * Upstream cost (USD) → the price a customer pays, in the display currency.
-     *
-     * Two modes, never combined:
-     *   percent → margin scales with cost, so an expensive service earns more
-     *   flat    → the same gain on every number, whatever it costs you
-     */
+    /** Upstream cost (USD) → retail price in the display currency. */
     private function sell(float $cost, ?string $service = null, ?string $country = null): float
     {
         $local = $cost * (float) $this->setting('numbers.currency.usd_rate');
@@ -1146,14 +1057,11 @@ class NumberController extends Controller
             ? $local + $value
             : $local * (1 + $value / 100);
 
-        // Admin price rules stack on top of the base markup (global, per-service
-        // or per-country).
         $price = \App\Support\NumberOverrides::adjustPrice($price, $service, $country);
 
         return round($price, (int) $this->setting('numbers.currency.decimals'));
     }
 
-    /** The only shape a price is ever sent out in. */
     private function money(float $cost, ?string $service = null, ?string $country = null): array
     {
         $price = $this->sell($cost, $service, $country);
@@ -1161,7 +1069,6 @@ class NumberController extends Controller
         return ['amount' => $price, 'formatted' => $this->format($price)];
     }
 
-    /** Formats an amount that is ALREADY in the display currency. */
     private function format(float $amount): string
     {
         return $this->setting('numbers.currency.symbol')
@@ -1170,36 +1077,20 @@ class NumberController extends Controller
 
     // ════════════════════════ Presenters ═════════════════════
 
-    /**
-     * The USA catalogue, one row per code, as the endpoint returns it.
-     *
-     * Upstream lists the same service several times — a dozen "Signal" codes
-     * at different stock prices — and each is a genuinely different pool. They
-     * stay separate here; only the price is converted to retail.
-     */
     private function presentCatalogue(mixed $catalogue)
     {
         return collect($catalogue ?? [])
-            // Drop services the admin has blocked (by name or code).
             ->reject(fn ($s) => \App\Support\NumberOverrides::serviceBlocked($s['name'] ?? null, $s['code'] ?? null))
             ->map(fn ($s) => [
                 'code'  => $s['code'],
                 'name'  => $s['name'],
                 'price' => $this->money((float) $s['price'], $s['name'] ?? null),
             ])
-            // Case-insensitive, or "WhatsApp" sorts miles from "whatsapp".
-            // Cheapest first within a name.
             ->sortBy(fn ($s) => [mb_strtolower($s['name']), $s['price']['amount']])
             ->values();
     }
 
-    /**
-     * Country name → ISO 3166-1 alpha-2, for flags.
-     *
-     * Keyed on the exact names the gateway returns, which are not always the
-     * official ones ("Czech", "Bosnia", "Salvador", "Papua"). A name that is
-     * missing simply renders without a flag rather than the wrong one.
-     */
+    /** Country name (as the gateway spells it) → ISO 3166-1 alpha-2, for flags. */
     private const ISO = [
         'Afghanistan' => 'af', 'Albania' => 'al', 'Algeria' => 'dz', 'Angola' => 'ao',
         'Anguilla' => 'ai', 'Antigua and Barbuda' => 'ag', 'Argentina' => 'ar',
@@ -1258,10 +1149,7 @@ class NumberController extends Controller
 
     private function presentCountries(mixed $payload)
     {
-        // 'provider' is dropped: sv1 / sv2 mean nothing to a customer and
-        // everything to a competitor.
         return collect($payload['countries'] ?? [])
-            // Drop countries the admin has blocked.
             ->reject(fn ($c) => \App\Support\NumberOverrides::countryBlocked($c['name'] ?? null))
             ->map(fn ($c) => [
                 'id'   => $c['id'],
@@ -1279,12 +1167,7 @@ class NumberController extends Controller
         return sprintf('numbers:quote:%d:%s', $request->user()->id, $token);
     }
 
-    /**
-     * The order row, scoped to the signed-in user.
-     *
-     * 404 rather than 403 — an unknown reference should not confirm that
-     * someone else's order exists.
-     */
+    /** The order row, scoped to the signed-in user. 404 for anyone else's. */
     private function resolveRef(Request $request, string $ref): object
     {
         $order = DB::table('verifications')
@@ -1304,7 +1187,6 @@ class NumberController extends Controller
         return response()->json(['success' => true, 'data' => $data], $status);
     }
 
-    /** Upstream message text is never forwarded — it can name the supplier. */
     private function fail(array $response): JsonResponse
     {
         return response()->json([
@@ -1314,10 +1196,6 @@ class NumberController extends Controller
         ], $this->status($response));
     }
 
-    /**
-     * Customer-facing wording, always. Internal codes go to the log and
-     * nowhere else — not even behind APP_DEBUG, because debug gets left on.
-     */
     private function message(array $response): string
     {
         return match ($response['code'] ?? null) {
@@ -1335,10 +1213,9 @@ class NumberController extends Controller
                                                    ?? config('services.numbers.cancel_lock'),
                                            ]),
             'CONCURRENT_ERROR'          => __('Two orders collided — nothing was charged. Try again.'),
-            'IN_PROGRESS'               => __('A cancellation is already running. Try again in a second.'),
+            'IN_PROGRESS'               => __('A cancellation is already running. Please wait.'),
+            'PURCHASE_IN_PROGRESS'      => __('A purchase is already being processed. Please wait a moment.'),
             'RATE_LIMITED'              => __('Too many requests. Wait a few seconds.'),
-            // Our own funding, auth and account problems are not the
-            // customer's business — they read as a plain outage.
             default                     => __('This service is temporarily unavailable. Please try again shortly.'),
         };
     }
@@ -1348,10 +1225,10 @@ class NumberController extends Controller
         return match ($response['code'] ?? null) {
             'UNAUTHENTICATED', 'ACCOUNT_SUSPENDED', 'ACCOUNT_LOCKED',
             'INSUFFICIENT_BALANCE', 'TRANSPORT_ERROR',
-            'PROVIDER_ERROR', 'SERVER_ERROR' => 503,
-            'RATE_LIMITED'                   => 429,
-            'NOT_FOUND', 'INVALID_ID'        => 404,
-            default                          => 422,
+            'PROVIDER_ERROR', 'SERVER_ERROR'                       => 503,
+            'RATE_LIMITED', 'IN_PROGRESS', 'PURCHASE_IN_PROGRESS'  => 429,
+            'NOT_FOUND', 'INVALID_ID'                              => 404,
+            default                                                => 422,
         };
     }
 
