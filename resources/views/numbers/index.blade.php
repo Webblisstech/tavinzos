@@ -98,7 +98,9 @@
     .sms-chip.is-active { border-color:var(--navy); background:#eef0fa; }
     .dark .sms-chip.is-active { background:rgba(99,112,190,.18); border-color:#6370be; }
     .sms-chip-ico { display:grid; place-items:center; width:36px; height:36px; border-radius:999px; background:var(--soft); overflow:hidden; }
-    .sms-chip-ico svg, .sms-chip-ico img { width:20px; height:20px; }
+    .sms-chip-ico svg, .sms-chip-ico img { width:20px; height:20px; object-fit:contain; }
+    .sms-ico-letter { display:grid; place-items:center; width:100%; height:100%; font-size:13px; font-weight:800; color:var(--muted); }
+    .sms-ico-letter[hidden] { display:none !important; }
     .sms-note { margin:14px 0 0; font-size:13.5px; color:var(--muted); }
 
     /* Search */
@@ -298,8 +300,12 @@
                 <div class="sms-chips" id="chips">
                     @foreach ($popular as $name)
                         <button type="button" class="sms-chip" data-popular="{{ $name }}">
+                            @php $slug = strtolower(preg_replace('/[^a-z0-9]/i', '', $name)); @endphp
                             <span class="sms-chip-ico">
-                                @include('partials.brand-icon', ['icon' => \App\Support\PlatformIcon::forText($name), 'class' => 'h-5 w-5'])
+                                <img src="https://cdn.simpleicons.org/{{ $slug }}{{ $slug === 'tiktok' ? '/000000/ffffff' : '' }}"
+                                     alt="" width="20" height="20" loading="lazy"
+                                     onerror="this.hidden=true;this.nextElementSibling.hidden=false">
+                                <b class="sms-ico-letter" hidden>{{ mb_substr($name, 0, 1) }}</b>
                             </span>
                             {{ $name }}
                         </button>
@@ -531,12 +537,29 @@
         if (ico) chipIcons[chip.dataset.popular.toLowerCase()] = ico.innerHTML;
     });
 
+    // Every service gets a logo attempt from the icon CDN (by name); if there
+    // isn't one, a letter shows instead. Popular ones reuse the chip's icon.
+    const iconTried = {};
     function avatar(name) {
         const key = (name || '').toLowerCase();
         const hit = Object.keys(chipIcons).find((k) => key === k || key.startsWith(k + ' '));
         const a = el('span', 'sms-avatar');
-        if (hit) a.innerHTML = chipIcons[hit];
-        else a.textContent = (name || '?').slice(0, 1).toUpperCase();
+        if (hit) { a.innerHTML = chipIcons[hit]; return a; }
+
+        const letter = el('b', 'sms-ico-letter', (name || '?').slice(0, 1).toUpperCase());
+        const slug = key.split(/[\s(\-–/]/)[0].replace(/[^a-z0-9]/g, '');
+
+        if (slug.length < 2 || iconTried[slug] === false) {
+            a.append(letter);
+            return a;
+        }
+
+        const img = document.createElement('img');
+        img.src = 'https://cdn.simpleicons.org/' + slug;
+        img.alt = ''; img.width = 18; img.height = 18; img.loading = 'lazy';
+        letter.hidden = true;
+        img.onerror = () => { iconTried[slug] = false; img.hidden = true; letter.hidden = false; };
+        a.append(img, letter);
         return a;
     }
 
