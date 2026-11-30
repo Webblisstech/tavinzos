@@ -51,7 +51,7 @@
 
         /* ── Sidebar ─────────────────────────────────────────── */
         .app-side {
-            position:fixed; inset:0 auto 0 0; z-index:50; width:272px; display:flex; flex-direction:column;
+            position:fixed; inset:0 auto 0 0; z-index:50; width:256px; display:flex; flex-direction:column;
             background:var(--side); color:#fff; transform:translateX(-100%);
             transition:transform .32s var(--ease); box-shadow:none;
         }
@@ -59,10 +59,10 @@
         @media (min-width:1024px) {
             .app-side { position:static; transform:none; flex-shrink:0; }
         }
-        .app-side-top { display:flex; align-items:center; justify-content:space-between; height:76px; padding:0 20px; flex-shrink:0; }
+        .app-side-top { display:flex; align-items:center; justify-content:space-between; height:68px; padding:0 18px; flex-shrink:0; }
         .app-logo, .app-logo * { color:#fff !important; }
         .app-icon-btn {
-            display:grid; place-items:center; width:38px; height:38px; border:0; border-radius:12px;
+            display:grid; place-items:center; width:36px; height:36px; border:0; border-radius:11px;
             background:transparent; color:inherit; cursor:pointer; transition:background .2s;
         }
         .app-side .app-icon-btn:hover { background:var(--side-line); }
@@ -78,8 +78,8 @@
             animation:app-sheen 6s ease-in-out infinite;
         }
         .app-wallet-row { display:flex; align-items:center; justify-content:space-between; gap:8px; }
-        .app-wallet small { font-size:10.5px; font-weight:700; letter-spacing:.12em; opacity:.9; }
-        .app-wallet-amt { margin:8px 0 0; font-size:23px; font-weight:800; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
+        .app-wallet small { font-size:10px; font-weight:700; letter-spacing:.12em; opacity:.9; }
+        .app-wallet-amt { margin:8px 0 0; font-size:20px; font-weight:800; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
         .app-wallet a {
             display:grid; place-items:center; width:30px; height:30px; border-radius:999px;
             background:rgba(255,255,255,.2); color:#fff; transition:background .2s, transform .2s;
@@ -90,12 +90,12 @@
         .app-nav::-webkit-scrollbar { display:none; }
         .app-nav-head { margin:6px 0 8px; padding:0 12px; font-size:10px; font-weight:700; letter-spacing:.16em; color:#6f7a96; }
         .app-link {
-            position:relative; display:flex; align-items:center; gap:13px; height:46px; margin-bottom:3px; padding:0 14px;
-            border-radius:14px; color:var(--side-text); font-size:14px; font-weight:600; text-decoration:none;
+            position:relative; display:flex; align-items:center; gap:13px; height:42px; margin-bottom:2px; padding:0 13px;
+            border-radius:14px; color:var(--side-text); font-size:12.5px; font-weight:600; text-decoration:none;
             transition:background .2s, color .2s;
             animation:app-slide-in .45s var(--ease) backwards; animation-delay:calc(var(--i, 0) * 35ms + 80ms);
         }
-        .app-link svg { width:19px; height:19px; flex-shrink:0; transition:transform .25s var(--ease); }
+        .app-link svg { width:17px; height:17px; flex-shrink:0; transition:transform .25s var(--ease); }
         .app-link:hover { background:var(--side-line); color:#fff; }
         .app-link:hover svg { transform:translateX(2px); }
         .app-link.is-active {
@@ -108,12 +108,12 @@
             margin:0 16px 16px; padding:18px; border-radius:20px; flex-shrink:0;
             background:var(--side-2); border:1px solid var(--side-line);
         }
-        .app-help b { display:block; font-size:15px; line-height:1.3; }
+        .app-help b { display:block; font-size:13px; line-height:1.3; }
         .app-help b em { font-style:normal; color:var(--accent-2); }
-        .app-help p { margin:6px 0 12px; font-size:12px; color:var(--side-text); }
+        .app-help p { margin:6px 0 12px; font-size:10.5px; color:var(--side-text); }
         .app-help a {
-            display:flex; align-items:center; justify-content:center; gap:6px; height:38px; margin-top:8px;
-            border-radius:12px; font-size:12.5px; font-weight:700; text-decoration:none; transition:transform .15s, background .2s;
+            display:flex; align-items:center; justify-content:center; gap:6px; height:35px; margin-top:8px;
+            border-radius:12px; font-size:11px; font-weight:700; text-decoration:none; transition:transform .15s, background .2s;
         }
         .app-help a:active { transform:scale(.98); }
         .app-help .app-help-ghost { border:1px solid var(--side-line); color:#fff; }
@@ -132,33 +132,33 @@
         .app-main { display:flex; flex-direction:column; flex:1; min-width:0; overflow:hidden; }
 
         .app-top {
-            display:flex; align-items:center; gap:12px; height:68px; padding:0 16px; flex-shrink:0;
+            display:flex; align-items:center; gap:10px; height:60px; padding:0 16px; flex-shrink:0;
             background:var(--surface); border-bottom:1px solid var(--line);
         }
         @media (min-width:640px)  { .app-top { padding:0 24px; } }
-        @media (min-width:1024px) { .app-top { height:78px; padding:0 32px; } }
+        @media (min-width:1024px) { .app-top { height:68px; padding:0 32px; } }
         .app-top .app-icon-btn { color:var(--muted); border:1px solid var(--line); background:var(--surface); }
         .app-top .app-icon-btn:hover { background:var(--bg); color:var(--ink); }
 
         .app-hello { min-width:0; flex:1; }
-        .app-hello h1 { margin:0; font-size:20px; font-weight:800; letter-spacing:-.02em; color:var(--ink);
+        .app-hello h1 { margin:0; font-size:17.5px; font-weight:800; letter-spacing:-.02em; color:var(--ink);
                         overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-        .app-hello p  { margin:2px 0 0; font-size:12.5px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        .app-hello p  { margin:2px 0 0; font-size:11px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
         @media (max-width:1023px) { .app-hello { display:none; } }
 
         .app-search {
-            display:none; align-items:center; gap:10px; width:300px; height:44px; padding:0 14px;
+            display:none; align-items:center; gap:10px; width:280px; height:40px; padding:0 14px;
             border:1px solid var(--line); border-radius:14px; background:var(--bg); transition:border-color .2s, box-shadow .2s, width .3s var(--ease);
         }
-        .app-search:focus-within { border-color:var(--accent); box-shadow:0 0 0 4px rgba(242,107,29,.12); width:340px; }
-        .app-search input { flex:1; min-width:0; border:0; outline:0; background:transparent; padding:0; font-size:13px; color:var(--ink); box-shadow:none !important; }
+        .app-search:focus-within { border-color:var(--accent); box-shadow:0 0 0 4px rgba(242,107,29,.12); width:320px; }
+        .app-search input { flex:1; min-width:0; border:0; outline:0; background:transparent; padding:0; font-size:11.5px; color:var(--ink); box-shadow:none !important; }
         .app-search input::placeholder { color:var(--muted); }
         .app-search kbd { font-family:ui-monospace,monospace; font-size:10px; padding:2px 6px; border:1px solid var(--line); border-radius:6px; color:var(--muted); }
         @media (min-width:1280px) { .app-search { display:flex; } }
 
         .app-status {
             display:none; align-items:center; gap:8px; height:40px; padding:0 14px; border-radius:12px;
-            background:rgba(34,197,94,.1); color:#15803d; font-size:12px; font-weight:700;
+            background:rgba(34,197,94,.1); color:#15803d; font-size:10.5px; font-weight:700;
         }
         .dark .app-status { color:#4ade80; }
         .app-status i { width:7px; height:7px; border-radius:999px; background:currentColor; animation:app-pulse 2s infinite; }
@@ -177,12 +177,12 @@
         }
         .app-account-btn:hover { background:var(--bg); }
         .app-avatar {
-            display:grid; place-items:center; width:38px; height:38px; border-radius:999px; flex-shrink:0;
-            background:linear-gradient(135deg, var(--side-2), var(--side)); color:#fff; font-size:12.5px; font-weight:800;
+            display:grid; place-items:center; width:34px; height:34px; border-radius:999px; flex-shrink:0;
+            background:linear-gradient(135deg, var(--side-2), var(--side)); color:#fff; font-size:11px; font-weight:800;
         }
         .app-account-name { display:none; text-align:left; line-height:1.2; }
-        .app-account-name b { display:block; font-size:13px; }
-        .app-account-name small { font-size:11px; color:var(--muted); }
+        .app-account-name b { display:block; font-size:11.5px; }
+        .app-account-name small { font-size:10px; color:var(--muted); }
         @media (min-width:640px) { .app-account-name { display:block; } }
         .app-menu {
             position:absolute; right:0; top:calc(100% + 8px); z-index:60; width:230px; padding:6px;
@@ -193,8 +193,8 @@
         }
         .app-menu.is-open { opacity:1; transform:none; pointer-events:auto; }
         .app-menu a, .app-menu button {
-            display:flex; align-items:center; gap:10px; width:100%; height:42px; padding:0 12px; border:0; border-radius:12px;
-            background:transparent; color:var(--ink); font-size:13px; font-weight:600; text-decoration:none; cursor:pointer;
+            display:flex; align-items:center; gap:10px; width:100%; height:38px; padding:0 12px; border:0; border-radius:11px;
+            background:transparent; color:var(--ink); font-size:11.5px; font-weight:600; text-decoration:none; cursor:pointer;
         }
         .app-menu a:hover { background:var(--bg); }
         .app-menu hr { margin:6px 0; border:0; border-top:1px solid var(--line); }
@@ -219,13 +219,13 @@
 
         .app-flash {
             display:flex; align-items:flex-start; gap:12px; margin-bottom:20px; padding:14px 16px; border-radius:16px;
-            background:rgba(34,197,94,.1); border:1px solid rgba(34,197,94,.25); color:#166534; font-size:13px; font-weight:600;
+            background:rgba(34,197,94,.1); border:1px solid rgba(34,197,94,.25); color:#166534; font-size:11.5px; font-weight:600;
         }
         .dark .app-flash { color:#86efac; }
 
         .app-foot {
             display:flex; flex-wrap:wrap; justify-content:space-between; gap:10px; margin-top:36px; padding-top:20px;
-            border-top:1px solid var(--line); font-size:12px; color:var(--muted);
+            border-top:1px solid var(--line); font-size:10.5px; color:var(--muted);
         }
         .app-foot a { color:inherit; text-decoration:none; margin-left:18px; }
         .app-foot a:hover { color:var(--ink); }
@@ -239,10 +239,10 @@
         @media (min-width:1024px) { .app-tabs { display:none; } }
         .app-tab {
             position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
-            padding:10px 0 9px; font-size:10.5px; font-weight:700; color:var(--muted); text-decoration:none;
+            padding:10px 0 9px; font-size:10px; font-weight:700; color:var(--muted); text-decoration:none;
             transition:color .2s;
         }
-        .app-tab svg { width:22px; height:22px; transition:transform .25s var(--ease); }
+        .app-tab svg { width:20px; height:20px; transition:transform .25s var(--ease); }
         .app-tab:active svg { transform:scale(.88); }
         .app-tab.is-active { color:var(--accent); }
         .app-tab.is-active::before {
@@ -252,7 +252,7 @@
 
         .app-imp {
             position:fixed; inset:0 0 auto; z-index:70; display:flex; align-items:center; justify-content:center; gap:12px;
-            padding:8px 16px; background:#f59e0b; color:#451a03; font-size:12.5px; font-weight:700;
+            padding:8px 16px; background:#f59e0b; color:#451a03; font-size:11px; font-weight:700;
         }
         .app-imp button { padding:5px 10px; border:0; border-radius:8px; background:rgba(69,26,3,.15); font-weight:700; cursor:pointer; }
         .app-imp + .app-shell { padding-top:38px; }
@@ -265,6 +265,58 @@
         @keyframes app-sheen    { 0%,70% { transform:translateX(-60%); } 100% { transform:translateX(60%); } }
 
         @media (min-width:1024px) { .app-mobile-only { display:none !important; } }
+
+
+        /* ── Extra motion ────────────────────────────────────── */
+
+        /* Slow aurora behind the sidebar */
+        .app-side { overflow:hidden; }
+        .app-side::before, .app-side::after {
+            content:""; position:absolute; z-index:0; width:260px; height:260px; border-radius:999px;
+            filter:blur(70px); opacity:.35; pointer-events:none;
+        }
+        .app-side::before { top:-80px; left:-90px; background:var(--accent); animation:app-drift 14s ease-in-out infinite; }
+        .app-side::after  { bottom:-110px; right:-120px; background:#3b5bdb; animation:app-drift 18s ease-in-out infinite reverse; }
+        .app-side > * { position:relative; z-index:1; }
+
+        /* Magnetic highlight: one orange pill glides to whatever you hover,
+           then settles back on the current page. */
+        .app-nav { position:relative; }
+        .app-glider {
+            position:absolute; left:12px; right:12px; top:0; height:42px; z-index:0; border-radius:14px;
+            background:linear-gradient(135deg, var(--accent), #e2531a);
+            box-shadow:0 12px 26px -12px rgba(242,107,29,.9);
+            opacity:0; transition:transform .38s var(--ease), opacity .25s, height .25s;
+            pointer-events:none;
+        }
+        .app-nav.has-glider .app-glider { opacity:1; }
+        .app-nav.has-glider .app-link { z-index:1; }
+        .app-nav.has-glider .app-link.is-active { background:transparent; box-shadow:none; color:var(--side-text); }
+        .app-nav.has-glider .app-link:hover { background:transparent; }
+        .app-nav.has-glider .app-link.is-under { color:#fff; }
+
+        /* Thin progress bar while the next page loads */
+        .app-progress {
+            position:fixed; top:0; left:0; z-index:80; height:3px; width:0;
+            background:linear-gradient(90deg, var(--accent), var(--accent-2));
+            box-shadow:0 0 12px rgba(242,107,29,.7); border-radius:0 3px 3px 0;
+            opacity:0; transition:width 1.2s cubic-bezier(.1,.6,.2,1), opacity .2s;
+        }
+        .app-leaving .app-progress { opacity:1; width:85%; }
+
+        /* Tap ripple on buttons and links in the chrome */
+        .app-ripple { position:relative; overflow:hidden; }
+        .app-ripple-dot {
+            position:absolute; border-radius:999px; pointer-events:none; transform:scale(0);
+            background:currentColor; opacity:.18; animation:app-ripple .55s ease-out forwards;
+        }
+
+        /* Bottom tab icon hops when it becomes active */
+        .app-tab.is-active svg { animation:app-hop .5s var(--ease); }
+
+        @keyframes app-drift  { 0%,100% { transform:translate(0,0) scale(1); } 50% { transform:translate(40px,60px) scale(1.15); } }
+        @keyframes app-ripple { to { transform:scale(2.6); opacity:0; } }
+        @keyframes app-hop    { 0% { transform:translateY(0); } 40% { transform:translateY(-4px); } 100% { transform:translateY(0); } }
 
         @media (prefers-reduced-motion: reduce) {
             *, *::before, *::after { animation:none !important; transition:none !important; }
@@ -337,6 +389,8 @@
     </div>
 @endif
 
+<div class="app-progress" aria-hidden="true"></div>
+
 <div class="app-shell">
 
     <div id="scrim" class="app-scrim"></div>
@@ -346,7 +400,7 @@
 
         <div class="app-side-top">
             <div class="app-logo">@include('partials.logo', ['size' => 'md'])</div>
-            <button type="button" class="app-icon-btn app-mobile-only" data-close-sidebar aria-label="{{ __('Close navigation') }}">
+            <button type="button" class="app-ripple app-icon-btn app-mobile-only" data-close-sidebar aria-label="{{ __('Close navigation') }}">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
             </button>
         </div>
@@ -361,7 +415,8 @@
             <p class="app-wallet-amt" data-wallet-balance data-count-up>{{ $balanceText }}</p>
         </div>
 
-        <nav class="app-nav">
+        <nav class="app-nav" id="app-nav">
+            <span class="app-glider" aria-hidden="true"></span>
             <p class="app-nav-head">{{ __('MENU') }}</p>
             @foreach ($navItems as $i => $item)
                 @php
@@ -394,7 +449,7 @@
     <div class="app-main">
 
         <header class="app-top">
-            <button type="button" class="app-icon-btn app-mobile-only" data-open-sidebar aria-label="{{ __('Open navigation') }}">
+            <button type="button" class="app-ripple app-icon-btn app-mobile-only" data-open-sidebar aria-label="{{ __('Open navigation') }}">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
             </button>
 
@@ -419,18 +474,18 @@
 
             <span class="app-status"><i></i>{{ __('All gateways online') }}</span>
 
-            <button type="button" class="app-icon-btn" data-theme-toggle aria-label="{{ __('Toggle dark mode') }}">
+            <button type="button" class="app-ripple app-icon-btn" data-theme-toggle aria-label="{{ __('Toggle dark mode') }}">
                 <svg class="dark:hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z"/></svg>
                 <svg class="hidden dark:block" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M21.5 12h-2M4.5 12h-2M18.4 5.6l-1.4 1.4M7 17l-1.4 1.4M18.4 18.4 17 17M7 7 5.6 5.6"/></svg>
             </button>
 
-            <a href="#" class="app-icon-btn app-bell" aria-label="{{ __('Notifications') }}">
+            <a href="#" class="app-ripple app-icon-btn app-bell" aria-label="{{ __('Notifications') }}">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6Z"/><path d="M10.5 20a2 2 0 0 0 3 0"/></svg>
                 <b></b>
             </a>
 
             <div class="app-account" id="account-menu">
-                <button type="button" class="app-account-btn" data-menu-button aria-expanded="false" aria-haspopup="true">
+                <button type="button" class="app-ripple app-account-btn" data-menu-button aria-expanded="false" aria-haspopup="true">
                     <span class="app-avatar">{{ $initials }}</span>
                     <span class="app-account-name">
                         <b>{{ $userName }}</b>
@@ -495,7 +550,7 @@
                     $active = $exists && request()->routeIs($item['route'] . '*');
                 @endphp
                 <a href="{{ $exists ? route($item['route']) : '#' }}" data-nav
-                   class="app-tab {{ $active ? 'is-active' : '' }}" @if ($active) aria-current="page" @endif>
+                   class="app-ripple app-tab {{ $active ? 'is-active' : '' }}" @if ($active) aria-current="page" @endif>
                     {!! $svg($item['icon']) !!}
                     {{ $item['label'] }}
                 </a>
@@ -547,6 +602,52 @@
             if (s && s.offsetParent) { e.preventDefault(); s.focus(); }
         }
     });
+
+
+    /* Magnetic nav highlight */
+    var nav = document.getElementById('app-nav');
+    if (nav && !reduce) {
+        var glider = nav.querySelector('.app-glider');
+        var links  = Array.prototype.slice.call(nav.querySelectorAll('.app-link'));
+        var home   = nav.querySelector('.app-link.is-active');
+
+        function glideTo(link, instant) {
+            if (!link) { nav.classList.remove('has-glider'); return; }
+            if (instant) glider.style.transition = 'none';
+            glider.style.transform = 'translateY(' + link.offsetTop + 'px)';
+            glider.style.height = link.offsetHeight + 'px';
+            links.forEach(function (l) { l.classList.toggle('is-under', l === link); });
+            nav.classList.add('has-glider');
+            if (instant) { void glider.offsetWidth; glider.style.transition = ''; }
+        }
+
+        // Start on the current page (after the items' entrance animation).
+        if (home) setTimeout(function () { glideTo(home, true); }, 420);
+
+        links.forEach(function (l) {
+            l.addEventListener('mouseenter', function () { glideTo(l); });
+            l.addEventListener('focus', function () { glideTo(l); });
+        });
+        nav.addEventListener('mouseleave', function () { glideTo(home); });
+        window.addEventListener('resize', function () { glideTo(home, true); });
+    }
+
+    /* Tap ripple */
+    if (!reduce) {
+        document.addEventListener('pointerdown', function (e) {
+            var host = e.target.closest('.app-ripple');
+            if (!host) return;
+            var r = host.getBoundingClientRect();
+            var size = Math.max(r.width, r.height);
+            var dot = document.createElement('span');
+            dot.className = 'app-ripple-dot';
+            dot.style.width = dot.style.height = size + 'px';
+            dot.style.left = (e.clientX - r.left - size / 2) + 'px';
+            dot.style.top  = (e.clientY - r.top  - size / 2) + 'px';
+            host.appendChild(dot);
+            setTimeout(function () { dot.remove(); }, 600);
+        });
+    }
 
     /* Balance counts up once on load */
     if (!reduce) {
