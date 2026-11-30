@@ -19,6 +19,11 @@
 
     @include('partials.head')
 
+    {{-- Font: Plus Jakarta Sans. To try another, change the family in this link and in --font below. --}}
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+
     {{-- Layout styles are self-contained: no Tailwind rebuild needed. --}}
     <style>
         :root {
@@ -34,6 +39,7 @@
             --ink:       #0f172a;
             --muted:     #6b7489;
             --ease:      cubic-bezier(.2,.7,.2,1);
+            --font:      'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
         }
         .dark {
             --side:      #0a1226;
@@ -46,6 +52,10 @@
         }
 
         html, body { height:100%; }
+        /* One font everywhere — layout, every page, and form controls
+           (which don't inherit by default). Numbers in font-mono keep it. */
+        body, .font-sans, button, input, select, textarea { font-family:var(--font) !important; }
+        body { -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale; letter-spacing:-.005em; }
         body.app-body { margin:0; background:var(--bg); color:var(--ink); }
         .app-shell { display:flex; height:100vh; height:100dvh; overflow:hidden; }
 
