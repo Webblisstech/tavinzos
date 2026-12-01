@@ -229,8 +229,8 @@
         .app-menu .app-danger:hover { background:rgba(220,38,38,.08); }
 
         .app-scroll { flex:1; overflow-y:auto; }
-        .app-content { max-width:1400px; margin:0 auto; padding:14px 12px 110px; }
-        @media (min-width:640px)  { .app-content { padding:20px 20px 110px; } }
+        .app-content { max-width:1400px; margin:0 auto; padding:14px 12px 130px; }
+        @media (min-width:640px)  { .app-content { padding:20px 20px 130px; } }
         @media (min-width:1024px) { .app-content { padding:24px 28px 40px; } }
 
         /* Page enters: fade + rise ("backwards" leaves no transform behind,
@@ -238,7 +238,27 @@
         .app-page > * { animation:app-rise .5s var(--ease) backwards; }
         .app-page > *:nth-child(2) { animation-delay:.06s; }
         .app-page > *:nth-child(n+3) { animation-delay:.12s; }
-        .app-leaving .app-content { opacity:0; transform:translateY(6px); transition:opacity .16s, transform .16s; }
+        /* While the next page loads: keep this one visible (dimmed) and show a spinner,
+           instead of a blank screen. */
+        .app-leaving .app-content { opacity:.35; filter:blur(1px); transition:opacity .2s, filter .2s; pointer-events:none; }
+        .app-loader {
+            position:fixed; inset:0; z-index:35; display:grid; place-items:center; pointer-events:none;
+            opacity:0; transition:opacity .2s;
+        }
+        .app-leaving .app-loader { opacity:1; }
+        .app-loader-box {
+            display:flex; align-items:center; gap:12px; padding:14px 18px; border-radius:999px;
+            background:var(--surface); border:1px solid var(--line); box-shadow:0 18px 40px -16px rgba(15,23,42,.35);
+            font-size:12.5px; font-weight:700; color:var(--ink);
+            transform:scale(.9); transition:transform .25s var(--ease);
+        }
+        .app-leaving .app-loader-box { transform:none; }
+        .app-spinner {
+            width:22px; height:22px; border-radius:999px; flex-shrink:0;
+            border:3px solid var(--blue-t); border-top-color:var(--blue);
+            animation:app-spin .7s linear infinite;
+        }
+        @keyframes app-spin { to { transform:rotate(360deg); } }
         .app-page-head { margin-bottom:16px; }
 
         .app-flash {
@@ -254,31 +274,49 @@
         .app-foot a { color:inherit; text-decoration:none; margin-left:16px; }
         .app-foot a:hover { color:var(--ink); }
 
-        /* ── Mobile bottom nav (flat, active = blue pill) ────── */
+        /* ── Mobile bottom nav: floating bar, raised centre button ── */
         .app-tabs {
-            position:fixed; left:0; right:0; bottom:0; z-index:40; display:grid; grid-template-columns:repeat(5, 1fr);
-            padding:8px 6px calc(8px + env(safe-area-inset-bottom, 0px));
-            background:color-mix(in srgb, var(--surface) 96%, transparent); backdrop-filter:blur(14px);
-            border-top:1px solid var(--line);
-            animation:app-tabs-in .5s var(--ease) .1s backwards;
+            position:fixed; left:12px; right:12px; bottom:calc(10px + env(safe-area-inset-bottom, 0px)); z-index:40;
+            display:grid; grid-template-columns:repeat(5, 1fr); align-items:end;
+            height:70px; padding:0 4px 9px; border-radius:28px;
+            background:var(--surface); border:1px solid var(--line);
+            box-shadow:0 18px 40px -18px rgba(15,23,42,.35), 0 2px 8px -4px rgba(15,23,42,.08);
+            animation:app-tabs-in .55s var(--ease) .15s backwards;
         }
         @media (min-width:1024px) { .app-tabs { display:none; } }
         .app-tab {
-            display:flex; flex-direction:column; align-items:center; gap:4px; padding:0; border:0; background:transparent;
-            color:var(--muted); font-size:10.5px; font-weight:700; text-decoration:none; cursor:pointer;
+            position:relative; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:4px;
+            height:100%; border-radius:20px; color:var(--muted); text-decoration:none; transition:color .2s;
             -webkit-tap-highlight-color:transparent;
         }
-        .app-tab-ico {
-            display:grid; place-items:center; width:52px; height:30px; border-radius:999px;
-            transition:background .25s, color .25s, transform .25s var(--ease);
-        }
+        .app-tab-ico { display:grid; place-items:center; width:42px; height:30px; border-radius:12px; transition:background .25s, transform .25s var(--ease); }
         .app-tab-ico svg { width:21px; height:21px; }
+        .app-tab-label { font-size:10.5px; font-weight:700; letter-spacing:-.01em; white-space:nowrap; }
         .app-tab:active .app-tab-ico { transform:scale(.9); }
-        .app-tab.is-active { color:var(--blue); }
-        .app-tab.is-active .app-tab-ico {
-            background:var(--blue); color:#fff; box-shadow:0 8px 16px -8px rgba(59,120,240,.85);
-            animation:app-pill .45s var(--ease);
+        .app-tab.is-active { color:var(--ink); }
+        .app-tab.is-active .app-tab-ico { background:var(--blue-t); color:var(--blue); animation:app-hop .5s var(--ease); }
+
+        /* Raised centre action */
+        .app-tab-center .app-tab-ico {
+            position:absolute; left:50%; top:-30px; width:62px; height:62px; margin-left:-31px; border-radius:999px;
+            background:var(--night); color:#fff;
+            box-shadow:0 0 0 6px var(--surface), 0 0 0 7px var(--line), 0 16px 26px -10px rgba(14,26,51,.6);
+            transition:transform .25s var(--ease), background .25s, box-shadow .25s;
         }
+        .dark .app-tab-center .app-tab-ico { background:#25304f; }
+        .app-tab-center .app-tab-ico svg { width:26px; height:26px; }
+        .app-tab-center:hover .app-tab-ico { transform:translateY(-2px); }
+        .app-tab-center:active .app-tab-ico { transform:scale(.92); }
+        .app-tab-center.is-active .app-tab-ico {
+            background:linear-gradient(135deg, var(--blue), var(--blue-2)); color:#fff; animation:none;
+            box-shadow:0 0 0 6px var(--surface), 0 0 0 7px var(--line), 0 16px 28px -10px rgba(59,120,240,.75);
+        }
+        .app-tab-center .app-tab-ico::after {   /* gentle breathing glow */
+            content:""; position:absolute; inset:-6px; border-radius:inherit; pointer-events:none;
+            animation:app-breathe 3s ease-in-out infinite;
+        }
+        @keyframes app-breathe { 0%,100% { box-shadow:0 0 0 0 rgba(59,120,240,0); } 50% { box-shadow:0 0 0 8px rgba(59,120,240,.16); } }
+        @keyframes app-hop     { 0% { transform:translateY(0); } 40% { transform:translateY(-4px); } 100% { transform:translateY(0); } }
 
         /* ── Impersonation banner ────────────────────────────── */
         .app-imp {
@@ -290,7 +328,7 @@
 
         /* ── WhatsApp button ─────────────────────────────────── */
         .app-wa {
-            position:fixed; right:14px; bottom:calc(84px + env(safe-area-inset-bottom, 0px)); z-index:45;
+            position:fixed; right:14px; bottom:calc(104px + env(safe-area-inset-bottom, 0px)); z-index:45;
             display:flex; align-items:center; height:52px; padding:0 14px; border-radius:999px;
             background:#25d366; color:#fff; text-decoration:none; font-size:12.5px; font-weight:700;
             box-shadow:0 14px 30px -10px rgba(37,211,102,.75);
@@ -334,6 +372,7 @@
 
         @media (prefers-reduced-motion: reduce) {
             *, *::before, *::after { animation:none !important; transition:none !important; }
+            .app-spinner { animation:app-spin 1.4s linear infinite !important; }
         }
     </style>
 
@@ -357,9 +396,10 @@
 
     $bottomNav = [
         ['label' => __('Home'),     'route' => 'dashboard',     'icon' => 'home'],
-        ['label' => __('Numbers'),  'route' => 'numbers.index', 'icon' => 'hash'],
-        ['label' => __('Logs'),     'route' => 'logs.index',    'icon' => 'bag'],
+        ['label' => __('Numbers'),  'route' => 'numbers.index', 'icon' => 'apps'],
+        ['label' => __('Buy Logs'), 'route' => 'logs.index',    'icon' => 'bag', 'center' => true],
         ['label' => __('Orders'),   'route' => 'orders.index',  'icon' => 'box'],
+        ['label' => __('Wallet'),   'route' => 'wallet.index',  'icon' => 'wallet'],
     ];
 
     $icons = [
@@ -372,6 +412,7 @@
         'users'  => '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 20a5.5 5.5 0 0 1 11 0"/><path d="M16 5.2a3.2 3.2 0 0 1 0 6M18.5 20a5.5 5.5 0 0 0-3-4.9"/>',
         'help'   => '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.5 1.5c0 1.5-2 2-2 3M12 17h.01"/>',
         'cog'    => '<circle cx="12" cy="12" r="3.2"/><path d="M12 3v2.2M12 18.8V21M21 12h-2.2M5.2 12H3M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6M18.4 18.4l-1.6-1.6M7.2 7.2 5.6 5.6"/>',
+        'apps'   => '<rect x="4" y="4" width="6.5" height="6.5" rx="2.2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2.2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2.2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2.2"/>',
         'menu'   => '<path d="M4 7h16M4 12h16M4 17h16"/>',
     ];
 
@@ -405,6 +446,7 @@
 @endif
 
 <div class="app-progress" aria-hidden="true"></div>
+<div class="app-loader" aria-hidden="true"><div class="app-loader-box"><span class="app-spinner"></span>{{ __('Loading…') }}</div></div>
 
 <div class="app-shell">
 
@@ -555,23 +597,21 @@
             </div>
         </main>
 
-        {{-- ═══════════ Mobile bottom nav — last tab opens the menu ═══════════ --}}
+        {{-- ═══════════ Mobile bottom nav: floating bar, raised centre button ═══════════ --}}
         <nav class="app-tabs" aria-label="{{ __('Primary') }}">
             @foreach ($bottomNav as $item)
                 @php
                     $exists = Route::has($item['route']);
                     $active = $exists && request()->routeIs($item['route'] . '*');
+                    $center = ! empty($item['center']);
                 @endphp
                 <a href="{{ $exists ? route($item['route']) : '#' }}" data-nav
-                   class="app-tab {{ $active ? 'is-active' : '' }}" @if ($active) aria-current="page" @endif>
-                    <span class="app-tab-ico app-ripple">{!! $svg($item['icon']) !!}</span>
-                    {{ $item['label'] }}
+                   class="app-tab {{ $center ? 'app-tab-center' : 'app-ripple' }} {{ $active ? 'is-active' : '' }}"
+                   @if ($active) aria-current="page" @endif>
+                    <span class="app-tab-ico">{!! $svg($item['icon']) !!}</span>
+                    <span class="app-tab-label">{{ $item['label'] }}</span>
                 </a>
             @endforeach
-            <button type="button" class="app-tab" data-open-sidebar aria-label="{{ __('Open menu') }}">
-                <span class="app-tab-ico app-ripple">{!! $svg('menu') !!}</span>
-                {{ __('Menu') }}
-            </button>
         </nav>
     </div>
 </div>
@@ -697,21 +737,21 @@
         });
     }
 
-    /* Soft fade + progress bar between pages */
-    if (!reduce) {
-        document.querySelectorAll('a[data-nav]').forEach(function (a) {
-            a.addEventListener('click', function (e) {
-                var href = a.getAttribute('href');
-                if (!href || href === '#' || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-                if (a.classList.contains('is-active')) return;
-                e.preventDefault();
-                closeSidebar();
-                document.body.classList.add('app-leaving');
-                setTimeout(function () { window.location.href = href; }, 150);
-            });
+    /* Loading state between pages: dim + spinner + progress bar */
+    function stopLoading() { document.body.classList.remove('app-leaving'); }
+    document.querySelectorAll('a[data-nav]').forEach(function (a) {
+        a.addEventListener('click', function (e) {
+            var href = a.getAttribute('href');
+            if (!href || href === '#' || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+            if (a.classList.contains('is-active')) return;
+            e.preventDefault();
+            closeSidebar();
+            document.body.classList.add('app-leaving');
+            setTimeout(function () { window.location.href = href; }, 60);
+            setTimeout(stopLoading, 15000);   // safety: never stuck if the page fails to load
         });
-        window.addEventListener('pageshow', function () { document.body.classList.remove('app-leaving'); });
-    }
+    });
+    window.addEventListener('pageshow', stopLoading);   // back button: never stay dimmed
 })();
 </script>
 @endverbatim
