@@ -2,356 +2,546 @@
 
 @section('title', __('Add funds'))
 
-@section('header')
-    <div>
-        <h2 class="text-[22px] font-bold leading-tight tracking-[-0.035em] text-ink-900 dark:text-ink-50">{{ __('Add Funds') }}</h2>
-        <p class="mt-1 text-[13px] text-ink-600 dark:text-ink-400">{{ __('Add money to your balance and see your activity.') }}</p>
-    </div>
-@endsection
-
 @section('content')
+@php
+    $presets  = collect([1000, 2000, 5000, 10000, 20000, 50000])->filter(fn ($p) => $p >= $min && $p <= $max)->values();
+    $current  = (float) (auth()->user()->wallet_balance ?? 0);
+    $pendingN = collect($ledger)->where('status', 'pending')->count();
+@endphp
 
-<div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+<style>
+    /* ── Add funds: self-contained, no Tailwind rebuild needed ───────── */
+    .wl { --blue:#3b78f0; --blue-2:#2f62d8; --green:#57c25c; --amber:#f5a524; --coral:#ec5c3d; --pink:#ea6fb4; --violet:#8b5cf6; --night:#121a2e;
+          --ink:#0f172a; --muted:#64748b; --line:#e6e8ef; --card:#fff; --soft:#f4f6fb; --ease:cubic-bezier(.2,.7,.2,1);
+          color:var(--ink); display:grid; gap:14px; grid-template-columns:minmax(0,1fr); min-width:0; }
+    .dark .wl, .dark .wl-modal { --ink:#e8eaf2; --muted:#9aa3b8; --line:#262c40; --card:#11182b; --soft:#161e33; }
+    .wl *, .wl-modal * { box-sizing:border-box; }
+    .wl[hidden], .wl [hidden], .wl-modal[hidden], .wl-modal [hidden] { display:none !important; }
+    .wl > * { min-width:0; max-width:100%; }
+    .wl-num { font-variant-numeric:tabular-nums; letter-spacing:-.02em; }
+    .wl h3 { color:var(--ink); }
 
-    {{-- ═══════════ Deposit form ═══════════ --}}
-    <section class="card p-6">
-        @if (session('error'))
-            <p class="mb-4 rounded-xl border border-brand-600/25 bg-brand-50 p-3 text-center text-[12.5px] font-medium text-brand-800 dark:border-brand-400/25 dark:bg-brand-500/10 dark:text-brand-300">{{ session('error') }}</p>
+    /* Balance strip */
+    .wl-hero {
+        position:relative; overflow:hidden; display:flex; align-items:center; justify-content:space-between; gap:12px;
+        padding:16px 18px; border-radius:22px; color:#fff; background:linear-gradient(120deg, #3b78f0, #2a4fc0);
+        box-shadow:0 18px 34px -18px rgba(59,120,240,.85);
+    }
+    .wl-hero::before { content:""; position:absolute; width:170px; height:170px; right:-50px; top:-90px; border-radius:999px; background:rgba(255,255,255,.12); animation:wl-float 9s ease-in-out infinite; }
+    .wl-hero > * { position:relative; min-width:0; }
+    .wl-hero small { display:block; font-size:10px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; opacity:.78; }
+    .wl-hero b { display:block; margin-top:4px; font-size:clamp(20px, 6vw, 28px); font-weight:800; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .wl-hero-badge { display:inline-flex; align-items:center; gap:6px; flex-shrink:0; padding:7px 12px; border-radius:999px; background:rgba(255,255,255,.18); font-size:11px; font-weight:800; }
+    .wl-hero-badge i { width:7px; height:7px; border-radius:999px; background:#fde68a; animation:wl-pulse 1.6s infinite; }
+
+    /* Grid */
+    .wl-grid { display:grid; gap:14px; grid-template-columns:minmax(0,1fr); }
+    @media (min-width:1024px) { .wl-grid { grid-template-columns:minmax(0,7fr) minmax(0,5fr); align-items:start; } }
+    .wl-col { display:grid; gap:14px; grid-template-columns:minmax(0,1fr); min-width:0; }
+    /* Phones/tablets: one column in the order people need — pay, bank account, history, help */
+    @media (max-width:1023px) {
+        .wl-col { display:contents; }
+        .wl-o1 { order:1; } .wl-o2 { order:2; } .wl-o3 { order:3; } .wl-o4 { order:4; }
+    }
+    .wl-card { min-width:0; padding:18px; border-radius:22px; background:var(--card); border:1px solid var(--line); }
+    @media (min-width:640px) { .wl-card { padding:22px; } }
+    @media (max-width:374px) { .wl-card { padding:14px; border-radius:18px; } }
+    .wl-head { display:flex; align-items:center; gap:12px; margin-bottom:16px; }
+    .wl-head-ico { display:grid; place-items:center; width:38px; height:38px; flex-shrink:0; border-radius:13px; color:#fff; background:var(--c); box-shadow:0 10px 18px -10px var(--c); }
+    .wl-head-ico svg { width:19px; height:19px; }
+    .wl-head h3 { margin:0; font-size:15px; font-weight:800; letter-spacing:-.02em; }
+    .wl-head p { margin:2px 0 0; font-size:11.5px; color:var(--muted); }
+
+    .wl-alert { margin-bottom:14px; padding:11px 13px; border-radius:14px; background:rgba(236,92,61,.1); color:#c2410c; font-size:12.5px; font-weight:600; text-align:center; }
+    .dark .wl-alert { color:#fdba74; }
+
+    .wl-label { display:block; margin:0 0 8px; font-size:11px; font-weight:800; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); }
+
+    /* Gateway */
+    .wl-gateway { display:flex; align-items:center; gap:10px; padding:11px 12px; margin-bottom:18px; border:1.5px solid var(--blue); border-radius:16px; background:rgba(59,120,240,.06); }
+    .wl-gateway span.ico { display:grid; place-items:center; width:32px; height:32px; flex-shrink:0; border-radius:10px; background:var(--blue); color:#fff; }
+    .wl-gateway b { display:block; font-size:13px; }
+    .wl-gateway small { display:block; font-size:11px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .wl-gateway > div { flex:1; min-width:0; }
+    .wl-tick { display:grid; place-items:center; width:22px; height:22px; flex-shrink:0; border-radius:999px; background:var(--blue); color:#fff; }
+
+    /* Presets */
+    .wl-presets { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:8px; margin-bottom:12px; }
+    @media (min-width:640px) { .wl-presets { grid-template-columns:repeat(6, minmax(0,1fr)); } }
+    @media (min-width:1024px) { .wl-presets { grid-template-columns:repeat(3, minmax(0,1fr)); } }
+    @media (min-width:1280px) { .wl-presets { grid-template-columns:repeat(6, minmax(0,1fr)); } }
+    .wl-preset {
+        height:42px; border:1.5px solid var(--line); border-radius:14px; background:var(--card); color:var(--ink);
+        font-size:12.5px; font-weight:800; cursor:pointer; transition:border-color .2s, background .2s, color .2s, transform .15s;
+    }
+    .wl-preset:hover { border-color:var(--blue); }
+    .wl-preset:active { transform:scale(.95); }
+    .wl-preset.is-on { border-color:var(--blue); background:var(--blue); color:#fff; box-shadow:0 8px 16px -10px rgba(59,120,240,.9); }
+
+    /* Amount */
+    .wl-amount { display:flex; align-items:center; gap:6px; height:60px; padding:0 16px; border:1.5px solid var(--line); border-radius:18px; background:var(--card);
+                 transition:border-color .2s, box-shadow .2s; }
+    .wl-amount:focus-within { border-color:var(--blue); box-shadow:0 0 0 4px rgba(59,120,240,.1); }
+    .wl-amount span { font-size:20px; font-weight:800; color:var(--muted); }
+    .wl-amount input { flex:1; min-width:0; height:100%; border:0; outline:0; background:transparent; padding:0; color:var(--ink);
+                       font-size:22px; font-weight:800; font-variant-numeric:tabular-nums; box-shadow:none !important; -moz-appearance:textfield; }
+    .wl-amount input::-webkit-outer-spin-button, .wl-amount input::-webkit-inner-spin-button { -webkit-appearance:none; margin:0; }
+    .wl-amount input::placeholder { font-size:15px; font-weight:500; color:#a0a7b8; }
+    .wl-hint { display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-top:7px; font-size:11px; color:var(--muted); }
+    .wl-hint.bad { color:var(--coral); font-weight:700; }
+
+    .wl-cta { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; height:52px; margin-top:16px; border:0; border-radius:999px;
+              background:var(--blue); color:#fff; font-size:14.5px; font-weight:800; cursor:pointer;
+              box-shadow:0 14px 28px -14px rgba(59,120,240,.85); transition:background .2s, transform .15s; }
+    .wl-cta:hover:not(:disabled) { background:var(--blue-2); }
+    .wl-cta:active:not(:disabled) { transform:scale(.98); }
+    .wl-cta:disabled { opacity:.7; cursor:progress; }
+    .wl-cta.is-busy::before { content:""; width:16px; height:16px; border-radius:999px; border:2.5px solid rgba(255,255,255,.4); border-top-color:#fff; animation:wl-spin .7s linear infinite; }
+    .wl-secure { display:flex; align-items:center; justify-content:center; gap:6px; margin-top:12px; font-size:11px; color:var(--muted); text-align:center; }
+    .wl-note { margin-top:10px; font-size:11.5px; color:var(--muted); text-align:center; }
+
+    /* Bank account card */
+    .wl-bank {
+        position:relative; overflow:hidden; padding:18px; border-radius:20px; color:#fff;
+        background:linear-gradient(135deg, var(--night) 0%, #24305a 100%);
+        box-shadow:0 18px 34px -18px rgba(18,26,46,.8);
+    }
+    .wl-bank::before { content:""; position:absolute; width:180px; height:180px; right:-70px; top:-80px; border-radius:999px; background:radial-gradient(circle, rgba(59,120,240,.55), transparent 70%); }
+    .wl-bank::after  { content:""; position:absolute; width:140px; height:140px; left:-60px; bottom:-80px; border-radius:999px; background:radial-gradient(circle, rgba(234,111,180,.35), transparent 70%); }
+    .wl-bank > * { position:relative; z-index:1; }
+    .wl-bank-top { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+    .wl-bank-top small { font-size:10px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; opacity:.7; }
+    .wl-bank-top b { font-size:13px; font-weight:800; color:#fff; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .wl-acct { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:14px; }
+    .wl-acct span { font-size:clamp(20px, 7vw, 28px); font-weight:800; letter-spacing:.06em; color:#fff; font-variant-numeric:tabular-nums; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .wl-copy { flex-shrink:0; height:34px; padding:0 14px; border:0; border-radius:999px; background:#fff; color:var(--night); font-size:11.5px; font-weight:800; cursor:pointer; transition:transform .15s; }
+    .wl-copy:active { transform:scale(.94); }
+    .wl-copy.is-done { background:var(--green); color:#fff; }
+    .wl-acct-name { margin-top:6px; font-size:12px; opacity:.8; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .wl-bank p.wl-bank-note { margin:14px 0 0; padding-top:12px; border-top:1px solid rgba(255,255,255,.12); font-size:11px; line-height:1.5; opacity:.75; }
+    .wl-gen { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; height:48px; border:1.5px dashed var(--line); border-radius:16px;
+              background:var(--soft); color:var(--ink); font-size:13px; font-weight:800; cursor:pointer; transition:border-color .2s, background .2s; }
+    .wl-gen:hover:not(:disabled) { border-color:var(--blue); background:rgba(59,120,240,.06); }
+    .wl-gen:disabled { opacity:.7; cursor:progress; }
+    .wl-gen.is-busy::before { content:""; width:15px; height:15px; border-radius:999px; border:2.5px solid rgba(59,120,240,.25); border-top-color:var(--blue); animation:wl-spin .7s linear infinite; }
+    .wl-err { margin-top:8px; font-size:12px; font-weight:600; color:var(--coral); text-align:center; }
+
+    /* How-to */
+    .wl-video { margin:0 -18px 16px; aspect-ratio:16/9; background:var(--soft); }
+    @media (min-width:640px) { .wl-video { margin:0 -22px 16px; } }
+    @media (max-width:374px) { .wl-video { margin:0 -14px 14px; } }
+    .wl-video iframe { width:100%; height:100%; border:0; display:block; }
+    .wl-steps { margin:0; padding:0; list-style:none; display:grid; gap:10px; }
+    .wl-steps li { display:flex; align-items:flex-start; gap:10px; font-size:12.5px; color:var(--muted); }
+    .wl-steps li span:first-child { display:grid; place-items:center; width:24px; height:24px; flex-shrink:0; border-radius:999px; background:var(--c); color:#fff; font-size:11px; font-weight:800; }
+    .wl-steps li span:last-child { padding-top:3px; }
+
+    /* History */
+    .wl-list { display:grid; gap:4px; grid-template-columns:minmax(0,1fr); }
+    .wl-row { display:flex; align-items:center; gap:11px; min-width:0; padding:10px 6px; border-radius:14px; transition:background .2s; animation:wl-rise .4s var(--ease) backwards; }
+    .wl-row:hover { background:var(--soft); }
+    .wl-dot { display:grid; place-items:center; width:38px; height:38px; flex-shrink:0; border-radius:12px; color:#fff; background:var(--c); }
+    .wl-dot svg { width:17px; height:17px; }
+    .wl-row-main { flex:1; min-width:0; }
+    .wl-row-main b { display:flex; align-items:center; gap:6px; font-size:13px; font-weight:700; color:var(--ink); }
+    .wl-row-main small { display:block; margin-top:1px; font-size:11px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .wl-amt { flex-shrink:0; font-size:13.5px; font-weight:800; color:#16a34a; }
+    .dark .wl-amt { color:#4ade80; }
+    .wl-row.is-pending .wl-amt { color:var(--muted); }
+    .wl-pend { display:inline-flex; align-items:center; gap:5px; padding:2px 8px; border-radius:999px; background:rgba(245,165,36,.16); color:#b45309; font-size:10px; font-weight:800; }
+    .dark .wl-pend { color:#fbbf24; }
+    .wl-pend i { width:6px; height:6px; border-radius:999px; background:currentColor; animation:wl-pulse 1.4s infinite; }
+    .wl-check { flex-shrink:0; padding:6px 11px; border:1px solid var(--line); border-radius:999px; font-size:11px; font-weight:700; color:var(--ink); text-decoration:none; }
+    .wl-check:hover { border-color:var(--blue); color:var(--blue); }
+    @media (max-width:420px) {
+        .wl-row { flex-wrap:wrap; }
+        .wl-row .wl-check { order:3; margin-left:49px; }
+    }
+    .wl-empty { padding:34px 12px; text-align:center; }
+    .wl-empty b { display:block; font-size:13.5px; color:var(--ink); }
+    .wl-empty p { margin:4px 0 0; font-size:12px; color:var(--muted); }
+
+    /* Paused */
+    .wl-paused { padding:30px 10px; text-align:center; }
+    .wl-paused span { display:grid; place-items:center; width:56px; height:56px; margin:0 auto; border-radius:18px; background:rgba(245,165,36,.16); color:#b45309; }
+    .wl-paused h3 { margin:16px 0 0; font-size:17px; font-weight:800; }
+    .wl-paused p { max-width:300px; margin:8px auto 0; font-size:13px; line-height:1.55; color:var(--muted); }
+    .wl-ghost { display:inline-flex; align-items:center; justify-content:center; height:44px; margin-top:18px; padding:0 22px; border:1px solid var(--line); border-radius:999px; color:var(--ink); font-size:13px; font-weight:700; text-decoration:none; }
+
+    /* Phone modal (moved into <body> by the script) */
+    .wl-modal { position:fixed; inset:0; z-index:200; display:flex; align-items:center; justify-content:center; padding:16px; color:var(--ink);
+                --ink:#0f172a; --muted:#64748b; --line:#e6e8ef; --card:#fff; --soft:#f4f6fb; --blue:#3b78f0; --blue-2:#2f62d8; --coral:#ec5c3d; }
+    .wl-scrim { position:absolute; inset:0; background:rgba(10,14,30,.55); backdrop-filter:blur(4px); animation:wl-fade .2s ease-out; }
+    .wl-sheet { position:relative; width:100%; max-width:380px; padding:22px; border-radius:26px; background:var(--card); box-shadow:0 30px 70px -20px rgba(0,0,0,.45);
+                animation:wl-pop .32s cubic-bezier(.2,.9,.3,1.2); }
+    .wl-sheet h3 { margin:0; font-size:16px; font-weight:800; color:var(--ink); }
+    .wl-sheet p { margin:4px 0 0; font-size:12.5px; color:var(--muted); }
+    .wl-x { position:absolute; top:16px; right:16px; display:grid; place-items:center; width:34px; height:34px; border:1px solid var(--line); border-radius:999px; background:var(--card); color:var(--muted); cursor:pointer; }
+    .wl-phone { width:100%; height:54px; margin-top:18px; border:1.5px solid var(--line); border-radius:16px; background:var(--card); color:var(--ink);
+                text-align:center; font-size:18px; font-weight:800; letter-spacing:.14em; font-variant-numeric:tabular-nums; outline:0; box-shadow:none !important; }
+    .wl-phone:focus { border-color:var(--blue); box-shadow:0 0 0 4px rgba(59,120,240,.1) !important; }
+
+    @keyframes wl-rise  { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
+    @keyframes wl-fade  { from { opacity:0; } }
+    @keyframes wl-pop   { from { opacity:0; transform:translateY(10px) scale(.94); } }
+    @keyframes wl-spin  { to { transform:rotate(360deg); } }
+    @keyframes wl-pulse { 0%,100% { opacity:1; } 50% { opacity:.35; } }
+    @keyframes wl-float { 0%,100% { transform:translate(0,0); } 50% { transform:translate(-14px,10px); } }
+    @media (prefers-reduced-motion: reduce) { .wl *, .wl-modal * { animation:none !important; } .wl-cta.is-busy::before, .wl-gen.is-busy::before { animation:wl-spin 1.4s linear infinite !important; } }
+</style>
+
+<div class="wl">
+
+    {{-- ═══════════ Balance strip ═══════════ --}}
+    <section class="wl-hero">
+        <div>
+            <small>{{ __('Current balance') }}</small>
+            <b class="wl-num" data-wallet-balance>{{ $symbol }}{{ number_format($current, 2) }}</b>
+        </div>
+        @if ($pendingN)
+            <span class="wl-hero-badge"><i></i>{{ trans_choice(':n confirming|:n confirming', $pendingN, ['n' => $pendingN]) }}</span>
         @endif
+    </section>
 
-        @unless ($deposits)
-            {{-- Deposits switched off in admin payment settings --}}
-            <div class="py-10 text-center">
-                <span class="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-amber-100 text-amber-600 dark:bg-amber-400/15 dark:text-amber-400">
-                    <svg width="26" height="26" class="h-[26px] w-[26px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
-                </span>
-                <h3 class="mt-5 text-[17px] font-bold tracking-[-0.02em]">{{ __('Deposits are paused') }}</h3>
-                <p class="mx-auto mt-2 max-w-xs text-[13px] leading-relaxed text-ink-500 dark:text-ink-400">
-                    {{ __('Adding funds is temporarily unavailable. Please check back shortly — your balance is safe.') }}
-                </p>
-                <a href="{{ route('dashboard') }}" class="btn-ghost mt-6 inline-flex h-11 px-6 text-[13px]">{{ __('Back to dashboard') }}</a>
-            </div>
-        @else
-        <form method="POST" action="{{ route('wallet.deposit') }}">
-            @csrf
+    <div class="wl-grid">
+        <div class="wl-col">
+            {{-- ═══════════ Pay online ═══════════ --}}
+            <section class="wl-card wl-o1">
+                <div class="wl-head">
+                    <span class="wl-head-ico" style="--c: var(--blue)">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M2.5 10h19M7 15h3"/></svg>
+                    </span>
+                    <div><h3>{{ __('Add funds') }}</h3><p>{{ __('Pay online — card, transfer, USSD or QR') }}</p></div>
+                </div>
 
-            @error('amount')
-                <p class="mb-4 rounded-xl border border-brand-600/25 bg-brand-50 p-3 text-center text-[12.5px] font-medium text-brand-800 dark:border-brand-400/25 dark:bg-brand-500/10 dark:text-brand-300">{{ $message }}</p>
-            @enderror
+                @if (session('error'))
+                    <p class="wl-alert">{{ session('error') }}</p>
+                @endif
 
-            {{-- Payment method --}}
-            <label class="text-[12.5px] font-bold text-ink-800 dark:text-ink-100">{{ __('Payment Method') }}</label>
-            <div class="mt-2 flex h-12 items-center gap-2.5 rounded-xl border border-ink-300 px-3.5 dark:border-ink-700 dark:bg-ink-900">
-                <span class="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-brand-600 text-white">
-                    <svg width="14" height="14" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M2 10h20"/></svg>
-                </span>
-                <span class="flex-1 text-[13px] font-semibold text-ink-900 dark:text-ink-50">{{ $gateway }} <span class="font-normal text-ink-500 dark:text-ink-400">— {{ __('Transfer, Card, USSD, QR') }}</span></span>
-                <svg width="16" height="16" class="h-4 w-4 text-ink-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-            </div>
+                @unless ($deposits)
+                    <div class="wl-paused">
+                        <span><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>
+                        <h3>{{ __('Deposits are paused') }}</h3>
+                        <p>{{ __('Adding funds is temporarily unavailable. Please check back shortly — your balance is safe.') }}</p>
+                        <a href="{{ route('dashboard') }}" class="wl-ghost">{{ __('Back to dashboard') }}</a>
+                    </div>
+                @else
+                    <form method="POST" action="{{ route('wallet.deposit') }}" id="deposit-form" novalidate>
+                        @csrf
 
-            {{-- Amount --}}
-            <label for="amount" class="mt-5 block text-[12.5px] font-bold text-ink-800 dark:text-ink-100">{{ __('Enter Amount') }}</label>
+                        @error('amount')
+                            <p class="wl-alert">{{ $message }}</p>
+                        @enderror
 
-            <div class="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-6">
-                @foreach ([1000, 2000, 5000, 10000, 20000, 50000] as $preset)
-                    @continue($preset < $min || $preset > $max)
-                    <button type="button" data-preset="{{ $preset }}"
-                            class="h-9 rounded-lg border border-ink-200 text-[11.5px] font-bold text-ink-700 transition hover:border-brand-400 hover:bg-brand-50 hover:text-brand-700 dark:border-ink-800 dark:text-ink-200 dark:hover:bg-brand-500/10 dark:hover:text-brand-400">
-                        {{ $symbol }}{{ number_format($preset) }}
+                        <span class="wl-label">{{ __('Payment method') }}</span>
+                        <div class="wl-gateway">
+                            <span class="ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 3 8v1h18V8l-9-5Z"/><path d="M5 10v7M9.5 10v7M14.5 10v7M19 10v7M3 20h18"/></svg></span>
+                            <div><b>{{ $gateway }}</b><small>{{ __('Transfer, card, USSD or QR') }}</small></div>
+                            <span class="wl-tick"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span>
+                        </div>
+
+                        <label class="wl-label" for="amount">{{ __('Amount') }}</label>
+                        @if ($presets->isNotEmpty())
+                            <div class="wl-presets">
+                                @foreach ($presets as $preset)
+                                    <button type="button" class="wl-preset wl-num" data-preset="{{ $preset }}">{{ $symbol }}{{ number_format($preset) }}</button>
+                                @endforeach
+                            </div>
+                        @endif
+
+                        <div class="wl-amount">
+                            <span>{{ $symbol }}</span>
+                            <input id="amount" name="amount" type="number" inputmode="numeric" autocomplete="off"
+                                   min="{{ (int) $min }}" max="{{ (int) $max }}" step="1" required
+                                   value="{{ old('amount') }}" placeholder="{{ __('Enter amount') }}">
+                        </div>
+                        <p class="wl-hint" id="amount-hint">
+                            <span>{{ __('Min') }} {{ $symbol }}{{ number_format($min) }}</span>
+                            <span>{{ __('Max') }} {{ $symbol }}{{ number_format($max) }}</span>
+                        </p>
+
+                        <button type="submit" class="wl-cta" id="deposit-btn">{{ __('Make payment') }}</button>
+
+                        @if ($note)
+                            <p class="wl-note">{{ $note }}</p>
+                        @endif
+                        <p class="wl-secure">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+                            {{ __('Secured by :gateway', ['gateway' => $gateway]) }}
+                        </p>
+                    </form>
+                @endunless
+            </section>
+
+            {{-- ═══════════ History ═══════════ --}}
+            <section class="wl-card wl-o3">
+                <div class="wl-head" style="margin-bottom:10px">
+                    <span class="wl-head-ico" style="--c: var(--green)">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>
+                    </span>
+                    <div><h3>{{ __('Deposit history') }}</h3><p>{{ __('Your recent top-ups') }}</p></div>
+                </div>
+
+                <div class="wl-list">
+                    @forelse ($ledger as $t)
+                        @php $pending = ($t['status'] ?? 'settled') === 'pending'; @endphp
+                        <div class="wl-row {{ $pending ? 'is-pending' : '' }}" style="animation-delay: {{ min($loop->index * 40, 320) }}ms">
+                            <span class="wl-dot" style="--c: {{ $pending ? 'var(--amber)' : 'var(--green)' }}">
+                                @if ($pending)
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/></svg>
+                                @else
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+                                @endif
+                            </span>
+                            <div class="wl-row-main">
+                                <b>{{ __('Wallet top-up') }} @if ($pending)<span class="wl-pend" data-pending-ref="{{ $t['ref'] }}"><i></i>{{ __('Confirming') }}</span>@endif</b>
+                                <small>{{ \Illuminate\Support\Carbon::parse($t['at'])->format('j M Y, H:i') }}</small>
+                            </div>
+                            @if ($pending)
+                                <a href="{{ route('wallet.recheck', $t['ref']) }}" class="wl-check">{{ __('Check status') }}</a>
+                            @endif
+                            <span class="wl-amt wl-num">+{{ $t['money']['formatted'] }}</span>
+                        </div>
+                    @empty
+                        <div class="wl-empty">
+                            <b>{{ __('No deposits yet') }}</b>
+                            <p>{{ __('Your top-ups will appear here.') }}</p>
+                        </div>
+                    @endforelse
+                </div>
+            </section>
+        </div>
+
+        <div class="wl-col">
+            {{-- ═══════════ Bank transfer ═══════════ --}}
+            @if ($deposits)
+                <section class="wl-card wl-o2">
+                    <div class="wl-head">
+                        <span class="wl-head-ico" style="--c: var(--violet)">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 3 8v1h18V8l-9-5Z"/><path d="M5 10v7M9.5 10v7M14.5 10v7M19 10v7M3 20h18"/></svg>
+                        </span>
+                        <div><h3>{{ __('Bank transfer') }}</h3><p>{{ __('Your own account — credited automatically') }}</p></div>
+                    </div>
+
+                    <div id="va-box" class="wl-bank" @unless ($va) hidden @endunless>
+                        <div class="wl-bank-top">
+                            <small>{{ __('Bank') }}</small>
+                            <b id="va-bank">{{ $va['bank'] ?? '' }}</b>
+                        </div>
+                        <div class="wl-acct">
+                            <span id="va-number">{{ $va['number'] ?? '' }}</span>
+                            <button type="button" id="va-copy" class="wl-copy">{{ __('Copy') }}</button>
+                        </div>
+                        <div class="wl-acct-name" id="va-name">{{ $va['name'] ?? '' }}</div>
+                        <p class="wl-bank-note">{{ __('Transfer any amount to this account. Your wallet is credited automatically once the transfer is received.') }}</p>
+                    </div>
+
+                    <button type="button" id="va-generate" class="wl-gen" @if ($va) hidden @endif>
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18M7 15h4"/></svg>
+                        <span>{{ __('Get my bank account number') }}</span>
                     </button>
-                @endforeach
-            </div>
-
-            <div class="mt-3 flex h-14 items-center rounded-xl border border-ink-300 px-4 focus-within:border-brand-500 focus-within:ring-4 focus-within:ring-brand-500/10 dark:border-ink-700 dark:bg-ink-900">
-                <span class="mr-1 font-mono text-[18px] font-bold text-ink-500 dark:text-ink-400">{{ $symbol }}</span>
-                <input id="amount" name="amount" type="number" inputmode="numeric"
-                       min="{{ (int) $min }}" max="{{ (int) $max }}" step="1" required
-                       value="{{ old('amount') }}" placeholder="{{ __('Enter amount to deposit') }}"
-                       class="min-w-0 flex-1 border-0 bg-transparent p-0 font-mono text-[20px] font-bold text-ink-900 placeholder:font-sans placeholder:text-[15px] placeholder:font-normal placeholder:text-ink-400 focus:ring-0 dark:text-ink-50">
-            </div>
-            <p class="mt-1.5 text-[11px] text-ink-500 dark:text-ink-400">{{ __('Between') }} {{ $symbol }}{{ number_format($min) }} {{ __('and') }} {{ $symbol }}{{ number_format($max) }}.</p>
-
-            <button type="submit" class="btn-primary mt-4 h-12 w-full text-[14px]">{{ __('Make Payment') }}</button>
-
-            @if ($note)
-                <p class="mt-3 text-center text-[11.5px] text-ink-500 dark:text-ink-400">{{ $note }}</p>
+                    <p id="va-error" class="wl-err" hidden></p>
+                </section>
             @endif
 
-            <p class="mt-3 flex items-center justify-center gap-1.5 text-[11px] text-ink-500 dark:text-ink-400">
-                <svg width="13" height="13" class="h-[13px] w-[13px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
-                {{ __('Card, transfer, USSD or QR — secured by :gateway', ['gateway' => $gateway]) }}
-            </p>
-        </form>
-
-        {{-- Or pay by direct bank transfer to a dedicated account --}}
-        <div class="mt-5 border-t border-ink-100 pt-5 dark:border-ink-800">
-            <p class="text-[12px] font-bold uppercase tracking-[0.08em] text-ink-400">{{ __('Or transfer to your account') }}</p>
-
-            <div id="va-box" class="mt-3 {{ $va ? '' : 'hidden' }}">
-                <div class="rounded-2xl border border-brand-200 bg-brand-50/50 p-4 dark:border-brand-500/25 dark:bg-brand-500/5">
-                    <div class="flex items-center justify-between">
-                        <span class="text-[11px] font-bold uppercase tracking-[0.08em] text-ink-500 dark:text-ink-400">{{ __('Bank') }}</span>
-                        <span id="va-bank" class="text-[13px] font-bold">{{ $va['bank'] ?? '' }}</span>
-                    </div>
-                    <div class="mt-2 flex items-center justify-between gap-3">
-                        <span id="va-number" class="font-mono text-[24px] font-bold tracking-[0.02em]">{{ $va['number'] ?? '' }}</span>
-                        <button type="button" id="va-copy" class="shrink-0 rounded-lg bg-brand-600 px-3 py-1.5 text-[11.5px] font-bold text-white transition hover:bg-brand-700">{{ __('Copy') }}</button>
-                    </div>
-                    <p class="mt-1 text-[12px] text-ink-500 dark:text-ink-400"><span id="va-name">{{ $va['name'] ?? '' }}</span></p>
-                    <p class="mt-3 text-[11px] leading-relaxed text-ink-500 dark:text-ink-400">{{ __('Transfer any amount to this account. Your wallet is credited automatically once the transfer is received.') }}</p>
-                </div>
-            </div>
-
-            <button type="button" id="va-generate" class="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-ink-200 text-[13px] font-bold transition hover:bg-ink-100 dark:border-ink-700 dark:hover:bg-ink-800 {{ $va ? 'hidden' : '' }}">
-                <svg width="16" height="16" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18M7 15h4"/></svg>
-                {{ __('Get my bank account number') }}
-            </button>
-            <p id="va-error" class="mt-2 hidden text-center text-[12px] font-medium text-brand-600 dark:text-brand-400"></p>
-        </div>
-        @endunless
-    </section>
-
-    {{-- ═══════════ How to deposit ═══════════ --}}
-    <section class="card overflow-hidden">
-        <h3 class="px-6 pt-6 text-[14px] font-bold tracking-[-0.02em]">{{ __('How to make deposits') }}</h3>
-        @if ($tutorial)
-            <div class="mt-4 aspect-video w-full bg-ink-100 dark:bg-ink-900">
-                <iframe src="{{ $tutorial }}" title="{{ __('How to make deposits') }}"
-                        class="h-full w-full" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"
-                        allow="accelerometer; clipboard-write; encrypted-media; picture-in-picture" allowfullscreen></iframe>
-            </div>
-        @else
-            <div class="mt-4 grid aspect-video w-full place-items-center border-y border-ink-200 bg-ink-50 text-center dark:border-ink-800 dark:bg-ink-900">
-                <div class="px-6">
-                    <span class="mx-auto grid h-11 w-11 place-items-center rounded-full bg-brand-600 text-white"><svg width="18" height="18" class="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg></span>
-                    <p class="mt-3 text-[12.5px] font-semibold">{{ __('Walkthrough coming soon') }}</p>
-                    <p class="mt-1 text-[11.5px] text-ink-500 dark:text-ink-400">{{ __('Add a video link in settings under site.deposit_tutorial_url.') }}</p>
-                </div>
-            </div>
-        @endif
-        <ol class="space-y-2.5 p-6">
-            @foreach ([
-                __('Enter the amount you want to add.'),
-                __('Press Make Payment and pick a method.'),
-                __('Pay by card, transfer, USSD or QR.'),
-                __('Your balance updates the moment it clears.'),
-            ] as $i => $step)
-                <li class="flex gap-2.5 text-[12px] text-ink-600 dark:text-ink-300">
-                    <span class="grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full bg-ink-100 text-[9.5px] font-bold text-ink-600 dark:bg-ink-800 dark:text-ink-300">{{ $i + 1 }}</span>
-                    <span>{{ $step }}</span>
-                </li>
-            @endforeach
-        </ol>
-    </section>
-</div>
-
-{{-- ═══════════ Deposit history (top-ups only) ═══════════ --}}
-<section class="card mt-4 p-5">
-    <h3 class="mb-4 text-[14px] font-bold tracking-[-0.02em]">{{ __('Deposit history') }}</h3>
-
-    @forelse ($ledger as $t)
-        @php $pending = ($t['status'] ?? 'settled') === 'pending'; @endphp
-        <div class="flex items-center gap-3 border-t border-ink-100 py-3 first:border-t-0 dark:border-ink-800/60 {{ $pending ? 'opacity-60' : '' }}">
-            <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-emerald-100 text-emerald-600 dark:bg-emerald-400/15 dark:text-emerald-400">
-                <svg width="16" height="16" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
-            </span>
-            <div class="min-w-0 flex-1">
-                <p class="truncate text-[13px] font-semibold">
-                    {{ __('Wallet top-up') }}
-                    @if ($pending)<span class="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-[9.5px] font-bold text-amber-700 dark:bg-amber-400/15 dark:text-amber-300">{{ __('PENDING') }}</span>@endif
-                </p>
-                <p class="truncate text-[11px] text-ink-500 dark:text-ink-400">{{ \Illuminate\Support\Carbon::parse($t['at'])->format('j M Y, H:i') }}</p>
-            </div>
-            <div class="flex shrink-0 items-center gap-3">
-                @if ($pending)
-                    <span data-pending-ref="{{ $t['ref'] }}" class="flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-300">
-                        <span class="relative flex h-1.5 w-1.5">
-                            <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-400 opacity-75"></span>
-                            <span class="relative inline-flex h-1.5 w-1.5 rounded-full bg-amber-500"></span>
-                        </span>
-                        {{ __('Confirming…') }}
+            {{-- ═══════════ How to deposit ═══════════ --}}
+            <section class="wl-card wl-o4">
+                <div class="wl-head">
+                    <span class="wl-head-ico" style="--c: var(--pink)">
+                        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
                     </span>
-                    <a href="{{ route('wallet.recheck', $t['ref']) }}"
-                       class="rounded-lg border border-ink-300 px-2.5 py-1 text-[11px] font-semibold transition hover:border-brand-400 hover:bg-brand-50 hover:text-brand-700 dark:border-ink-700 dark:hover:bg-brand-500/10 dark:hover:text-brand-400">{{ __('Check status') }}</a>
+                    <div><h3>{{ __('How to deposit') }}</h3><p>{{ __('Takes less than a minute') }}</p></div>
+                </div>
+                @if ($tutorial)
+                    <div class="wl-video">
+                        <iframe src="{{ $tutorial }}" title="{{ __('How to make deposits') }}" loading="lazy"
+                                referrerpolicy="strict-origin-when-cross-origin"
+                                allow="accelerometer; clipboard-write; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+                    </div>
                 @endif
-                <span class="font-mono text-[14px] font-bold text-emerald-600 dark:text-emerald-400">+{{ $t['money']['formatted'] }}</span>
-            </div>
+                <ol class="wl-steps">
+                    @foreach ([
+                        [__('Enter the amount you want to add, or tap a preset.'), 'var(--blue)'],
+                        [__('Press Make payment and choose card, transfer, USSD or QR.'), 'var(--pink)'],
+                        [__('Complete the payment on the secure page.'), 'var(--green)'],
+                        [__('Your balance updates by itself once it clears.'), 'var(--coral)'],
+                    ] as $i => [$step, $c])
+                        <li style="--c: {{ $c }}"><span>{{ $i + 1 }}</span><span>{{ $step }}</span></li>
+                    @endforeach
+                </ol>
+            </section>
         </div>
-    @empty
-        <div class="py-16 text-center">
-            <span class="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-ink-100 text-ink-400 dark:bg-ink-800"><svg width="22" height="22" class="h-[22px] w-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M2 10h20"/></svg></span>
-            <p class="text-[13px] font-semibold">{{ __('No deposits yet') }}</p>
-            <p class="mt-1 text-[12px] text-ink-500 dark:text-ink-400">{{ __('Your top-ups will appear here.') }}</p>
-        </div>
-    @endforelse
-</section>
-
-@push('scripts')
-
-<script>
-(function () {
-    // Auto-confirm pending payments: silently poll the status endpoint every
-    // few seconds so the wallet updates on its own — no "Check status" needed.
-    var pending = document.querySelectorAll('[data-pending-ref]');
-    if (!pending.length) return;
-
-    var statusBase = @json(url('wallet/status'));
-    var tries = 0;
-    var maxTries = 40;   // ~2 minutes at 3s intervals
-
-    function poll() {
-        tries++;
-        var anyStillPending = false;
-
-        pending.forEach(function (el) {
-            var ref = el.dataset.pendingRef;
-            if (!ref || el.dataset.done === '1') return;
-            anyStillPending = true;
-
-            fetch(statusBase + '/' + encodeURIComponent(ref), { headers: { 'Accept': 'application/json' } })
-                .then(function (r) { return r.json(); })
-                .then(function (d) {
-                    if (d && d.settled) {
-                        el.dataset.done = '1';
-                        // Reload so the balance + row status refresh cleanly.
-                        location.reload();
-                    }
-                })
-                .catch(function () {});
-        });
-
-        if (anyStillPending && tries < maxTries) {
-            setTimeout(poll, 3000);
-        }
-    }
-
-    // First check quickly (in case it already settled), then keep polling.
-    setTimeout(poll, 1500);
-})();
-</script>
-
-{{-- Phone modal — shown when the VA API needs a valid 11-digit number --}}
-<div id="phone-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 p-6 backdrop-blur-sm">
-    <div class="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl dark:bg-ink-900">
-        <div class="flex items-start justify-between">
-            <div>
-                <h3 class="text-[16px] font-bold tracking-[-0.02em]">{{ __('Enter your phone number') }}</h3>
-                <p class="mt-1 text-[12.5px] text-ink-500 dark:text-ink-400">{{ __('We need a valid 11-digit number to create your account.') }}</p>
-            </div>
-            <button type="button" id="phone-close" class="grid h-8 w-8 place-items-center rounded-lg text-ink-400 transition hover:bg-ink-100 dark:hover:bg-ink-800" aria-label="{{ __('Close') }}">
-                <svg width="18" height="18" class="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
-            </button>
-        </div>
-        <input id="phone-input" type="tel" inputmode="numeric" maxlength="11" placeholder="08012345678"
-               class="mt-5 h-12 w-full rounded-xl border-ink-300 text-center font-mono text-[16px] tracking-[0.15em] dark:border-ink-700 dark:bg-ink-950">
-        <p id="phone-err" class="mt-2 hidden text-center text-[12px] font-medium text-brand-600 dark:text-brand-400"></p>
-        <button type="button" id="phone-submit" class="mt-4 h-12 w-full rounded-xl bg-brand-600 text-[14px] font-bold text-white transition hover:bg-brand-700">{{ __('Create account') }}</button>
     </div>
 </div>
 
+{{-- Phone modal — shown when the bank-account API needs a valid 11-digit number --}}
+<div id="phone-modal" class="wl-modal" hidden>
+    <div class="wl-scrim" data-phone-close></div>
+    <div class="wl-sheet" role="dialog" aria-modal="true" aria-labelledby="phone-title">
+        <button type="button" class="wl-x" data-phone-close aria-label="{{ __('Close') }}">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+        <h3 id="phone-title">{{ __('Enter your phone number') }}</h3>
+        <p style="padding-right:36px">{{ __('We need a valid 11-digit number to create your account.') }}</p>
+        <input id="phone-input" class="wl-phone" type="tel" inputmode="numeric" maxlength="11" placeholder="08012345678" autocomplete="tel">
+        <p id="phone-err" class="wl-err" hidden></p>
+        <button type="button" id="phone-submit" class="wl-cta">{{ __('Create account') }}</button>
+    </div>
+</div>
+
+@push('scripts')
 <script>
 (function () {
-    const input = document.getElementById('amount');
-    document.querySelectorAll('[data-preset]').forEach((b) => {
-        b.addEventListener('click', () => { input.value = b.dataset.preset; input.focus(); });
-    });
+    const $ = (id) => document.getElementById(id);
+    const T = {
+        generating: @json(__('Generating…')),
+        creating:   @json(__('Creating…')),
+        paying:     @json(__('Opening payment…')),
+        copied:     @json(__('Copied ✓')),
+        failGen:    @json(__('Could not generate an account.')),
+        failCreate: @json(__('Could not create the account.')),
+        network:    @json(__('Network error. Please try again.')),
+        digits:     @json(__('Please enter exactly 11 digits.')),
+        range:      @json(__('Enter between :min and :max', ['min' => $symbol . number_format($min), 'max' => $symbol . number_format($max)])),
+    };
+    const MIN = {{ (int) $min }}, MAX = {{ (int) $max }};
+    const csrf = document.querySelector('meta[name=csrf-token]')?.content || '';
 
-    // ── Virtual account: generate (with phone modal fallback) + copy ──
-    const genBtn = document.getElementById('va-generate');
-    const box    = document.getElementById('va-box');
-    const errEl  = document.getElementById('va-error');
-    const modal  = document.getElementById('phone-modal');
-    const pInput = document.getElementById('phone-input');
-    const pErr   = document.getElementById('phone-err');
-    const csrf   = document.querySelector('meta[name=csrf-token]')?.content || '';
-    const url    = @json(route('wallet.virtual-account'));
+    // The modal lives in <body> so nothing in the page can sit on top of it.
+    const modal = $('phone-modal');
+    if (modal) document.body.appendChild(modal);
 
-    function show(acc) {
-        document.getElementById('va-bank').textContent   = acc.bank || '';
-        document.getElementById('va-number').textContent = acc.number || '';
-        document.getElementById('va-name').textContent   = acc.name || '';
-        box.classList.remove('hidden');
-        genBtn && genBtn.classList.add('hidden');
+    /* ── Amount: presets, live validation, single submit ───────── */
+    const input = $('amount'), form = $('deposit-form'), btn = $('deposit-btn'), hint = $('amount-hint');
+    const presets = document.querySelectorAll('[data-preset]');
+    function markPreset() { presets.forEach((b) => b.classList.toggle('is-on', b.dataset.preset === String(parseInt(input.value, 10)))); }
+    function valid() { const v = parseInt(input.value, 10); return !isNaN(v) && v >= MIN && v <= MAX; }
+    presets.forEach((b) => b.addEventListener('click', () => { input.value = b.dataset.preset; markPreset(); hint && hint.classList.remove('bad'); }));
+    if (input) {
+        input.addEventListener('input', () => { markPreset(); hint && hint.classList.remove('bad'); });
+        markPreset();
     }
-    function openModal() { modal.classList.remove('hidden'); modal.classList.add('flex'); pInput.focus(); }
-    function closeModal() { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+    if (form) {
+        let sent = false;
+        form.addEventListener('submit', (e) => {
+            if (!valid()) {
+                e.preventDefault();
+                hint.classList.add('bad');
+                hint.innerHTML = '<span>' + T.range + '</span>';
+                input.focus();
+                return;
+            }
+            if (sent) { e.preventDefault(); return; }   // no double payment pages
+            sent = true;
+            btn.disabled = true;
+            btn.classList.add('is-busy');
+            btn.textContent = T.paying;
+        });
+        // Coming back from the payment page with the back button: re-enable.
+        window.addEventListener('pageshow', () => { sent = false; if (btn) { btn.disabled = false; btn.classList.remove('is-busy'); btn.textContent = @json(__('Make payment')); } });
+    }
+
+    /* ── Bank account: generate (phone fallback) + copy ─────────── */
+    const genBtn = $('va-generate'), box = $('va-box'), errEl = $('va-error');
+    const pInput = $('phone-input'), pErr = $('phone-err'), pBtn = $('phone-submit');
+    const url = @json(route('wallet.virtual-account'));
+
+    function showAccount(acc) {
+        $('va-bank').textContent = acc.bank || '';
+        $('va-number').textContent = acc.number || '';
+        $('va-name').textContent = acc.name || '';
+        box.hidden = false;
+        if (genBtn) genBtn.hidden = true;
+    }
+    function openModal()  { modal.hidden = false; document.body.style.overflow = 'hidden'; setTimeout(() => pInput.focus(), 50); }
+    function closeModal() { modal.hidden = true; document.body.style.overflow = ''; }
 
     async function generate(phone) {
-        const body = phone ? JSON.stringify({ phone }) : null;
         const res = await fetch(url, {
             method: 'POST',
             headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf },
-            body,
+            body: phone ? JSON.stringify({ phone }) : null,
         });
-        return { ok: res.ok, data: await res.json() };
+        let data = {};
+        try { data = await res.json(); } catch (e) {}
+        return { ok: res.ok, data };
     }
 
     if (genBtn) {
+        const label = genBtn.querySelector('span');
+        const orig = label.textContent;
+        function reset() { genBtn.disabled = false; genBtn.classList.remove('is-busy'); label.textContent = orig; }
         genBtn.addEventListener('click', async () => {
-            errEl.classList.add('hidden');
-            genBtn.disabled = true;
-            const orig = genBtn.innerHTML;
-            genBtn.textContent = @json(__('Generating…'));
+            if (genBtn.disabled) return;
+            errEl.hidden = true;
+            genBtn.disabled = true; genBtn.classList.add('is-busy'); label.textContent = T.generating;
             try {
                 const { data } = await generate(null);
-                if (data.success && data.account) {
-                    show(data.account);
-                } else if (data.need_phone) {
-                    openModal();               // no valid phone on file → ask
-                    genBtn.disabled = false; genBtn.innerHTML = orig;
-                } else {
-                    errEl.textContent = data.message || @json(__('Could not generate an account.'));
-                    errEl.classList.remove('hidden');
-                    genBtn.disabled = false; genBtn.innerHTML = orig;
-                }
+                if (data.success && data.account) showAccount(data.account);
+                else if (data.need_phone) { reset(); openModal(); }
+                else { reset(); errEl.textContent = data.message || T.failGen; errEl.hidden = false; }
             } catch (e) {
-                errEl.textContent = @json(__('Network error. Please try again.'));
-                errEl.classList.remove('hidden');
-                genBtn.disabled = false; genBtn.innerHTML = orig;
+                reset(); errEl.textContent = T.network; errEl.hidden = false;
             }
         });
     }
 
-    // Modal submit
-    document.getElementById('phone-submit')?.addEventListener('click', async () => {
-        const phone = (pInput.value || '').replace(/\D+/g, '');
-        pErr.classList.add('hidden');
-        if (phone.length !== 11) {
-            pErr.textContent = @json(__('Please enter exactly 11 digits.'));
-            pErr.classList.remove('hidden');
-            return;
-        }
-        const btn = document.getElementById('phone-submit');
-        btn.disabled = true; const t = btn.textContent; btn.textContent = @json(__('Creating…'));
-        try {
-            const { data } = await generate(phone);
-            if (data.success && data.account) {
-                closeModal();
-                show(data.account);
-            } else {
-                pErr.textContent = data.message || @json(__('Could not create the account.'));
-                pErr.classList.remove('hidden');
-                btn.disabled = false; btn.textContent = t;
+    if (pBtn) {
+        const orig = pBtn.textContent;
+        pInput.addEventListener('input', () => { pInput.value = pInput.value.replace(/\D+/g, '').slice(0, 11); pErr.hidden = true; });
+        pBtn.addEventListener('click', async () => {
+            if (pBtn.disabled) return;
+            const phone = (pInput.value || '').replace(/\D+/g, '');
+            pErr.hidden = true;
+            if (phone.length !== 11) { pErr.textContent = T.digits; pErr.hidden = false; return; }
+            pBtn.disabled = true; pBtn.classList.add('is-busy'); pBtn.textContent = T.creating;
+            try {
+                const { data } = await generate(phone);
+                if (data.success && data.account) { closeModal(); showAccount(data.account); }
+                else { pErr.textContent = data.message || T.failCreate; pErr.hidden = false; }
+            } catch (e) {
+                pErr.textContent = T.network; pErr.hidden = false;
+            } finally {
+                pBtn.disabled = false; pBtn.classList.remove('is-busy'); pBtn.textContent = orig;
             }
-        } catch (e) {
-            pErr.textContent = @json(__('Network error. Please try again.'));
-            pErr.classList.remove('hidden');
-            btn.disabled = false; btn.textContent = t;
-        }
-    });
-
-    document.getElementById('phone-close')?.addEventListener('click', closeModal);
-    modal?.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
-
-    const copyBtn = document.getElementById('va-copy');
-    if (copyBtn) {
-        copyBtn.addEventListener('click', () => {
-            const num = document.getElementById('va-number').textContent.trim();
-            navigator.clipboard?.writeText(num);
-            const t = copyBtn.textContent;
-            copyBtn.textContent = @json(__('Copied!'));
-            setTimeout(() => { copyBtn.textContent = t; }, 1500);
         });
+        pInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') pBtn.click(); });
+    }
+    document.querySelectorAll('[data-phone-close]').forEach((n) => n.addEventListener('click', closeModal));
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && modal && !modal.hidden) closeModal(); });
+
+    const copyBtn = $('va-copy');
+    if (copyBtn) {
+        const orig = copyBtn.textContent;
+        copyBtn.addEventListener('click', async () => {
+            const num = $('va-number').textContent.trim();
+            try { await navigator.clipboard.writeText(num); } catch (e) {}
+            copyBtn.textContent = T.copied; copyBtn.classList.add('is-done');
+            setTimeout(() => { copyBtn.textContent = orig; copyBtn.classList.remove('is-done'); }, 1600);
+        });
+    }
+
+    /* ── Pending top-ups confirm themselves ─────────────────────── */
+    const pending = document.querySelectorAll('[data-pending-ref]');
+    if (pending.length) {
+        const statusBase = @json(url('wallet/status'));
+        let tries = 0;
+        const maxTries = 40;   // ~2 minutes at 3s
+        function poll() {
+            tries++;
+            let still = false;
+            pending.forEach((el) => {
+                const ref = el.dataset.pendingRef;
+                if (!ref || el.dataset.done === '1') return;
+                still = true;
+                fetch(statusBase + '/' + encodeURIComponent(ref), { headers: { 'Accept': 'application/json' } })
+                    .then((r) => r.json())
+                    .then((d) => { if (d && d.settled) { el.dataset.done = '1'; location.reload(); } })
+                    .catch(() => {});
+            });
+            if (still && tries < maxTries) setTimeout(poll, 3000);
+        }
+        setTimeout(poll, 1500);
     }
 })();
 </script>
