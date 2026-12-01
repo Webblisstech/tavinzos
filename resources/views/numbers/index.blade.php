@@ -13,7 +13,7 @@
 {{-- Styles live here (not a stack) so they load whatever the layout supports. --}}
 <style>
     /* ── Self-contained styles: no Tailwind rebuild needed ───────────── */
-    .sms { --navy:#1b2551; --navy-2:#27336d; --gold:#e3a94b; --ink:#0f172a; --muted:#64748b;
+    .sms { --navy:#3b78f0; --navy-2:#2f66d6; --gold:#e3a94b; --ink:#0f172a; --muted:#64748b;
            --line:#e6e8ef; --soft:#f5f6fa; --card:#fff; --green:#2f855a; --title:#14352a; --red:#c2410c; }
     .dark .sms { --ink:#e8eaf2; --muted:#9aa3b8; --line:#262c40; --soft:#141a2b; --card:#0e1322;
                  --title:#e8eaf2; --green:#4ade80; }
@@ -115,7 +115,7 @@
 
     /* Price tiers */
     .sms-tiers { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px;
-                 max-height:380px; overflow-y:auto; padding:6px 5px 5px; margin:0 -5px; scrollbar-width:thin; }
+                 max-height:420px; overflow-y:auto; padding:8px 7px 14px; margin:0 -7px; scrollbar-width:thin; }
     @media (min-width:640px) { .sms-tiers { grid-template-columns:repeat(auto-fill, minmax(165px, 1fr)); } }
     @media (max-width:359px) { .sms-tiers { grid-template-columns:1fr; } }
     .sms-tier { position:relative; display:block; cursor:pointer; animation:sms-tier-in .35s cubic-bezier(.2,.7,.2,1) backwards; }
@@ -246,6 +246,79 @@
                  padding:12px 18px; border-radius:16px; background:#0f172a; color:#fff; font-size:10.5px; font-weight:600;
                  box-shadow:0 18px 40px -12px rgba(0,0,0,.4); }
     .sms-toast.is-error { background:var(--red); }
+
+    /* ═════════ Colour theme: bold tinted cards ═════════ */
+    .sms { --pink:#ea6fb4; --green:#57c25c; --blue:#3b78f0; --night:#121a2e; --coral:#ec5c3d; }
+
+    /* Step 1 — two coloured tiles */
+    .sms-where { gap:10px; padding:0; border:0; background:transparent; }
+    .sms-where-opt {
+        position:relative; justify-content:flex-start; gap:10px; min-height:74px; padding:14px; border-radius:20px;
+        color:#fff; opacity:.55; filter:saturate(.75); transform:scale(.98);
+        transition:opacity .25s, filter .25s, transform .3s cubic-bezier(.2,.7,.2,1), box-shadow .3s;
+    }
+    .sms-where-opt[data-tab="usa"]    { background:var(--blue); }
+    .sms-where-opt[data-tab="global"] { background:var(--green); }
+    .sms-where-opt small, .sms-where-opt.is-active small { color:rgba(255,255,255,.85); }
+    .sms-where-opt b { font-size:12.5px; }
+    .sms-where-opt:not(.is-active) .sms-where-ico { color:#fff; }
+    .sms-where-ico { background:rgba(255,255,255,.2); }
+    .sms-where-ico img { border:2px solid rgba(255,255,255,.9); }
+    .sms-where-opt.is-active { opacity:1; filter:none; transform:none; }
+    .sms-where-opt[data-tab="usa"].is-active    { background:var(--blue);  box-shadow:0 16px 30px -14px rgba(59,120,240,.8); }
+    .sms-where-opt[data-tab="global"].is-active { background:var(--green); box-shadow:0 16px 30px -14px rgba(87,194,92,.8); }
+    .sms-where-opt.is-active::after {   /* tick badge */
+        content:""; position:absolute; top:10px; right:10px; width:20px; height:20px; border-radius:999px;
+        background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23111827' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/11px no-repeat;
+        animation:sms-pop-in .35s cubic-bezier(.3,1.6,.5,1);
+    }
+
+    /* Step numbers + main button in the bright blue */
+    .sms-num { box-shadow:0 8px 16px -8px rgba(59,120,240,.8); }
+    .sms-cta:not(:disabled) { box-shadow:0 14px 28px -14px rgba(59,120,240,.85); }
+
+    /* Price cards — each option its own colour */
+    .sms-pill { border:0; color:#fff; padding:14px 13px 12px; min-height:108px; }
+    .sms-tier.tone-0 { --tone:var(--pink); }
+    .sms-tier.tone-1 { --tone:var(--green); }
+    .sms-tier.tone-2 { --tone:var(--blue); }
+    .sms-tier.tone-3 { --tone:var(--night); }
+    .sms-tier.tone-4 { --tone:var(--coral); }
+    .dark .sms-tier.tone-3 { --tone:#25304f; }
+    .sms-tier .sms-pill { background:var(--tone, var(--blue)); }
+    .sms-pill-price { color:#fff; font-size:19px; margin-top:4px; }
+    .sms-pill-meta { color:rgba(255,255,255,.88); }
+    .sms-pill-meta i { background:#fff; }
+    .sms-pill-meta i.low { background:#fde68a; }
+    .sms-tag, .sms-tag.is-best, .dark .sms-tag.is-best { background:rgba(255,255,255,.22); color:#fff; }
+    .sms-radio { order:2; width:26px; height:26px; border:0; background:rgba(255,255,255,.22); color:var(--tone, var(--blue)); }
+    .sms-pill-top .sms-tag { order:1; }
+    .sms-radio svg { width:12px; height:12px; color:inherit; }
+    .sms-tier:hover .sms-pill { filter:brightness(1.05); }
+
+    .sms-tier input:checked + .sms-pill,
+    .dark .sms-tier input:checked + .sms-pill {
+        border-color:transparent; background:var(--tone, var(--blue)); transform:translateY(-2px);
+        box-shadow:0 0 0 3px var(--card), 0 0 0 5.5px var(--tone, var(--blue)), 0 16px 28px -14px rgba(15,23,42,.55);
+    }
+    .sms-tier input:checked + .sms-pill .sms-radio,
+    .dark .sms-tier input:checked + .sms-pill .sms-radio { background:#fff; border-color:#fff; }
+    .sms-tier input:checked + .sms-pill .sms-radio svg { opacity:1; transform:none; }
+    .sms-skel { height:108px; }
+
+    /* Popular chips get a soft tint when picked */
+    .sms-chip.is-active { border-color:var(--blue); background:rgba(59,120,240,.1); }
+    .dark .sms-chip.is-active { background:rgba(59,120,240,.18); }
+
+    /* Order cards: a coloured strip by status */
+    .sms-order { position:relative; overflow:hidden; padding-left:18px; }
+    .sms-order::before { content:""; position:absolute; left:0; top:0; bottom:0; width:5px; background:var(--blue); }
+    .sms-order:has(.sms-badge.completed)::before { background:var(--green); }
+    .sms-order:has(.sms-badge.cancelled)::before { background:#b8bfd0; }
+    .sms-code { border-color:var(--blue); background:rgba(59,120,240,.08); }
+    .sms-code p { color:var(--blue); }
+
+    @keyframes sms-pop-in { from { transform:scale(0); } to { transform:scale(1); } }
 </style>
 @include('partials.banners', ['class' => 'mb-4'])
 
@@ -852,7 +925,7 @@
         const check = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
 
         options.forEach((opt, i) => {
-            const label = el('label', 'sms-tier');
+            const label = el('label', 'sms-tier tone-' + (i % 5));
             label.style.animationDelay = Math.min(i * 40, 320) + 'ms';
 
             const input = document.createElement('input');
