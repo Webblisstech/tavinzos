@@ -1,320 +1,441 @@
 @extends('layouts.app')
 
-@section('title', __('Services'))
-
-@section('header')
-    <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-            <h2 class="text-[22px] font-bold leading-tight tracking-[-0.035em] text-ink-900 dark:text-ink-50">
-                {{ __('Accounts & logs') }}
-            </h2>
-            <p class="mt-1 text-[13px] text-ink-600 dark:text-ink-400">
-                {{ __('Ready-made accounts, delivered the instant you buy.') }}
-            </p>
-        </div>
-
-        <div class="flex shrink-0 items-center gap-3 rounded-xl border border-ink-200 px-3.5 py-2 dark:border-ink-800">
-            <div>
-                <p class="text-[9.5px] font-bold tracking-[0.08em] text-ink-500 dark:text-ink-400">{{ __('BALANCE') }}</p>
-                <p id="wallet-balance" class="font-mono text-[15px] font-medium">{{ $balance['formatted'] }}</p>
-            </div>
-            <a href="{{ Route::has('wallet.index') ? route('wallet.index') : '#' }}"
-               class="rounded-lg bg-brand-600 px-2.5 py-1.5 text-[11px] font-bold text-white transition hover:bg-brand-700">
-                {{ __('Top up') }}
-            </a>
-        </div>
-    </div>
-@endsection
+@section('title', __('Buy Logs'))
 
 @section('content')
+@php
+    $tones = ['#3b78f0', '#ea6fb4', '#57c25c', '#ec5c3d', '#8b5cf6', '#f5a524'];
+    $mset = \Illuminate\Support\Facades\Cache::get('settings') ?: [];
+    $mGroupUrl = trim((string) ($mset['support.group'] ?? ''));
+    $mGroupLabel = trim((string) ($mset['support.group_label'] ?? '')) ?: __('Join our group');
+    $productCount = collect($groups)->sum(fn ($g) => count($g['products']));
+@endphp
 
-@include('partials.banners', ['class' => 'mb-4'])
+<style>
+    /* ── Logs store: self-contained, no Tailwind rebuild needed ───────── */
+    .lg { --blue:#3b78f0; --blue-2:#2f62d8; --green:#57c25c; --amber:#f5a524; --coral:#ec5c3d;
+          --ink:#0f172a; --muted:#64748b; --line:#e6e8ef; --card:#fff; --soft:#f4f6fb;
+          --ease:cubic-bezier(.2,.7,.2,1); color:var(--ink); }
+    .dark .lg { --ink:#e8eaf2; --muted:#9aa3b8; --line:#262c40; --card:#11182b; --soft:#161e33; }
+    .lg, .lg * { box-sizing:border-box; }
+    .lg[hidden], .lg [hidden] { display:none !important; }
+    .lg-num { font-variant-numeric:tabular-nums; letter-spacing:-.02em; }
 
-{{-- Sticky category jump bar --}}
-@if (count($groups) > 1)
-    <div class="mb-5 flex flex-wrap gap-2">
-        @foreach ($groups as $g)
-            <a href="#cat-{{ Str::slug($g['name']) }}"
-               class="flex h-9 items-center gap-2 rounded-xl border border-ink-200 px-3 text-[12px] font-semibold text-ink-600 transition hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700 dark:border-ink-800 dark:text-ink-300 dark:hover:bg-brand-500/10 dark:hover:text-brand-400">
-                @include('partials.brand-icon', ['icon' => $g['icon'] ?? '', 'class' => 'h-4 w-4'])
-                {{ $g['name'] }}
-            </a>
-        @endforeach
-    </div>
-@endif
+    /* Search */
+    .lg-search { display:flex; align-items:center; gap:10px; height:50px; padding:0 16px; margin-bottom:12px;
+                 border:1px solid var(--line); border-radius:18px; background:var(--card);
+                 transition:border-color .2s, box-shadow .2s; }
+    .lg-search:focus-within { border-color:var(--blue); box-shadow:0 0 0 4px rgba(59,120,240,.1); }
+    .lg-search svg { color:var(--muted); flex-shrink:0; }
+    .lg-search input { flex:1; min-width:0; height:100%; border:0; outline:0; background:transparent; padding:0;
+                       font-size:16px; font-weight:500; color:var(--ink); box-shadow:none !important; }
+    .lg-search input::placeholder { color:#a0a7b8; font-weight:400; }
+    .lg-search small { flex-shrink:0; font-size:11px; font-weight:700; color:var(--muted); }
 
-{{-- Product search --}}
-<div class="mb-5">
+    /* Category chips: one swipeable row */
+    .lg-cats { display:flex; gap:8px; overflow-x:auto; margin:0 -12px 16px; padding:2px 12px 4px; scrollbar-width:none; scroll-snap-type:x proximity; }
+    .lg-cats::-webkit-scrollbar { display:none; }
+    @media (min-width:640px) { .lg-cats { flex-wrap:wrap; overflow:visible; margin:0 0 16px; padding:0; } }
+    .lg-cat { display:inline-flex; align-items:center; gap:8px; flex-shrink:0; height:38px; padding:0 14px 0 5px; scroll-snap-align:start;
+              border:1px solid var(--line); border-radius:999px; background:var(--card); color:var(--ink);
+              font-size:12px; font-weight:700; text-decoration:none; transition:transform .15s, border-color .2s; }
+    .lg-cat:hover { border-color:var(--c); }
+    .lg-cat:active { transform:scale(.96); }
+    .lg-cat-ico { display:grid; place-items:center; width:28px; height:28px; border-radius:999px; background:var(--c); color:#fff; overflow:hidden; }
+    .lg-cat-ico svg, .lg-cat-ico img { width:15px; height:15px; }
+
+    /* Sections */
+    .lg-list { display:grid; gap:20px; }
+    .lg-section { scroll-margin-top:16px; }
+    .lg-banner {
+        position:relative; overflow:hidden; display:flex; align-items:center; gap:12px; margin-bottom:10px; padding:13px 14px;
+        border-radius:18px; background:var(--c); color:#fff; box-shadow:0 14px 26px -18px var(--c);
+    }
+    .lg-banner::after { content:""; position:absolute; width:120px; height:120px; right:-30px; top:-60px; border-radius:999px; background:rgba(255,255,255,.14); }
+    .lg-banner > * { position:relative; z-index:1; }
+    .lg-banner-ico { display:grid; place-items:center; width:36px; height:36px; flex-shrink:0; border-radius:12px; background:rgba(255,255,255,.2); }
+    .lg-banner-ico svg, .lg-banner-ico img { width:19px; height:19px; }
+    .lg-banner h3 { flex:1; min-width:0; margin:0; font-size:14px; font-weight:800; letter-spacing:-.02em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .lg-banner span.lg-count { padding:3px 10px; border-radius:999px; background:rgba(255,255,255,.22); font-size:11px; font-weight:800; }
+
+    /* Product cards */
+    .lg-products { display:grid; gap:8px; }
+    @media (min-width:1024px) { .lg-products { grid-template-columns:repeat(2, minmax(0,1fr)); } }
+    .lg-card {
+        display:flex; align-items:center; gap:12px; padding:12px; border-radius:18px; background:var(--card); border:1px solid var(--line);
+        transition:transform .2s var(--ease), box-shadow .2s, border-color .2s;
+        animation:lg-rise .4s var(--ease) backwards;
+    }
+    .lg-card:hover { transform:translateY(-1px); box-shadow:0 12px 24px -16px rgba(15,23,42,.3); border-color:color-mix(in srgb, var(--c) 40%, var(--line)); }
+    .lg-thumb { position:relative; width:46px; height:46px; flex-shrink:0; }
+    .lg-thumb > img:first-child, .lg-thumb > .lg-thumb-ico { width:100%; height:100%; border-radius:14px; object-fit:cover; }
+    .lg-thumb-ico { display:grid; place-items:center; background:color-mix(in srgb, var(--c) 14%, transparent); color:var(--c); }
+    .lg-thumb-ico svg, .lg-thumb-ico img { width:22px; height:22px; }
+    .lg-flag { position:absolute; right:-4px; bottom:-4px; width:20px; height:15px; border-radius:3px; object-fit:cover; box-shadow:0 0 0 2px var(--card); }
+    .lg-info { flex:1; min-width:0; }
+    .lg-name { margin:0; font-size:13px; font-weight:700; line-height:1.3; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+    .lg-meta { display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin-top:5px; }
+    .lg-pill { display:inline-flex; align-items:center; gap:5px; padding:2px 8px; border-radius:999px; font-size:10.5px; font-weight:800; }
+    .lg-pill i { width:6px; height:6px; border-radius:999px; background:currentColor; }
+    .lg-pill.in   { background:rgba(87,194,92,.14); color:#15803d; }
+    .lg-pill.pre  { background:rgba(245,165,36,.16); color:#b45309; }
+    .lg-pill.out  { background:var(--soft); color:var(--muted); }
+    .dark .lg-pill.in  { color:#4ade80; }
+    .dark .lg-pill.pre { color:#fbbf24; }
+    .lg-country { font-size:10.5px; color:var(--muted); }
+    .lg-side { display:flex; flex-direction:column; align-items:flex-end; gap:6px; flex-shrink:0; }
+    .lg-price { font-size:14px; font-weight:800; }
+    .lg-buy {
+        height:32px; padding:0 16px; border:0; border-radius:999px; background:var(--blue); color:#fff;
+        font-size:11.5px; font-weight:800; cursor:pointer; box-shadow:0 8px 16px -8px rgba(59,120,240,.8);
+        transition:background .2s, transform .15s;
+    }
+    .lg-buy:hover:not(:disabled) { background:var(--blue-2); }
+    .lg-buy:active:not(:disabled) { transform:scale(.94); }
+    .lg-buy.is-pre { background:var(--amber); box-shadow:0 8px 16px -8px rgba(245,165,36,.8); }
+    .lg-buy:disabled { background:#b6bccb; box-shadow:none; cursor:not-allowed; }
+    .dark .lg-buy:disabled { background:#2a3047; color:#8a92a8; }
+
+    .lg-empty { padding:48px 20px; text-align:center; border-radius:20px; background:var(--card); border:1px dashed var(--line); }
+    .lg-empty b { display:block; font-size:13.5px; }
+    .lg-empty p { margin:4px 0 0; font-size:12px; color:var(--muted); }
+
+    /* ── Modals (moved into <body> by the script) ── */
+    .lg-modal { position:fixed; inset:0; z-index:200; display:flex; align-items:center; justify-content:center; padding:16px; }
+    .lg-scrim { position:absolute; inset:0; background:rgba(10,14,30,.55); backdrop-filter:blur(4px); animation:lg-fade .2s ease-out; }
+    .lg-sheet {
+        position:relative; display:flex; flex-direction:column; width:100%; max-width:440px; max-height:calc(100dvh - 32px);
+        border-radius:26px; background:var(--card); box-shadow:0 30px 70px -20px rgba(0,0,0,.45); overflow:hidden;
+        animation:lg-pop .32s cubic-bezier(.2,.9,.3,1.2);
+    }
+    .lg-sheet-head { display:flex; align-items:flex-start; gap:12px; padding:18px 18px 14px; border-bottom:1px solid var(--line); }
+    .lg-sheet-ico { display:grid; place-items:center; width:44px; height:44px; flex-shrink:0; border-radius:14px; overflow:hidden; background:var(--soft); color:var(--muted); font-size:12px; font-weight:800; }
+    .lg-sheet-ico img { width:100%; height:100%; object-fit:cover; }
+    .lg-sheet-head h3 { margin:0; font-size:15px; font-weight:800; line-height:1.3; word-break:break-word; }
+    .lg-sheet-head p { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:5px 0 0; }
+    .lg-chip-price { padding:2px 9px; border-radius:999px; background:rgba(59,120,240,.12); color:var(--blue); font-size:11.5px; font-weight:800; }
+    .lg-close { display:grid; place-items:center; width:34px; height:34px; flex-shrink:0; border:1px solid var(--line); border-radius:999px; background:var(--card); color:var(--muted); cursor:pointer; }
+    .lg-close:hover { background:var(--soft); }
+    .lg-sheet-body { flex:1; overflow-y:auto; padding:16px 18px; }
+    .lg-sheet-foot { padding:14px 18px 18px; border-top:1px solid var(--line); }
+
+    .lg-note { margin:0 0 14px; padding:12px; border-radius:14px; background:var(--soft); font-size:12px; line-height:1.55; color:var(--muted); white-space:pre-line; word-break:break-word; }
+    .lg-label { display:flex; align-items:center; justify-content:space-between; margin:0 0 8px; font-size:11px; font-weight:800; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); }
+    .lg-label span { letter-spacing:0; text-transform:none; font-weight:600; }
+
+    .lg-seg { display:grid; grid-template-columns:1fr 1fr; gap:4px; padding:4px; margin-bottom:14px; border-radius:14px; background:var(--soft); }
+    .lg-seg button { height:36px; border:0; border-radius:11px; background:transparent; color:var(--muted); font-size:12px; font-weight:700; cursor:pointer; transition:background .2s, color .2s, box-shadow .2s; }
+    .lg-seg button.is-on { background:var(--card); color:var(--ink); box-shadow:0 4px 12px -6px rgba(15,23,42,.25); }
+
+    .lg-stepper { display:flex; align-items:center; gap:8px; }
+    .lg-stepper button { display:grid; place-items:center; width:48px; height:48px; flex-shrink:0; border:1px solid var(--line); border-radius:16px;
+                         background:var(--card); color:var(--ink); font-size:20px; font-weight:700; cursor:pointer; transition:background .2s, transform .15s; }
+    .lg-stepper button:hover { background:var(--soft); }
+    .lg-stepper button:active { transform:scale(.92); }
+    .lg-stepper input { flex:1; min-width:0; height:48px; border:1px solid var(--line); border-radius:16px; background:var(--card); color:var(--ink);
+                        text-align:center; font-size:18px; font-weight:800; font-variant-numeric:tabular-nums; outline:0; box-shadow:none !important; }
+    .lg-stepper input:focus { border-color:var(--blue); }
+
+    .lg-deliv { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:16px; }
+    .lg-deliv label { position:relative; cursor:pointer; }
+    .lg-deliv input { position:absolute; opacity:0; pointer-events:none; }
+    .lg-deliv span { display:flex; align-items:center; justify-content:center; gap:7px; height:46px; border:1.5px solid var(--line); border-radius:14px;
+                     font-size:12px; font-weight:700; transition:border-color .2s, background .2s, color .2s; }
+    .lg-deliv svg { width:16px; height:16px; }
+    .lg-deliv input:checked + span { border-color:var(--blue); background:rgba(59,120,240,.08); color:var(--blue); }
+
+    .lg-rows { display:grid; gap:6px; max-height:280px; overflow-y:auto; padding-right:2px; }
+    .lg-row { display:flex; align-items:center; gap:10px; min-width:0; padding:10px; border:1.5px solid var(--line); border-radius:14px; cursor:pointer;
+              transition:border-color .2s, background .2s; }
+    .lg-row.is-on { border-color:var(--blue); background:rgba(59,120,240,.07); }
+    .lg-row.is-off { opacity:.45; }
+    .lg-row input { position:absolute; opacity:0; pointer-events:none; }
+    .lg-check { display:grid; place-items:center; width:22px; height:22px; flex-shrink:0; border-radius:7px; border:2px solid #c9cee0; background:var(--card); transition:background .2s, border-color .2s; }
+    .lg-check svg { width:12px; height:12px; color:#fff; opacity:0; transform:scale(.4); transition:opacity .2s, transform .25s cubic-bezier(.3,1.6,.5,1); }
+    .lg-row.is-on .lg-check { background:var(--blue); border-color:var(--blue); }
+    .lg-row.is-on .lg-check svg { opacity:1; transform:none; }
+    .lg-row-text { flex:1; min-width:0; }
+    .lg-row-text b { display:block; font-size:12.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .lg-row-text small { display:block; font-size:11px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .lg-peek { flex-shrink:0; padding:6px 10px; border:1px solid var(--line); border-radius:999px; font-size:11px; font-weight:700; color:var(--ink); text-decoration:none; }
+    .lg-peek:hover { background:var(--soft); }
+    .lg-info-msg { padding:24px 8px; text-align:center; font-size:12px; color:var(--muted); }
+    .lg-info-msg.bad { color:var(--coral); }
+
+    .lg-error { margin-top:14px; padding:11px 12px; border-radius:14px; background:rgba(236,92,61,.1); color:#c2410c; font-size:12px; font-weight:600; text-align:center; }
+    .dark .lg-error { color:#fdba74; }
+    .lg-total { display:flex; align-items:baseline; justify-content:space-between; margin-bottom:12px; }
+    .lg-total span { font-size:12.5px; font-weight:700; color:var(--muted); }
+    .lg-total b { font-size:20px; font-weight:800; }
+    .lg-cta { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; height:50px; border:0; border-radius:999px;
+              background:var(--blue); color:#fff; font-size:14px; font-weight:800; cursor:pointer;
+              box-shadow:0 14px 28px -14px rgba(59,120,240,.85); transition:background .2s, transform .15s; }
+    .lg-cta:hover:not(:disabled) { background:var(--blue-2); }
+    .lg-cta:active:not(:disabled) { transform:scale(.98); }
+    .lg-cta:disabled { background:#b6bccb; box-shadow:none; cursor:not-allowed; }
+    .dark .lg-cta:disabled { background:#2a3047; color:#8a92a8; }
+    .lg-cta.is-busy::before { content:""; width:16px; height:16px; border-radius:999px; border:2.5px solid rgba(255,255,255,.4); border-top-color:#fff; animation:lg-spin .7s linear infinite; }
+    .lg-ghost { display:flex; align-items:center; justify-content:center; gap:6px; flex:1; height:46px; border:1px solid var(--line); border-radius:999px;
+                background:var(--card); color:var(--ink); font-size:12.5px; font-weight:700; cursor:pointer; text-decoration:none; }
+    .lg-ghost:hover { background:var(--soft); }
+    .lg-primary { display:flex; align-items:center; justify-content:center; gap:6px; flex:1; height:46px; border-radius:999px; background:var(--blue); color:#fff !important;
+                  font-size:12.5px; font-weight:800; text-decoration:none; }
+    .lg-green { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; height:46px; margin-top:8px; border-radius:999px; background:#22c55e;
+                color:#fff !important; font-size:12.5px; font-weight:800; text-decoration:none; }
+
+    /* Receipt */
+    .lg-success { display:grid; place-items:center; width:44px; height:44px; flex-shrink:0; border-radius:999px; background:var(--green); color:#fff;
+                  box-shadow:0 10px 20px -10px rgba(87,194,92,.9); animation:lg-pop .45s cubic-bezier(.3,1.6,.5,1); }
+    .lg-acc { border:1px solid var(--line); border-radius:16px; overflow:hidden; }
+    .lg-acc + .lg-acc { margin-top:8px; }
+    .lg-acc-head { display:flex; align-items:center; justify-content:space-between; padding:8px 12px; background:var(--soft); }
+    .lg-acc-head span { font-size:10.5px; font-weight:800; letter-spacing:.1em; color:var(--muted); }
+    .lg-acc-head button { padding:4px 10px; border:0; border-radius:999px; background:rgba(59,120,240,.12); color:var(--blue); font-size:11px; font-weight:800; cursor:pointer; }
+    .lg-acc pre { margin:0; max-height:160px; overflow:auto; padding:10px 12px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12px; line-height:1.55;
+                  white-space:pre-wrap; word-break:break-all; color:var(--ink); }
+    .lg-file { padding:22px 16px; border-radius:18px; background:var(--soft); text-align:center; }
+    .lg-file b { display:block; font-size:13.5px; }
+    .lg-file p { margin:4px 0 14px; font-size:12px; color:var(--muted); }
+
+    .lg-toast { position:fixed; left:50%; bottom:110px; z-index:210; transform:translateX(-50%); max-width:calc(100% - 32px); padding:11px 16px; border-radius:16px;
+                background:#0f172a; color:#fff; font-size:12.5px; font-weight:700; box-shadow:0 18px 40px -12px rgba(0,0,0,.4); animation:lg-pop .25s ease-out; }
+    .lg-toast.is-error { background:var(--coral); }
+
+    @keyframes lg-rise { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
+    @keyframes lg-fade { from { opacity:0; } }
+    @keyframes lg-pop  { from { opacity:0; transform:translateY(10px) scale(.94); } }
+    @keyframes lg-spin { to { transform:rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .lg *, .lg-modal * { animation:none !important; } }
+</style>
+
+<div class="lg">
+    @include('partials.banners', ['class' => 'mb-4'])
+
+    {{-- Search --}}
     <label for="product-search" class="sr-only">{{ __('Search products') }}</label>
-    <div class="flex h-12 w-full items-center gap-3 rounded-2xl border border-ink-200 bg-white px-4 shadow-sm shadow-ink-900/5 transition-all focus-within:border-brand-500 focus-within:shadow-md focus-within:shadow-brand-500/10 focus-within:ring-4 focus-within:ring-brand-500/10 dark:border-ink-800 dark:bg-ink-950">
-        <svg width="18" height="18" class="h-[18px] w-[18px] shrink-0 text-ink-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
-        <input id="product-search" type="search" placeholder="{{ __('Search all products…') }}"
-               class="min-w-0 flex-1 border-0 bg-transparent p-0 text-[14px] font-medium text-ink-900 placeholder:font-normal placeholder:text-ink-400 focus:ring-0 dark:text-ink-50">
+    <div class="lg-search">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+        <input id="product-search" type="search" autocomplete="off" placeholder="{{ __('Search :n products…', ['n' => number_format($productCount)]) }}">
     </div>
-</div>
 
-{{-- Grouped sections --}}
-<div id="product-list" class="space-y-8">
-    @forelse ($groups as $g)
-        <section data-group id="cat-{{ Str::slug($g['name']) }}" class="anim-fade scroll-mt-24">
-            {{-- Category banner --}}
-            <div class="mb-3 flex items-center gap-3 rounded-2xl bg-gradient-to-r from-brand-600 to-brand-700 px-4 py-3.5 text-white shadow-sm shadow-brand-900/10">
-                <span class="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white/15">
-                    @include('partials.brand-icon', ['icon' => $g['icon'] ?? '', 'class' => 'h-[18px] w-[18px]'])
-                </span>
-                <h3 class="text-[13px] font-bold tracking-[-0.02em]">{{ $g['name'] }}</h3>
-                <span class="ml-auto rounded-lg bg-white/15 px-2 py-0.5 text-[11px] font-bold">{{ count($g['products']) }}</span>
-            </div>
+    {{-- Category jump chips --}}
+    @if (count($groups) > 1)
+        <nav class="lg-cats" aria-label="{{ __('Categories') }}">
+            @foreach ($groups as $g)
+                <a href="#cat-{{ Str::slug($g['name']) }}" class="lg-cat" style="--c: {{ $tones[$loop->index % count($tones)] }}">
+                    <span class="lg-cat-ico">@include('partials.brand-icon', ['icon' => $g['icon'] ?? '', 'class' => 'h-4 w-4'])</span>
+                    {{ $g['name'] }}
+                </a>
+            @endforeach
+        </nav>
+    @endif
 
-            <div class="space-y-2.5">
-                @foreach ($g['products'] as $p)
-                    <article data-name="{{ Str::lower($p['name']) }}"
-                             class="card lift row-in flex items-center gap-4 p-3.5 transition-shadow hover:shadow-md hover:shadow-ink-900/5 sm:p-4"
-                             style="animation-delay: {{ min($loop->index * 35, 350) }}ms">
+    {{-- Sections --}}
+    <div id="product-list" class="lg-list">
+        @forelse ($groups as $g)
+            @php $tone = $tones[$loop->index % count($tones)]; @endphp
+            <section data-group id="cat-{{ Str::slug($g['name']) }}" class="lg-section" style="--c: {{ $tone }}">
+                <div class="lg-banner">
+                    <span class="lg-banner-ico">@include('partials.brand-icon', ['icon' => $g['icon'] ?? '', 'class' => 'h-[18px] w-[18px]'])</span>
+                    <h3>{{ $g['name'] }}</h3>
+                    <span class="lg-count">{{ count($g['products']) }}</span>
+                </div>
 
-                        <span class="relative h-11 w-11 shrink-0">
-                            @if (!empty($p['image']))
-                                <img src="{{ $p['image'] }}" alt="" class="h-full w-full rounded-xl object-cover" loading="lazy">
-                            @else
-                                <span class="grid h-full w-full place-items-center rounded-xl bg-ink-100 text-ink-700 dark:bg-ink-800 dark:text-ink-200">
-                                    @include('partials.brand-icon', ['icon' => $p['icon'] ?? '', 'class' => 'h-6 w-6'])
-                                </span>
-                            @endif
-                            @if ($p['flag'])
-                                <img src="https://flagcdn.com/w40/{{ $p['flag'] }}.png" alt=""
-                                     class="absolute -bottom-1 -right-1 h-4 w-5 rounded-[2px] object-cover ring-2 ring-white dark:ring-ink-950" loading="lazy">
-                            @endif
-                        </span>
-
-                        <div class="min-w-0 flex-1">
-                            <p class="truncate text-[12.5px] font-bold tracking-[-0.01em] text-ink-900 dark:text-ink-50">{{ $p['name'] }}</p>
-                            @if ($p['country'])
-                                <p class="truncate text-[10.5px] font-medium text-ink-500 dark:text-ink-400">{{ $p['country'] }}</p>
-                            @endif
-                        </div>
-
-                        @if ($p['pre_order'] && $p['stock'] === 0)
-                            <span class="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-amber-100 px-2 py-1 text-[10.5px] font-bold text-amber-700 sm:text-[11.5px] dark:bg-amber-400/15 dark:text-amber-300">
-                                <span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>{{ __('Pre-order') }}
+                <div class="lg-products">
+                    @foreach ($g['products'] as $p)
+                        @php
+                            $pre  = $p['pre_order'] && $p['stock'] === 0;
+                            $out  = ! $p['pre_order'] && $p['stock'] === 0;
+                        @endphp
+                        <article class="lg-card" data-name="{{ Str::lower($p['name']) }}"
+                                 style="animation-delay: {{ min($loop->index * 30, 300) }}ms">
+                            <span class="lg-thumb">
+                                @if (! empty($p['image']))
+                                    <img src="{{ $p['image'] }}" alt="" loading="lazy">
+                                @else
+                                    <span class="lg-thumb-ico">@include('partials.brand-icon', ['icon' => $p['icon'] ?? '', 'class' => 'h-6 w-6'])</span>
+                                @endif
+                                @if ($p['flag'])
+                                    <img class="lg-flag" src="https://flagcdn.com/w40/{{ $p['flag'] }}.png" alt="" loading="lazy">
+                                @endif
                             </span>
-                        @else
-                            <span class="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-emerald-100 px-2 py-1 text-[10.5px] font-bold text-emerald-700 sm:text-[11.5px] dark:bg-emerald-400/15 dark:text-emerald-300">
-                                <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>{{ number_format($p['stock']) }} {{ __('pcs') }}
-                            </span>
-                        @endif
 
-                        <span class="shrink-0 font-mono text-[13.5px] font-bold text-brand-600 dark:text-brand-400">{{ $p['price']['formatted'] }}</span>
+                            <div class="lg-info">
+                                <p class="lg-name">{{ $p['name'] }}</p>
+                                <div class="lg-meta">
+                                    @if ($pre)
+                                        <span class="lg-pill pre"><i></i>{{ __('Pre-order') }}</span>
+                                    @elseif ($out)
+                                        <span class="lg-pill out">{{ __('Sold out') }}</span>
+                                    @else
+                                        <span class="lg-pill in"><i></i>{{ number_format($p['stock']) }} {{ __('in stock') }}</span>
+                                    @endif
+                                    @if ($p['country'])
+                                        <span class="lg-country">{{ $p['country'] }}</span>
+                                    @endif
+                                </div>
+                            </div>
 
-                        <button type="button"
-                                data-buy="{{ $p['slug'] }}"
-                                @disabled(!$p['pre_order'] && $p['stock'] === 0)
-                                class="shrink-0 rounded-lg px-3.5 py-1.5 text-[11.5px] font-bold text-white transition disabled:cursor-not-allowed disabled:opacity-40 {{ $p['pre_order'] && $p['stock'] === 0 ? 'bg-amber-500 hover:bg-amber-600' : 'bg-brand-600 hover:bg-brand-700' }}">
-                            {{ $p['pre_order'] && $p['stock'] === 0 ? __('Pre-order') : __('Buy') }}
-                        </button>
-                    </article>
-                @endforeach
+                            <div class="lg-side">
+                                <span class="lg-price lg-num">{{ $p['price']['formatted'] }}</span>
+                                <button type="button" class="lg-buy {{ $pre ? 'is-pre' : '' }}" data-buy="{{ $p['slug'] }}" @disabled($out)>
+                                    {{ $pre ? __('Pre-order') : ($out ? __('Sold out') : __('Buy')) }}
+                                </button>
+                            </div>
+                        </article>
+                    @endforeach
+                </div>
+            </section>
+        @empty
+            <div class="lg-empty">
+                <b>{{ __('Nothing listed yet') }}</b>
+                <p>{{ __('Check back soon — stock is added regularly.') }}</p>
             </div>
-        </section>
-    @empty
-        <div class="card px-6 py-16 text-center">
-            <p class="text-[13px] font-semibold">{{ __('Nothing listed yet') }}</p>
-            <p class="mt-1 text-[12px] text-ink-500 dark:text-ink-400">{{ __('Check back soon — stock is added regularly.') }}</p>
+        @endforelse
+
+        <div id="no-match" class="lg-empty" hidden>
+            <b>{{ __('No products match your search') }}</b>
+            <p>{{ __('Try a shorter word, like the platform name.') }}</p>
         </div>
-    @endforelse
-
-    <p id="no-match" data-cloak class="card px-6 py-14 text-center text-[12px] text-ink-500 dark:text-ink-400">
-        {{ __('No products match your search.') }}
-    </p>
+    </div>
 </div>
 
 {{-- ═══════════════ Buy modal ═══════════════ --}}
-<div id="modal" data-cloak class="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4">
-    <div id="modal-scrim" class="absolute inset-0 bg-ink-950/50 backdrop-blur-[2px]"></div>
-
-    <div class="anim-pop relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl bg-white sm:max-w-md sm:rounded-2xl dark:bg-ink-950">
-
-        <div class="flex items-start gap-3 border-b border-ink-200 p-5 dark:border-ink-800">
-            <span id="m-flag" class="flag-slot h-10 w-10 shrink-0 overflow-hidden rounded-xl"></span>
-            <div class="min-w-0 flex-1">
-                <h3 id="m-name" class="break-words text-[15px] font-bold leading-tight"></h3>
-                <p class="mt-0.5 flex items-center gap-2">
-                    <span id="m-price" class="font-mono text-[13.5px] font-bold text-brand-600 dark:text-brand-400"></span>
-                    <span id="m-stock" class="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-300"></span>
-                </p>
+<div id="modal" class="lg lg-modal" hidden>
+    <div class="lg-scrim" id="modal-scrim"></div>
+    <div class="lg-sheet" role="dialog" aria-modal="true" aria-labelledby="m-name">
+        <div class="lg-sheet-head">
+            <span id="m-flag" class="lg-sheet-ico"></span>
+            <div style="min-width:0;flex:1">
+                <h3 id="m-name"></h3>
+                <p><span id="m-price" class="lg-chip-price lg-num"></span><span id="m-stock" class="lg-pill in"></span></p>
             </div>
-            <button type="button" id="m-close" class="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-ink-500 transition hover:bg-ink-100 dark:hover:bg-ink-800" aria-label="{{ __('Close') }}">
-                <svg width="16" height="16" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+            <button type="button" id="m-close" class="lg-close" aria-label="{{ __('Close') }}">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
             </button>
         </div>
 
-        <div class="scroll-y flex-1 overflow-y-auto p-5">
-            <p id="m-instructions" data-cloak class="mb-4 whitespace-pre-line break-words rounded-xl border border-ink-200 bg-ink-50 p-3 text-[12px] leading-relaxed text-ink-600 dark:border-ink-800 dark:bg-ink-900 dark:text-ink-300"></p>
+        <div class="lg-sheet-body">
+            <p id="m-instructions" class="lg-note" hidden></p>
 
-            {{-- Buy-mode toggle: pick specific accounts, or just a quantity.
-                 Only shown for products that have preview links. --}}
-            <div id="m-mode" data-cloak class="mb-4">
-                <div class="grid grid-cols-2 gap-2 rounded-xl bg-ink-100 p-1 dark:bg-ink-900">
-                    <button type="button" data-mode="select"
-                            class="mode-btn h-9 rounded-lg text-[12px] font-semibold transition">{{ __('Pick accounts') }}</button>
-                    <button type="button" data-mode="quantity"
-                            class="mode-btn h-9 rounded-lg text-[12px] font-semibold transition">{{ __('Just a quantity') }}</button>
-                </div>
+            <div id="m-mode" class="lg-seg" hidden>
+                <button type="button" data-mode="select" class="mode-btn">{{ __('Pick accounts') }}</button>
+                <button type="button" data-mode="quantity" class="mode-btn">{{ __('Just a quantity') }}</button>
             </div>
 
-            {{-- Selectable preview list --}}
-            <div id="m-previews" data-cloak class="mb-4">
-                <div class="mb-2 flex items-center justify-between">
-                    <span class="text-[12px] font-semibold text-ink-600 dark:text-ink-300">{{ __('Choose accounts') }}</span>
-                    <span id="m-preview-hint" class="text-[11px] text-ink-500 dark:text-ink-400"></span>
-                </div>
-                <div id="m-preview-list" class="scroll-y max-h-64 space-y-1.5 overflow-y-auto pr-1"></div>
+            <div id="m-previews" hidden>
+                <p class="lg-label">{{ __('Choose accounts') }} <span id="m-preview-hint"></span></p>
+                <div id="m-preview-list" class="lg-rows"></div>
             </div>
 
-            {{-- Quantity (plain pool products only) --}}
             <div id="m-qty-block">
-            <div class="flex items-center justify-between">
-                <label class="text-[12px] font-semibold text-ink-600 dark:text-ink-300">{{ __('Quantity') }}</label>
-                <span id="m-max" class="text-[11px] text-ink-500 dark:text-ink-400"></span>
+                <p class="lg-label">{{ __('Quantity') }} <span id="m-max"></span></p>
+                <div class="lg-stepper">
+                    <button type="button" id="m-minus" aria-label="{{ __('Less') }}">−</button>
+                    <input id="m-qty" type="number" min="1" value="1" inputmode="numeric">
+                    <button type="button" id="m-plus" aria-label="{{ __('More') }}">+</button>
+                </div>
             </div>
-            <div class="mt-2 flex items-center gap-2">
-                <button type="button" id="m-minus" class="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-ink-300 text-[18px] font-bold transition hover:bg-ink-100 dark:border-ink-700 dark:hover:bg-ink-800">−</button>
-                <input id="m-qty" type="number" min="1" value="1" inputmode="numeric"
-                       class="h-11 w-full rounded-xl border-ink-300 text-center font-mono text-[15px] font-medium dark:border-ink-700 dark:bg-ink-900">
-                <button type="button" id="m-plus" class="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-ink-300 text-[18px] font-bold transition hover:bg-ink-100 dark:border-ink-700 dark:hover:bg-ink-800">+</button>
-            </div>
-            </div>{{-- /m-qty-block --}}
 
-            {{-- Delivery choice --}}
-            <p class="mt-4 text-[12px] font-semibold text-ink-600 dark:text-ink-300">{{ __('Delivery') }}</p>
-            <div class="mt-2 grid grid-cols-2 gap-2">
-                <label class="relative">
-                    <input type="radio" name="m-delivery" value="screen" class="peer sr-only" checked>
-                    <span class="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-ink-300 text-[12.5px] font-semibold peer-checked:border-brand-600 peer-checked:bg-brand-50 dark:border-ink-700 dark:peer-checked:bg-brand-500/10">
-                        {{ __('Show on screen') }}
-                    </span>
+            <div class="lg-deliv">
+                <label>
+                    <input type="radio" name="m-delivery" value="screen" checked>
+                    <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg>{{ __('Show on screen') }}</span>
                 </label>
-                <label class="relative">
-                    <input type="radio" name="m-delivery" value="file" class="peer sr-only">
-                    <span class="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-ink-300 text-[12.5px] font-semibold peer-checked:border-brand-600 peer-checked:bg-brand-50 dark:border-ink-700 dark:peer-checked:bg-brand-500/10">
-                        {{ __('Download file') }}
-                    </span>
+                <label>
+                    <input type="radio" name="m-delivery" value="file">
+                    <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 21h14"/></svg>{{ __('Download file') }}</span>
                 </label>
             </div>
 
-            <p id="m-error" data-cloak class="mt-4 rounded-xl border border-brand-600/25 bg-brand-50 p-3 text-center text-[12px] font-medium text-brand-800 dark:border-brand-400/25 dark:bg-brand-500/10 dark:text-brand-300"></p>
+            <p id="m-error" class="lg-error" hidden></p>
         </div>
 
-        <div class="border-t border-ink-200 p-5 dark:border-ink-800">
-            <div class="mb-3 flex items-center justify-between">
-                <span class="text-[13px] font-bold">{{ __('Total') }}</span>
-                <span id="m-total" class="font-mono text-[17px] font-medium"></span>
-            </div>
-            <button type="button" id="m-buy" class="btn-primary h-12 w-full text-[14px]"></button>
+        <div class="lg-sheet-foot">
+            <div class="lg-total"><span>{{ __('Total') }}</span><b id="m-total" class="lg-num"></b></div>
+            <button type="button" id="m-buy" class="lg-cta"></button>
         </div>
     </div>
 </div>
 
-{{-- ═══════════════ Delivery / receipt ═══════════════ --}}
-<div id="receipt" data-cloak class="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4">
-    <div id="receipt-scrim" class="absolute inset-0 bg-ink-950/50 backdrop-blur-[2px]"></div>
-
-    <div class="anim-pop relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl bg-white sm:max-w-lg sm:rounded-2xl dark:bg-ink-950">
-        <div class="flex items-center gap-3 border-b border-ink-200 p-5 dark:border-ink-800">
-            <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300">
-                <svg width="18" height="18" class="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
-            </span>
-            <div class="min-w-0 flex-1">
-                <h3 class="text-[15px] font-bold">{{ __('Order delivered') }}</h3>
-                <p id="r-sub" class="text-[12px] text-ink-500 dark:text-ink-400"></p>
+{{-- ═══════════════ Preview picker ═══════════════ --}}
+<div id="picker" class="lg lg-modal" hidden>
+    <div class="lg-scrim" id="picker-scrim"></div>
+    <div class="lg-sheet" role="dialog" aria-modal="true" aria-labelledby="pk-name">
+        <div class="lg-sheet-head">
+            <div style="min-width:0;flex:1">
+                <h3 id="pk-name"></h3>
+                <p style="font-size:11.5px;color:var(--muted)">{{ __('Open a profile to preview it, then tick the ones you want.') }}</p>
             </div>
-            <button type="button" id="r-close" class="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-ink-500 transition hover:bg-ink-100 dark:hover:bg-ink-800" aria-label="{{ __('Close') }}">
-                <svg width="16" height="16" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+            <button type="button" id="pk-close" class="lg-close" aria-label="{{ __('Close') }}">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
             </button>
         </div>
 
-        <div class="scroll-y flex-1 overflow-y-auto p-5">
-            {{-- Screen delivery: the accounts, each in its own block --}}
-            <div id="r-items" class="space-y-2.5"></div>
+        <div class="lg-sheet-body">
+            <div id="pk-list" class="lg-rows" style="max-height:none"></div>
+        </div>
 
-            {{-- File delivery: a single download prompt --}}
-            <div id="r-file" data-cloak class="rounded-xl border border-ink-200 bg-ink-50 p-6 text-center dark:border-ink-800 dark:bg-ink-900">
-                <p class="text-[13px] font-semibold">{{ __('Your accounts are ready') }}</p>
-                <p class="mt-1 text-[12px] text-ink-500 dark:text-ink-400">{{ __('Kept in your orders — you can download again anytime.') }}</p>
-                <div class="mt-4 flex justify-center gap-2">
-                    <a id="r-download" href="#" class="btn-ghost inline-flex h-11 px-5 text-[13px]">
-                        <svg width="15" height="15" class="h-[15px] w-[15px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 21h14"/></svg>
-                        {{ __('.txt') }}
-                    </a>
-                    <a id="r-download-pdf" href="#" class="btn-primary inline-flex h-11 px-5 text-[13px]">
-                        <svg width="15" height="15" class="h-[15px] w-[15px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 21h14"/></svg>
-                        {{ __('PDF') }}
-                    </a>
+        <div class="lg-sheet-foot">
+            <div class="lg-total"><span><b id="pk-count" style="font-size:13px;color:var(--ink)">0</b> {{ __('selected') }} <span id="pk-max"></span></span><b id="pk-total" class="lg-num"></b></div>
+            <div class="lg-deliv" style="margin:0 0 12px">
+                <label>
+                    <input type="radio" name="pk-delivery" value="screen" checked>
+                    <span>{{ __('On screen') }}</span>
+                </label>
+                <label>
+                    <input type="radio" name="pk-delivery" value="file">
+                    <span>{{ __('Download') }}</span>
+                </label>
+            </div>
+            <p id="pk-error" class="lg-error" style="margin:0 0 12px" hidden></p>
+            <button type="button" id="pk-buy" class="lg-cta" disabled>{{ __('Select accounts') }}</button>
+        </div>
+    </div>
+</div>
+
+{{-- ═══════════════ Receipt ═══════════════ --}}
+<div id="receipt" class="lg lg-modal" hidden>
+    <div class="lg-scrim" id="receipt-scrim"></div>
+    <div class="lg-sheet" role="dialog" aria-modal="true" aria-labelledby="r-title" style="max-width:500px">
+        <div class="lg-sheet-head" style="align-items:center">
+            <span class="lg-success">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+            </span>
+            <div style="min-width:0;flex:1">
+                <h3 id="r-title">{{ __('Order delivered') }}</h3>
+                <p id="r-sub" style="font-size:12px;color:var(--muted)"></p>
+            </div>
+            <button type="button" id="r-close" class="lg-close" aria-label="{{ __('Close') }}">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+            </button>
+        </div>
+
+        <div class="lg-sheet-body">
+            <div id="r-items"></div>
+            <div id="r-file" class="lg-file" hidden>
+                <b>{{ __('Your accounts are ready') }}</b>
+                <p>{{ __('Kept in your orders — download again anytime.') }}</p>
+                <div style="display:flex;gap:8px">
+                    <a id="r-download" href="#" class="lg-ghost">{{ __('.txt file') }}</a>
+                    <a id="r-download-pdf" href="#" class="lg-primary">{{ __('PDF') }}</a>
                 </div>
             </div>
         </div>
 
-        <div class="border-t border-ink-200 p-5 dark:border-ink-800">
-            @php
-                $mset = \Illuminate\Support\Facades\Cache::get('settings') ?: [];
-                $mGroupUrl = trim((string) ($mset['support.group'] ?? ''));
-                $mGroupLabel = trim((string) ($mset['support.group_label'] ?? '')) ?: __('Join our group');
-            @endphp
-            <div class="flex items-center gap-2">
-                <button type="button" id="r-copy-all" class="btn-ghost h-11 flex-1 text-[13px]">{{ __('Copy all') }}</button>
-                <a id="r-orders" href="{{ Route::has('orders.index') ? route('orders.index', ['tab' => 'accounts']) : '#' }}" class="btn-primary h-11 flex-1 text-[13px]">{{ __('My orders') }}</a>
+        <div class="lg-sheet-foot">
+            <div style="display:flex;gap:8px">
+                <button type="button" id="r-copy-all" class="lg-ghost">{{ __('Copy all') }}</button>
+                <a id="r-orders" href="{{ Route::has('orders.index') ? route('orders.index', ['tab' => 'accounts']) : '#' }}" class="lg-primary">{{ __('My orders') }}</a>
             </div>
             @if ($mGroupUrl !== '')
-                <a href="{{ $mGroupUrl }}" target="_blank" rel="noopener"
-                   class="mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 text-[13px] font-bold text-white transition hover:bg-emerald-600">
-                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                    {{ $mGroupLabel }}
-                </a>
+                <a href="{{ $mGroupUrl }}" target="_blank" rel="noopener" class="lg-green">{{ $mGroupLabel }}</a>
             @endif
         </div>
     </div>
 </div>
 
-{{-- ═══════════════ Preview picker (per-item) ═══════════════ --}}
-<div id="picker" data-cloak class="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4">
-    <div id="picker-scrim" class="absolute inset-0 bg-ink-950/50 backdrop-blur-[2px]"></div>
-
-    <div class="anim-pop relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl bg-white sm:max-w-lg sm:rounded-2xl dark:bg-ink-950">
-        <div class="flex items-start gap-3 border-b border-ink-200 p-5 dark:border-ink-800">
-            <div class="min-w-0 flex-1">
-                <h3 id="pk-name" class="text-[15px] font-bold leading-tight"></h3>
-                <p class="mt-0.5 text-[12px] text-ink-500 dark:text-ink-400">
-                    {{ __('Open a profile to preview it, then select the ones you want.') }}
-                </p>
-            </div>
-            <button type="button" id="pk-close" class="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-ink-500 transition hover:bg-ink-100 dark:hover:bg-ink-800" aria-label="{{ __('Close') }}">
-                <svg width="16" height="16" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
-            </button>
-        </div>
-
-        <div id="pk-list" class="scroll-y flex-1 space-y-2 overflow-y-auto p-4"></div>
-
-        <div class="border-t border-ink-200 p-5 dark:border-ink-800">
-            <div class="mb-3 flex items-center justify-between">
-                <span class="text-[12px] font-semibold text-ink-600 dark:text-ink-300"><span id="pk-count">0</span> {{ __('selected') }}</span>
-                <span id="pk-total" class="font-mono text-[16px] font-medium"></span>
-            </div>
-            <div class="grid grid-cols-2 gap-2">
-                <label class="relative">
-                    <input type="radio" name="pk-delivery" value="screen" class="peer sr-only" checked>
-                    <span class="flex h-10 cursor-pointer items-center justify-center rounded-xl border border-ink-300 text-[12px] font-semibold peer-checked:border-brand-600 peer-checked:bg-brand-50 dark:border-ink-700 dark:peer-checked:bg-brand-500/10">{{ __('On screen') }}</span>
-                </label>
-                <label class="relative">
-                    <input type="radio" name="pk-delivery" value="file" class="peer sr-only">
-                    <span class="flex h-10 cursor-pointer items-center justify-center rounded-xl border border-ink-300 text-[12px] font-semibold peer-checked:border-brand-600 peer-checked:bg-brand-50 dark:border-ink-700 dark:peer-checked:bg-brand-500/10">{{ __('Download') }}</span>
-                </label>
-            </div>
-            <p id="pk-error" data-cloak class="mt-3 rounded-xl border border-brand-600/25 bg-brand-50 p-2.5 text-center text-[12px] font-medium text-brand-800 dark:border-brand-400/25 dark:bg-brand-500/10 dark:text-brand-300"></p>
-            <button type="button" id="pk-buy" disabled class="btn-primary mt-3 h-12 w-full text-[14px] disabled:cursor-not-allowed disabled:opacity-40">{{ __('Select accounts') }}</button>
-        </div>
-    </div>
-</div>
-
-<div id="toast" class="pointer-events-none fixed bottom-6 left-1/2 z-[60] -translate-x-1/2 rounded-xl px-4 py-2.5 text-[13px] font-semibold shadow-lg" data-cloak></div>
+<div id="toast" class="lg lg-toast" role="status" aria-live="polite" hidden></div>
 @endsection
 
 @push('scripts')
@@ -335,9 +456,13 @@
     const cfg  = window.LOGS;
     const csrf = document.querySelector('meta[name="csrf-token"]').content;
     const $    = (id) => document.getElementById(id);
-    const show = (node, on) => node && node.toggleAttribute('data-cloak', !on);
+    const show = (node, on) => { if (node) node.hidden = !on; };
+    const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
 
-    // Small DOM builder used by the preview/receipt lists.
+    // Overlays live in <body>: inside the scrolling page iOS would trap them
+    // under the bottom nav.
+    ['modal', 'picker', 'receipt', 'toast'].forEach((id) => { const n = $(id); if (n) document.body.appendChild(n); });
+
     function el(tag, cls, text) {
         const node = document.createElement(tag);
         if (cls) node.className = cls;
@@ -346,6 +471,8 @@
     }
 
     const bySlug = new Map((cfg.products || []).map((p) => [p.slug, p]));
+    const money  = (p, n) => p.price.formatted.replace(/[\d.,]+/, (p.price.amount * n).toLocaleString());
+    const ceilingOf = (p) => (p.pre_order && p.stock === 0 ? p.max : Math.min(p.max, p.stock));
 
     async function api(url, options = {}) {
         const res = await fetch(url, {
@@ -358,8 +485,8 @@
         let body = {};
         try { body = await res.json(); } catch (e) {}
         if (!(res.ok && body.success !== false) && !body.message) {
-            body.message = res.status === 419
-                ? 'Your session expired. Reload and try again.'
+            body.message = res.status === 419 ? 'Your session expired. Reload and try again.'
+                : res.status === 429 ? 'A purchase is already being processed. Please wait a moment.'
                 : 'Request failed. Try again.';
         }
         return { ok: res.ok && body.success !== false, status: res.status, body };
@@ -367,88 +494,119 @@
 
     let toastTimer;
     function toast(msg, tone = 'ok') {
-        const el = $('toast');
-        el.textContent = msg;
-        el.className = 'toast-in pointer-events-none fixed bottom-6 left-1/2 z-[60] -translate-x-1/2 rounded-xl px-4 py-2.5 text-[13px] font-semibold shadow-lg ' +
-            (tone === 'error' ? 'bg-brand-600 text-white' : 'bg-ink-900 text-white dark:bg-ink-100 dark:text-ink-900');
-        show(el, true);
+        const t = $('toast');
+        t.textContent = msg;
+        t.className = 'lg lg-toast' + (tone === 'error' ? ' is-error' : '');
+        show(t, true);
         clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => show(el, false), 3600);
+        toastTimer = setTimeout(() => show(t, false), 3600);
     }
 
-    function setBalance(money) {
-        if (!money) return;
-        document.querySelectorAll('#wallet-balance, [data-wallet-balance]')
-            .forEach((n) => { n.textContent = money.formatted; });
+    function setBalance(m) {
+        if (!m) return;
+        document.querySelectorAll('#wallet-balance, [data-wallet-balance]').forEach((n) => { n.textContent = m.formatted; });
     }
 
-    /* ── Search across every section ────────────────────────────── */
+    function lockScroll(on) { document.body.style.overflow = on ? 'hidden' : ''; }
 
+    /* ── Search ─────────────────────────────────────────────────── */
     const search = $('product-search');
-
     if (search) {
         search.addEventListener('input', () => {
             const q = search.value.trim().toLowerCase();
             let total = 0;
-
-            // Hide non-matching rows, then hide any section left empty.
             document.querySelectorAll('#product-list [data-group]').forEach((section) => {
                 let shown = 0;
                 section.querySelectorAll('article[data-name]').forEach((card) => {
                     const on = !q || card.dataset.name.includes(q);
                     card.style.display = on ? '' : 'none';
                     if (on) {
-                        // Gentle re-entrance for each surviving row.
-                        card.style.animation = 'none';
-                        void card.offsetWidth;
-                        card.style.animation = '';
-                        card.style.animationDelay = Math.min(shown * 30, 300) + 'ms';
+                        card.style.animation = 'none'; void card.offsetWidth; card.style.animation = '';
+                        card.style.animationDelay = Math.min(shown * 25, 250) + 'ms';
                         shown++;
                     }
                 });
                 section.style.display = shown ? '' : 'none';
                 total += shown;
             });
-
             show($('no-match'), total === 0);
         });
     }
 
+    /* ── Selectable account rows (shared by modal + picker) ─────── */
+    function renderRows(box, items, selected, max, onChange) {
+        box.replaceChildren();
+        const rows = [];
+        items.forEach((it) => {
+            const row = el('label', 'lg-row');
+            const cb = document.createElement('input');
+            cb.type = 'checkbox';
+            const tick = el('span', 'lg-check'); tick.innerHTML = CHECK;
+            const text = el('span', 'lg-row-text');
+            text.append(el('b', null, it.label || 'Account'));
+            if (it.preview) text.append(el('small', null, it.preview.replace(/^https?:\/\//, '')));
+            row.append(cb, tick, text);
+
+            if (it.preview) {
+                const a = el('a', 'lg-peek', 'Preview ↗');
+                a.href = it.preview; a.target = '_blank'; a.rel = 'noopener noreferrer';
+                a.addEventListener('click', (e) => e.stopPropagation());
+                row.append(a);
+            }
+
+            cb.addEventListener('change', () => {
+                if (cb.checked && selected.size >= max) {
+                    cb.checked = false;
+                    toast('You can pick up to ' + max + ' per order', 'error');
+                    return;
+                }
+                cb.checked ? selected.add(it.token) : selected.delete(it.token);
+                row.classList.toggle('is-on', cb.checked);
+                // At the cap, fade the rest so the limit is obvious.
+                rows.forEach((r) => r.row.classList.toggle('is-off', selected.size >= max && !r.cb.checked));
+                onChange();
+            });
+            rows.push({ row, cb });
+            box.append(row);
+        });
+    }
+
+    async function loadRows(box, product, selected, onChange, hintEl) {
+        box.innerHTML = '<p class="lg-info-msg">Loading accounts…</p>';
+        if (hintEl) hintEl.textContent = '';
+        let res;
+        try { res = await api(cfg.routes.items + '/' + encodeURIComponent(product.slug) + '/list'); }
+        catch (e) { box.innerHTML = '<p class="lg-info-msg bad">Could not load accounts.</p>'; return; }
+        if (!res.ok) { box.replaceChildren(el('p', 'lg-info-msg bad', res.body.message || 'Unavailable')); return; }
+
+        const items = res.body.data.items || [];
+        if (!items.length) { box.innerHTML = '<p class="lg-info-msg">No accounts available right now.</p>'; return; }
+
+        const max = Math.max(1, Number(res.body.data.max || product.max || items.length));
+        if (hintEl) hintEl.textContent = items.length + ' available · up to ' + max;
+        renderRows(box, items, selected, max, onChange);
+    }
+
     /* ── Buy modal ──────────────────────────────────────────────── */
-
     let current = null;
-
-    let modalTokens = new Set();   // chosen preview items, if any
-    let buyMode = 'quantity';      // 'select' | 'quantity'
+    const modalTokens = new Set();
+    let buyMode = 'quantity';
+    let buying = false;
 
     function setMode(mode) {
         buyMode = mode;
-
-        document.querySelectorAll('.mode-btn').forEach((b) => {
-            const on = b.dataset.mode === mode;
-            b.className = 'mode-btn h-9 rounded-lg text-[12px] font-semibold transition ' +
-                (on ? 'bg-white text-ink-900 shadow-sm dark:bg-ink-700 dark:text-ink-50'
-                    : 'text-ink-500 dark:text-ink-400');
-        });
-
-        // Show the matching body; the other collapses.
+        document.querySelectorAll('#modal .mode-btn').forEach((b) => b.classList.toggle('is-on', b.dataset.mode === mode));
         show($('m-previews'), mode === 'select');
         show($('m-qty-block'), mode === 'quantity');
-
-        // Reset the max hint for quantity mode from the product's stock.
         if (mode === 'quantity' && current) {
-            const ceiling = current.pre_order && current.stock === 0 ? current.max : Math.min(current.max, current.stock);
-            $('m-qty').max = ceiling;
-            if ((parseInt($('m-qty').value, 10) || 1) > ceiling) $('m-qty').value = ceiling;
-            $('m-max').textContent = 'Max ' + ceiling;
+            const c = ceilingOf(current);
+            $('m-qty').max = c;
+            if ((parseInt($('m-qty').value, 10) || 1) > c) $('m-qty').value = c;
+            $('m-max').textContent = 'Max ' + c;
         }
-
         recalc();
     }
-
-    document.querySelectorAll('.mode-btn').forEach((b) => {
-        b.addEventListener('click', () => setMode(b.dataset.mode));
-    });
+    document.querySelectorAll('#modal .mode-btn').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
 
     function openModal(slug) {
         const p = bySlug.get(slug);
@@ -456,56 +614,38 @@
         current = p;
         modalTokens.clear();
 
-        $('m-name').textContent  = p.name;
+        $('m-name').textContent = p.name;
         $('m-price').textContent = p.price.formatted + ' each';
 
-        const stockEl = $('m-stock');
-        if (p.pre_order && p.stock === 0) {
-            stockEl.textContent = 'Pre-order';
-            stockEl.className = 'rounded-md bg-amber-100 px-2 py-0.5 text-[10.5px] font-bold text-amber-700 dark:bg-amber-400/15 dark:text-amber-300';
-        } else {
-            stockEl.textContent = p.stock + ' in stock';
-            stockEl.className = 'rounded-md bg-emerald-100 px-2 py-0.5 text-[10.5px] font-bold text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300';
-        }
+        const st = $('m-stock');
+        if (p.pre_order && p.stock === 0) { st.textContent = 'Pre-order'; st.className = 'lg-pill pre'; }
+        else { st.textContent = p.stock.toLocaleString() + ' in stock'; st.className = 'lg-pill in'; }
 
-        // Modal thumbnail: flag if the product has a country, else nothing
-        // fancy — the brand is already obvious from the name and the pill.
         const fs = $('m-flag');
         fs.replaceChildren();
-        if (p.flag) {
+        if (p.image || p.flag) {
             const img = document.createElement('img');
-            img.src = 'https://flagcdn.com/w80/' + p.flag + '.png';
-            img.className = 'h-full w-full object-cover';
+            img.src = p.image || ('https://flagcdn.com/w80/' + p.flag + '.png');
+            img.alt = '';
             fs.append(img);
         } else {
-            const s = document.createElement('span');
-            s.className = 'grid h-full w-full place-items-center bg-ink-100 text-[12px] font-bold text-ink-500 dark:bg-ink-800 dark:text-ink-400';
-            s.textContent = (p.category || '?').slice(0, 2);
-            fs.append(s);
+            fs.textContent = (p.category || p.name || '?').slice(0, 2).toUpperCase();
         }
 
-        if (p.instructions) {
-            $('m-instructions').textContent = p.instructions;
-            show($('m-instructions'), true);
-        } else {
-            show($('m-instructions'), false);
-        }
+        $('m-instructions').textContent = p.instructions || '';
+        show($('m-instructions'), !!p.instructions);
 
-        // Max is the smaller of stock and per-order cap; pre-order uses the cap.
-        const ceiling = p.pre_order && p.stock === 0 ? p.max : Math.min(p.max, p.stock);
-        $('m-qty').max = ceiling;
+        const c = ceilingOf(p);
+        $('m-qty').max = c;
         $('m-qty').value = 1;
-        $('m-max').textContent = 'Max ' + ceiling;
-
+        $('m-max').textContent = 'Max ' + c;
         show($('m-error'), false);
 
         if (p.has_previews) {
-            // Two ways to buy: pick specific accounts, or just enter a number.
             show($('m-mode'), true);
-            setMode('select');           // default to picking
-            loadModalPreviews(p);
+            setMode('select');
+            loadRows($('m-preview-list'), p, modalTokens, recalc, $('m-preview-hint'));
         } else {
-            // Plain pool: quantity stepper only.
             show($('m-mode'), false);
             show($('m-previews'), false);
             show($('m-qty-block'), true);
@@ -514,105 +654,30 @@
 
         recalc();
         show($('modal'), true);
-        document.body.style.overflow = 'hidden';
+        lockScroll(true);
     }
 
-    async function loadModalPreviews(p) {
-        const box = $('m-preview-list');
-        box.innerHTML = '<p class="py-6 text-center text-[12px] text-ink-500">Loading accounts…</p>';
-        $('m-preview-hint').textContent = '';
-
-        let ok, body;
-        try {
-            ({ ok, body } = await api(cfg.routes.items + '/' + encodeURIComponent(p.slug) + '/list'));
-        } catch (e) {
-            box.innerHTML = '<p class="py-6 text-center text-[12px] text-brand-700">Could not load accounts.</p>';
-            return;
-        }
-        if (!ok) {
-            box.innerHTML = '<p class="py-6 text-center text-[12px] text-brand-700">' + (body.message || 'Unavailable') + '</p>';
-            return;
-        }
-
-        const items = body.data.items || [];
-        if (!items.length) {
-            box.innerHTML = '<p class="py-6 text-center text-[12px] text-ink-500">No accounts available.</p>';
-            return;
-        }
-
-        $('m-preview-hint').textContent = items.length + ' available';
-        box.replaceChildren();
-
-        try {
-        items.forEach((it) => {
-            const row = el('label', 'flex w-full min-w-0 items-center gap-2.5 rounded-xl border border-ink-200 p-2.5 transition hover:border-ink-300 dark:border-ink-800 dark:hover:border-ink-700');
-
-            const cb = document.createElement('input');
-            cb.type = 'checkbox';
-            cb.className = 'h-4 w-4 shrink-0 rounded border-ink-300 text-brand-600 focus:ring-brand-500';
-            cb.addEventListener('change', () => {
-                cb.checked ? modalTokens.add(it.token) : modalTokens.delete(it.token);
-                row.classList.toggle('border-brand-600', cb.checked);
-                row.classList.toggle('bg-brand-50', cb.checked);
-                recalc();
-            });
-
-            const label = el('span', 'min-w-0 flex-1 overflow-hidden');
-            label.append(el('span', 'block truncate text-[12.5px] font-semibold', it.label || 'Account'));
-            if (it.preview) {
-                label.append(el('span', 'block truncate text-[11px] text-ink-500 dark:text-ink-400',
-                    it.preview.replace(/^https?:\/\//, '')));
-            }
-
-            row.append(cb, label);
-
-            if (it.preview) {
-                const open = document.createElement('a');
-                open.href = it.preview;
-                open.target = '_blank';
-                open.rel = 'noopener noreferrer';
-                open.className = 'shrink-0 rounded-lg border border-ink-300 px-2.5 py-1.5 text-[11px] font-semibold text-ink-700 transition hover:bg-ink-100 dark:border-ink-700 dark:text-ink-200 dark:hover:bg-ink-800';
-                open.textContent = 'Preview ↗';
-                open.addEventListener('click', (e) => e.stopPropagation());
-                row.append(open);
-            }
-
-            box.append(row);
-        });
-        } catch (e) {
-            console.error('preview list', e);
-            box.innerHTML = '<p class="py-6 text-center text-[12px] text-brand-700">Could not render accounts.</p>';
-        }
-    }
-
-    function closeModal() {
-        show($('modal'), false);
-        document.body.style.overflow = '';
-    }
+    function closeModal() { if (buying) return; show($('modal'), false); lockScroll(false); }
 
     function recalc() {
         if (!current) return;
-
+        const btn = $('m-buy');
         let q;
         if (buyMode === 'select') {
-            q = modalTokens.size;                       // count of chosen accounts
-            $('m-buy').disabled = q === 0;
-            $('m-buy').textContent = q === 0 ? 'Select accounts'
-                : 'Buy ' + q + (q > 1 ? ' accounts' : ' account');
+            q = modalTokens.size;
+            btn.disabled = q === 0 || buying;
+            btn.textContent = q === 0 ? 'Select accounts' : 'Buy ' + q + (q > 1 ? ' accounts' : ' account');
         } else {
-            const ceiling = current.pre_order && current.stock === 0 ? current.max : Math.min(current.max, current.stock);
+            const c = ceilingOf(current);
             q = parseInt($('m-qty').value, 10);
             if (isNaN(q) || q < 1) q = 1;
-            if (q > ceiling) q = ceiling;
+            if (q > c) q = c;
             $('m-qty').value = q;
-            $('m-buy').disabled = false;
-            $('m-buy').textContent = current.pre_order && current.stock === 0
-                ? 'Pre-order ' + q
-                : 'Buy ' + q + (q > 1 ? ' accounts' : ' account');
+            btn.disabled = buying || c < 1;
+            btn.textContent = current.pre_order && current.stock === 0 ? 'Pre-order ' + q : 'Buy ' + q + (q > 1 ? ' accounts' : ' account');
         }
-
-        const total = current.price.amount * q;
-        $('m-total').textContent = current.price.formatted.replace(/[\d.,]+/, total.toLocaleString());
+        if (buying) btn.textContent = 'Processing…';
+        $('m-total').textContent = money(current, q);
     }
 
     document.querySelectorAll('[data-buy]').forEach((btn) => {
@@ -629,247 +694,140 @@
     $('m-qty').addEventListener('input', recalc);
 
     $('m-buy').addEventListener('click', async () => {
-        if (!current) return;
-
-        const btn = $('m-buy');
-        btn.disabled = true;
-        btn.classList.add('is-busy');
-        show($('m-error'), false);
-
-        const delivery = document.querySelector('input[name="m-delivery"]:checked').value;
-
-        const payload = buyMode === 'select'
-            ? { slug: current.slug, tokens: [...modalTokens], delivery }
-            : { slug: current.slug, quantity: parseInt($('m-qty').value, 10) || 1, delivery };
-
+        // One purchase at a time from this page, however fast the taps.
+        if (!current || buying) return;
         if (buyMode === 'select' && modalTokens.size === 0) {
             $('m-error').textContent = 'Select at least one account, or switch to Just a quantity.';
             return show($('m-error'), true);
         }
 
-        let ok, body;
-        try {
-            ({ ok, body } = await api(cfg.routes.purchase, {
-                method: 'POST',
-                body: JSON.stringify(payload),
-            }));
-        } catch (e) {
-            btn.disabled = false; btn.classList.remove('is-busy');
-            $('m-error').textContent = 'Could not reach the server. Check your connection.';
-            return show($('m-error'), true);
-        } finally {
-            btn.disabled = false; btn.classList.remove('is-busy');
-        }
+        const delivery = document.querySelector('input[name="m-delivery"]:checked').value;
+        const payload = buyMode === 'select'
+            ? { slug: current.slug, tokens: [...modalTokens], delivery }
+            : { slug: current.slug, quantity: parseInt($('m-qty').value, 10) || 1, delivery };
 
-        if (!ok) {
-            $('m-error').textContent = body.message || 'Purchase failed.';
-            return show($('m-error'), true);
-        }
+        buying = true;
+        $('m-buy').classList.add('is-busy');
+        show($('m-error'), false);
+        recalc();
 
-        setBalance(body.data.balance);
-        closeModal();
-        openReceipt(body.data, delivery);
+        let res = null;
+        try { res = await api(cfg.routes.purchase, { method: 'POST', body: JSON.stringify(payload) }); }
+        catch (e) { /* handled below */ }
+        finally { buying = false; $('m-buy').classList.remove('is-busy'); recalc(); }
+
+        if (!res) { $('m-error').textContent = 'Could not reach the server. Check your connection.'; return show($('m-error'), true); }
+        if (!res.ok) { $('m-error').textContent = res.body.message || 'Purchase failed.'; return show($('m-error'), true); }
+
+        setBalance(res.body.data.balance);
+        show($('modal'), false);
+        openReceipt(res.body.data, delivery);
     });
 
-    /* ── Preview picker (per-item, previewable products) ─────────── */
-
-    const pk = {
-        el: $('picker'), list: $('pk-list'), name: $('pk-name'),
-        count: $('pk-count'), total: $('pk-total'), buy: $('pk-buy'), error: $('pk-error'),
-    };
+    /* ── Preview picker ─────────────────────────────────────────── */
     let pkProduct = null;
     const pkSelected = new Set();
+    let pkBuying = false;
 
-    async function openPicker(product) {
+    function refreshPicker() {
+        const n = pkSelected.size;
+        $('pk-count').textContent = n;
+        $('pk-total').textContent = pkProduct ? money(pkProduct, n) : '';
+        $('pk-buy').disabled = n === 0 || pkBuying;
+        $('pk-buy').textContent = pkBuying ? 'Processing…' : (n === 0 ? 'Select accounts' : 'Buy ' + n + (n > 1 ? ' accounts' : ' account'));
+    }
+
+    function openPicker(product) {
         pkProduct = product;
         pkSelected.clear();
-        pk.name.textContent = product.name;
-        pk.list.innerHTML = '<p class="py-10 text-center text-[12px] text-ink-500">Loading accounts…</p>';
-        show(pk.error, false);
-        refreshPickerFooter();
-        show(pk.el, true);
-        document.body.style.overflow = 'hidden';
-
-        let ok, body;
-        try {
-            ({ ok, body } = await api(cfg.routes.items + '/' + encodeURIComponent(product.slug) + '/list'));
-        } catch (e) {
-            pk.list.innerHTML = '<p class="py-10 text-center text-[12px] text-brand-700">Could not load accounts.</p>';
-            return;
-        }
-        if (!ok) {
-            pk.list.innerHTML = '<p class="py-10 text-center text-[12px] text-brand-700">' + (body.message || 'Unavailable') + '</p>';
-            return;
-        }
-
-        const items = body.data.items || [];
-        if (!items.length) {
-            pk.list.innerHTML = '<p class="py-10 text-center text-[12px] text-ink-500">No accounts available right now.</p>';
-            return;
-        }
-
-        pk.list.replaceChildren();
-        items.forEach((it) => {
-            const row = el('label', 'flex w-full min-w-0 items-center gap-3 rounded-xl border border-ink-200 p-3 transition hover:border-ink-300 dark:border-ink-800 dark:hover:border-ink-700');
-
-            const cb = document.createElement('input');
-            cb.type = 'checkbox';
-            cb.className = 'h-4 w-4 shrink-0 rounded border-ink-300 text-brand-600 focus:ring-brand-500';
-            cb.addEventListener('change', () => {
-                cb.checked ? pkSelected.add(it.token) : pkSelected.delete(it.token);
-                row.classList.toggle('border-brand-600', cb.checked);
-                row.classList.toggle('bg-brand-50', cb.checked);
-                refreshPickerFooter();
-            });
-
-            const label = el('span', 'min-w-0 flex-1 overflow-hidden');
-            label.append(el('span', 'block truncate text-[13px] font-semibold', it.label || 'Account'));
-            if (it.preview) {
-                const sub = el('span', 'block truncate text-[11px] text-ink-500 dark:text-ink-400', it.preview.replace(/^https?:\/\//, ''));
-                label.append(sub);
-            }
-
-            row.append(cb, label);
-
-            // Preview link opens the profile in a new tab; clicking it must not toggle the checkbox.
-            if (it.preview) {
-                const open = document.createElement('a');
-                open.href = it.preview;
-                open.target = '_blank';
-                open.rel = 'noopener noreferrer';
-                open.className = 'shrink-0 rounded-lg border border-ink-300 px-2.5 py-1.5 text-[11px] font-semibold text-ink-700 transition hover:bg-ink-100 dark:border-ink-700 dark:text-ink-200 dark:hover:bg-ink-800';
-                open.textContent = 'Preview ↗';
-                open.addEventListener('click', (e) => e.stopPropagation());
-                row.append(open);
-            }
-
-            pk.list.append(row);
-        });
+        $('pk-name').textContent = product.name;
+        $('pk-max').textContent = product.max ? '· max ' + product.max : '';
+        show($('pk-error'), false);
+        refreshPicker();
+        show($('picker'), true);
+        lockScroll(true);
+        loadRows($('pk-list'), product, pkSelected, refreshPicker, null);
     }
-
-    function refreshPickerFooter() {
-        const n = pkSelected.size;
-        pk.count.textContent = n;
-        const total = pkProduct ? pkProduct.price.amount * n : 0;
-        pk.total.textContent = pkProduct ? pkProduct.price.formatted.replace(/[\d.,]+/, total.toLocaleString()) : '';
-        pk.buy.disabled = n === 0;
-        pk.buy.textContent = n === 0 ? 'Select accounts' : 'Buy ' + n + (n > 1 ? ' accounts' : ' account');
-    }
-
-    function closePicker() {
-        show(pk.el, false);
-        document.body.style.overflow = '';
-    }
-
+    function closePicker() { if (pkBuying) return; show($('picker'), false); lockScroll(false); }
     $('pk-close').addEventListener('click', closePicker);
     $('picker-scrim').addEventListener('click', closePicker);
 
-    pk.buy.addEventListener('click', async () => {
-        if (!pkProduct || pkSelected.size === 0) return;
-
-        pk.buy.disabled = true;
-        pk.buy.classList.add('is-busy');
-        show(pk.error, false);
-
+    $('pk-buy').addEventListener('click', async () => {
+        if (!pkProduct || pkSelected.size === 0 || pkBuying) return;
         const delivery = document.querySelector('input[name="pk-delivery"]:checked').value;
 
-        let ok, body;
-        try {
-            ({ ok, body } = await api(cfg.routes.purchase, {
-                method: 'POST',
-                body: JSON.stringify({ slug: pkProduct.slug, tokens: [...pkSelected], delivery }),
-            }));
-        } catch (e) {
-            pk.buy.disabled = false; pk.buy.classList.remove('is-busy');
-            pk.error.textContent = 'Could not reach the server.';
-            return show(pk.error, true);
-        } finally {
-            pk.buy.disabled = false; pk.buy.classList.remove('is-busy');
-        }
+        pkBuying = true;
+        $('pk-buy').classList.add('is-busy');
+        show($('pk-error'), false);
+        refreshPicker();
 
-        if (!ok) {
-            pk.error.textContent = body.message || 'Purchase failed.';
-            return show(pk.error, true);
-        }
+        let res = null;
+        try { res = await api(cfg.routes.purchase, { method: 'POST', body: JSON.stringify({ slug: pkProduct.slug, tokens: [...pkSelected], delivery }) }); }
+        catch (e) { /* handled below */ }
+        finally { pkBuying = false; $('pk-buy').classList.remove('is-busy'); refreshPicker(); }
 
-        setBalance(body.data.balance);
-        closePicker();
-        openReceipt(body.data, delivery);
+        if (!res) { $('pk-error').textContent = 'Could not reach the server.'; return show($('pk-error'), true); }
+        if (!res.ok) { $('pk-error').textContent = res.body.message || 'Purchase failed.'; return show($('pk-error'), true); }
+
+        setBalance(res.body.data.balance);
+        show($('picker'), false);
+        openReceipt(res.body.data, delivery);
     });
 
-    /* ── Receipt / delivery ─────────────────────────────────────── */
-
+    /* ── Receipt ────────────────────────────────────────────────── */
     let receiptItems = [];
 
     function openReceipt(data, delivery) {
         receiptItems = data.items || [];
-        $('r-sub').textContent = data.quantity + ' × ' + data.product + ' · ' + data.total.formatted;
-
+        $('r-sub').textContent = data.quantity + ' × ' + (data.product || 'Accounts') + ' · ' + data.total.formatted;
         const list = $('r-items');
         list.replaceChildren();
 
         if (delivery === 'file') {
-            show($('r-items'), false);
+            show(list, false);
             show($('r-file'), true);
             const dl = cfg.routes.download + '/' + encodeURIComponent(data.ref);
             $('r-download').href = dl;
             $('r-download-pdf').href = dl + '?format=pdf';
         } else {
             show($('r-file'), false);
-            show($('r-items'), true);
-
+            show(list, true);
             receiptItems.forEach((content, i) => {
-                const box = document.createElement('div');
-                box.className = 'rounded-xl border border-ink-200 dark:border-ink-800';
-
-                const head = document.createElement('div');
-                head.className = 'flex items-center justify-between border-b border-ink-100 px-3 py-2 dark:border-ink-800/60';
-                const label = document.createElement('span');
-                label.className = 'text-[11px] font-bold tracking-[0.06em] text-ink-500 dark:text-ink-400';
-                label.textContent = 'ACCOUNT ' + (i + 1);
-
-                const copy = document.createElement('button');
+                const box = el('div', 'lg-acc');
+                const head = el('div', 'lg-acc-head');
+                const copy = el('button', null, 'Copy');
                 copy.type = 'button';
-                copy.className = 'rounded-md px-2 py-1 text-[11px] font-semibold text-brand-700 transition hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-brand-500/10';
-                copy.textContent = 'Copy';
                 copy.addEventListener('click', async () => {
-                    try { await navigator.clipboard.writeText(content); toast('Copied'); }
+                    try { await navigator.clipboard.writeText(content); toast('Copied'); copy.textContent = 'Copied ✓'; }
                     catch (e) { toast('Could not copy', 'error'); }
                 });
-                head.append(label, copy);
-
-                const pre = document.createElement('pre');
-                pre.className = 'scroll-y max-h-40 overflow-auto whitespace-pre-wrap break-all px-3 py-2.5 font-mono text-[12px] leading-relaxed';
-                pre.textContent = content;
-
-                box.append(head, pre);
+                head.append(el('span', null, 'ACCOUNT ' + (i + 1)), copy);
+                box.append(head, el('pre', null, content));
                 list.append(box);
             });
         }
-
         show($('receipt'), true);
-        document.body.style.overflow = 'hidden';
+        lockScroll(true);
     }
 
     function closeReceipt() {
         show($('receipt'), false);
-        document.body.style.overflow = '';
-        // Stock changed — a reload keeps the counts honest.
-        setTimeout(() => window.location.reload(), 150);
+        lockScroll(false);
+        setTimeout(() => window.location.reload(), 150);   // stock changed — keep counts honest
     }
-
     $('r-close').addEventListener('click', closeReceipt);
     $('receipt-scrim').addEventListener('click', closeReceipt);
     $('r-copy-all').addEventListener('click', async () => {
         if (!receiptItems.length) return;
-        try {
-            await navigator.clipboard.writeText(receiptItems.join('\n\n' + '─'.repeat(40) + '\n\n'));
-            toast('All copied');
-        } catch (e) { toast('Could not copy', 'error'); }
+        try { await navigator.clipboard.writeText(receiptItems.join('\n\n' + '─'.repeat(40) + '\n\n')); toast('All copied'); }
+        catch (e) { toast('Could not copy', 'error'); }
     });
 
     document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') { closeModal(); if (!$('receipt').hasAttribute('data-cloak')) closeReceipt(); }
+        if (e.key !== 'Escape') return;
+        if (!$('receipt').hidden) return closeReceipt();
+        closeModal();
+        closePicker();
     });
 })();
 </script>
