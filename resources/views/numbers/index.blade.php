@@ -17,15 +17,6 @@
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
     </a>
 
-    <div class="sms-head-row">
-        <a href="{{ Route::has('orders.index') ? route('orders.index') : '#' }}" class="sms-btn-outline">{{ __('Manage my numbers') }}</a>
-        <a href="{{ Route::has('wallet.index') ? route('wallet.index') : '#' }}" class="sms-balance" title="{{ __('Top up') }}">
-            <span class="sms-balance-ico">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M16 12.5h2"/><path d="M3 9h18"/></svg>
-            </span>
-            <span id="wallet-balance">{{ $balance['formatted'] }}</span>
-        </a>
-    </div>
 </div>
 @endsection
 
@@ -37,7 +28,8 @@
            --line:#e6e8ef; --soft:#f5f6fa; --card:#fff; --green:#2f855a; --title:#14352a; --red:#c2410c; }
     .dark .sms { --ink:#e8eaf2; --muted:#9aa3b8; --line:#262c40; --soft:#141a2b; --card:#0e1322;
                  --title:#e8eaf2; --green:#4ade80; }
-    .sms [hidden] { display:none !important; }
+    .sms[hidden], .sms [hidden] { display:none !important; }
+    .sms-block[hidden] + .sms-block { margin-top:0; padding-top:0; border-top:0; }
     .sms, .sms * { box-sizing:border-box; }
 
     .sms-title { margin:0; font-size:26px; font-weight:800; letter-spacing:-.03em; color:var(--title); }
@@ -130,18 +122,44 @@
     .sms-flag { width:24px; height:18px; flex-shrink:0; border-radius:3px; object-fit:cover; box-shadow:0 0 0 1px rgba(15,23,42,.08); }
 
     /* Price tiers */
-    .sms-tiers { display:flex; flex-wrap:wrap; gap:10px; max-height:200px; overflow-y:auto; padding:4px 2px; }
-    .sms-tier { position:relative; }
+    .sms-tiers { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px;
+                 max-height:380px; overflow-y:auto; padding:6px 5px 5px; margin:0 -5px; scrollbar-width:thin; }
+    @media (min-width:640px) { .sms-tiers { grid-template-columns:repeat(auto-fill, minmax(165px, 1fr)); } }
+    @media (max-width:359px) { .sms-tiers { grid-template-columns:1fr; } }
+    .sms-tier { position:relative; display:block; cursor:pointer; animation:sms-tier-in .35s cubic-bezier(.2,.7,.2,1) backwards; }
     .sms-tier input { position:absolute; opacity:0; pointer-events:none; }
-    .sms-tier span.sms-pill { display:flex; flex-direction:column; gap:2px; min-width:132px; padding:12px 16px; border:1.5px solid var(--line);
-                              border-radius:18px; cursor:pointer; transition:border-color .15s, background .15s; }
-    .sms-tier input:checked + .sms-pill { border-color:var(--navy); background:#eef0fa; }
-    .dark .sms-tier input:checked + .sms-pill { background:rgba(99,112,190,.18); border-color:#6370be; }
-    .sms-pill b { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:14px; font-weight:700; color:var(--ink); }
-    .sms-pill small { font-size:10.5px; color:var(--muted); }
-    .sms-star { position:absolute; top:-7px; right:-7px; display:grid; place-items:center; width:22px; height:22px; border-radius:999px;
-                background:var(--gold); color:#fff; font-size:10.5px; }
-    .sms-skel { width:132px; height:60px; border-radius:18px; background:var(--soft); animation:sms-pulse 1.2s ease-in-out infinite; }
+    .sms-pill {
+        position:relative; display:flex; flex-direction:column; gap:6px; height:100%; padding:12px 12px 11px;
+        border:1.5px solid var(--line); border-radius:18px; background:var(--card);
+        transition:border-color .2s, background .2s, box-shadow .2s, transform .15s;
+    }
+    .sms-tier:hover .sms-pill { border-color:#c9cee0; }
+    .sms-tier:active .sms-pill { transform:scale(.98); }
+    .sms-pill-top { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+    .sms-radio {
+        display:grid; place-items:center; width:20px; height:20px; flex-shrink:0; border-radius:999px;
+        border:2px solid #c9cee0; background:var(--card); transition:border-color .2s, background .2s;
+    }
+    .sms-radio svg { width:11px; height:11px; color:#fff; opacity:0; transform:scale(.4); transition:opacity .2s, transform .25s cubic-bezier(.3,1.6,.5,1); }
+    .sms-tag { padding:3px 8px; border-radius:999px; font-size:9.5px; font-weight:800; letter-spacing:.04em; text-transform:uppercase;
+               background:var(--soft); color:var(--muted); white-space:nowrap; }
+    .sms-tag.is-best { background:#fff3e0; color:#b45309; }
+    .dark .sms-tag.is-best { background:rgba(227,169,75,.16); color:#fbbf24; }
+    .sms-pill-price { font-size:17px; font-weight:800; letter-spacing:-.02em; color:var(--ink); font-variant-numeric:tabular-nums; }
+    .sms-pill-meta { display:flex; align-items:center; gap:6px; font-size:11px; color:var(--muted); }
+    .sms-pill-meta i { width:6px; height:6px; border-radius:999px; background:#22c55e; flex-shrink:0; }
+    .sms-pill-meta i.low { background:#f59e0b; }
+    .sms-tier input:checked + .sms-pill {
+        border-color:var(--navy); background:#f3f4fb;
+        box-shadow:0 0 0 3px rgba(27,37,81,.08), 0 10px 22px -14px rgba(27,37,81,.5);
+    }
+    .dark .sms-tier input:checked + .sms-pill { background:rgba(99,112,190,.14); border-color:#6370be; box-shadow:0 0 0 3px rgba(99,112,190,.15); }
+    .sms-tier input:checked + .sms-pill .sms-radio { border-color:var(--navy); background:var(--navy); }
+    .dark .sms-tier input:checked + .sms-pill .sms-radio { border-color:#6370be; background:#6370be; }
+    .sms-tier input:checked + .sms-pill .sms-radio svg { opacity:1; transform:none; }
+    .sms-tier input:focus-visible + .sms-pill { outline:2px solid var(--navy); outline-offset:2px; }
+    .sms-skel { height:96px; border-radius:18px; background:var(--soft); animation:sms-pulse 1.2s ease-in-out infinite; }
+    @keyframes sms-tier-in { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
     @keyframes sms-pulse { 50% { opacity:.5; } }
 
     .sms-error { margin-top:18px; padding:14px; border-radius:18px; text-align:center; font-size:11px; font-weight:500;
@@ -209,18 +227,20 @@
                                      background:var(--soft); font-size:10.5px; font-weight:700; color:var(--ink); }
 
     /* Confirm modal */
-    .sms-modal { position:fixed; inset:0; z-index:60; display:flex; align-items:flex-end; justify-content:center; padding:0; }
-    @media (min-width:640px) { .sms-modal { align-items:center; padding:20px; } }
-    .sms-modal-scrim { position:absolute; inset:0; background:rgba(10,14,30,.55); backdrop-filter:blur(3px); }
-    .sms-modal-card { position:relative; width:100%; max-width:420px; padding:26px; border-radius:28px 28px 0 0; background:var(--card); }
-    @media (min-width:640px) { .sms-modal-card { border-radius:28px; } }
+    .sms-modal { position:fixed; inset:0; z-index:200; display:flex; align-items:center; justify-content:center; padding:20px; }
+    .sms-modal-scrim { position:absolute; inset:0; background:rgba(10,14,30,.55); backdrop-filter:blur(4px); animation:sms-fade .2s ease-out; }
+    .sms-modal-card { position:relative; width:100%; max-width:400px; max-height:calc(100dvh - 40px); overflow-y:auto; padding:24px;
+                      border-radius:26px; background:var(--card); box-shadow:0 30px 70px -20px rgba(0,0,0,.45);
+                      animation:sms-pop .32s cubic-bezier(.2,.9,.3,1.2); }
+    @keyframes sms-fade { from { opacity:0; } }
+    @keyframes sms-pop  { from { opacity:0; transform:translateY(12px) scale(.94); } }
     .sms-modal-card h3 { margin:0; font-size:17px; font-weight:800; color:var(--ink); }
     .sms-modal-card > p { margin:4px 0 0; font-size:11.5px; color:var(--muted); }
     .sms-summary { margin-top:18px; padding:16px; border:1.5px solid var(--line); border-radius:20px; display:grid; gap:10px; }
     .sms-summary div { display:flex; justify-content:space-between; gap:12px; font-size:12px; color:var(--muted); }
     .sms-summary b { color:var(--ink); font-weight:700; text-align:right; }
     .sms-summary .sms-total { padding-top:10px; border-top:1.5px solid var(--line); }
-    .sms-summary .sms-total b { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:15.5px; color:var(--navy); }
+    .sms-summary .sms-total b { font-variant-numeric:tabular-nums; font-weight:800; font-size:15.5px; color:var(--navy); }
     .dark .sms-summary .sms-total b { color:#a5b0f0; }
     .sms-fine { margin:12px 0 0; font-size:10.5px; line-height:1.5; color:var(--muted); }
     .sms-modal-actions { display:flex; gap:10px; margin-top:20px; }
@@ -229,7 +249,7 @@
     .sms-btn-primary { border:0; background:var(--navy); color:#fff; }
     .sms-btn-primary:disabled { opacity:.6; cursor:progress; }
 
-    .sms-toast { position:fixed; left:50%; bottom:28px; z-index:70; transform:translateX(-50%); max-width:calc(100% - 32px);
+    .sms-toast { position:fixed; left:50%; bottom:110px; z-index:210; transform:translateX(-50%); max-width:calc(100% - 32px);
                  padding:12px 18px; border-radius:16px; background:#0f172a; color:#fff; font-size:11.5px; font-weight:600;
                  box-shadow:0 18px 40px -12px rgba(0,0,0,.4); }
     .sms-toast.is-error { background:var(--red); }
@@ -331,7 +351,7 @@
                     <p class="sms-eyebrow">{{ __('Choose a price') }}</p>
                     <div id="tiers" class="sms-tiers"></div>
                     <div id="tiers-skeleton" class="sms-tiers" hidden>
-                        <div class="sms-skel"></div><div class="sms-skel"></div>
+                        <div class="sms-skel"></div><div class="sms-skel"></div><div class="sms-skel"></div><div class="sms-skel"></div>
                     </div>
                 </div>
                 <p id="tiers-hint" class="sms-note" hidden></p>
@@ -397,7 +417,7 @@
 </div>
 
 {{-- ═══════════════ Confirm purchase ═══════════════ --}}
-<div id="confirm-buy" class="sms-modal" hidden>
+<div id="confirm-buy" class="sms sms-modal" hidden>
     <div class="sms-modal-scrim" data-confirm-close></div>
     <div class="sms-modal-card" role="dialog" aria-modal="true" aria-labelledby="cb-title">
         <h3 id="cb-title">{{ __('Confirm purchase') }}</h3>
@@ -418,7 +438,7 @@
     </div>
 </div>
 
-<div id="toast" class="sms-toast" role="status" aria-live="polite" hidden></div>
+<div id="toast" class="sms sms-toast" role="status" aria-live="polite" hidden></div>
 </div>
 @endsection
 
@@ -449,6 +469,10 @@
     const $    = (id) => document.getElementById(id);
     const show = (node, on) => { if (node) node.hidden = !on; };
     const n    = (v) => Number(v).toLocaleString();
+
+    // Overlays live directly in <body>: inside the scrolling page they get
+    // trapped under the bottom nav (iOS stacks scroll containers separately).
+    ['confirm-buy', 'toast'].forEach((id) => { const node = $(id); if (node) document.body.appendChild(node); });
 
     function el(tag, cls, text) {
         const node = document.createElement(tag);
@@ -505,7 +529,7 @@
     function toast(message, tone = 'ok') {
         const t = $('toast');
         t.textContent = message;
-        t.className = 'sms-toast' + (tone === 'error' ? ' is-error' : '');
+        t.className = 'sms sms-toast' + (tone === 'error' ? ' is-error' : '');
         show(t, true);
         clearTimeout(toastTimer);
         toastTimer = setTimeout(() => show(t, false), 3600);
@@ -833,8 +857,11 @@
         show(hint, options.length > 1);
         hint.textContent = options.length > 1 ? 'Higher prices usually come from fresher stock.' : '';
 
+        const check = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+
         options.forEach((opt, i) => {
             const label = el('label', 'sms-tier');
+            label.style.animationDelay = Math.min(i * 40, 320) + 'ms';
 
             const input = document.createElement('input');
             input.type = 'radio';
@@ -842,14 +869,24 @@
             input.value = String(i);
 
             const pill = el('span', 'sms-pill');
-            pill.append(el('b', null, opt.price.formatted));
-            pill.append(el('small', null,
-                opt.available != null
-                    ? n(opt.available) + ' available'
-                    : (options.length === 1 ? 'Only option' : (i === 0 ? 'Cheapest' : 'Option ' + (i + 1)))));
 
+            const top = el('span', 'sms-pill-top');
+            const radio = el('span', 'sms-radio');
+            radio.innerHTML = check;
+            const best = i === 0 && options.length > 1;
+            top.append(radio, el('span', 'sms-tag' + (best ? ' is-best' : ''),
+                best ? 'Best price' : (options.length === 1 ? 'Price' : 'Option ' + (i + 1))));
+
+            const meta = el('span', 'sms-pill-meta');
+            if (opt.available != null) {
+                const dot = el('i', Number(opt.available) < 20 ? 'low' : '');
+                meta.append(dot, document.createTextNode(n(opt.available) + ' in stock'));
+            } else {
+                meta.append(el('i'), document.createTextNode('Ready to use'));
+            }
+
+            pill.append(top, el('span', 'sms-pill-price', opt.price.formatted), meta);
             label.append(input, pill);
-            if (i === 0 && options.length > 1) label.append(el('span', 'sms-star', '★'));
             tiers.append(label);
 
             input.addEventListener('change', () => {

@@ -211,7 +211,7 @@
         .app-menu .app-danger { color:#dc2626; }
         .app-menu .app-danger:hover { background:rgba(220,38,38,.08); }
 
-        .app-scroll { flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch; }
+        .app-scroll { flex:1; overflow-y:auto; }
         .app-content { max-width:1400px; margin:0 auto; padding:22px 16px 130px; }
         @media (min-width:640px)  { .app-content { padding:26px 24px 130px; } }
         @media (min-width:1024px) { .app-content { padding:30px 32px 40px; } }
