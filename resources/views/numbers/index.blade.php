@@ -348,6 +348,12 @@
     /* Search results never wider than the screen */
     .sms-results { max-width:100%; }
     @media (min-width:1024px) { .sms-results { max-height:380px; } }
+
+    /* ═════ Overflow guard ═════ */
+    .sms, .sms-grid, .sms-side { min-width:0; }
+    .sms-grid > *, .sms-card, .sms-block, .sms-search, .sms-order { min-width:0; max-width:100%; }
+    .sms-where-opt b { color:#fff; }
+    .sms-step-head h3, .sms-side-head h3 { color:var(--ink); }
 </style>
 @include('partials.banners', ['class' => 'mb-4'])
 

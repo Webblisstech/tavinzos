@@ -228,6 +228,16 @@
     @media (min-width:768px) { .lg-card { padding:14px; } .lg-list { gap:26px; } }
     /* Short screens (landscape phones): pop-ups use the full height */
     @media (max-height:560px) { .lg-modal { padding:8px; } .lg-sheet { max-height:calc(100dvh - 16px); border-radius:20px; } }
+
+    /* ═════ Overflow guard: grids never grow wider than the screen ═════ */
+    .lg-list, .lg-products { grid-template-columns:minmax(0, 1fr); }
+    @media (min-width:768px)  { .lg-products { grid-template-columns:repeat(2, minmax(0,1fr)); } }
+    @media (min-width:1536px) { .lg-products { grid-template-columns:repeat(3, minmax(0,1fr)); } }
+    .lg-section, .lg-card, .lg-banner, .lg-info, .lg-search { min-width:0; max-width:100%; }
+    .lg-banner h3, .lg-banner .lg-count, .lg-banner-ico { color:#fff !important; }
+    .lg-name { color:var(--ink); word-break:break-word; }
+    .lg-cat { max-width:80vw; }
+    .lg-cat { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 </style>
 
 <div class="lg">

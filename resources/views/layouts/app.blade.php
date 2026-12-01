@@ -377,6 +377,8 @@
     
         /* ═════ Responsive tuning ═════ */
         .app-scroll { overflow-x:clip; }
+        .app-content, .app-content > div { min-width:0; max-width:100%; }
+        @supports not (overflow:clip) { .app-scroll { overflow-x:hidden; } }
         /* Small phones (iPhone SE, small Androids) */
         @media (max-width:374px) {
             .app-top { gap:6px; padding:0 10px; }

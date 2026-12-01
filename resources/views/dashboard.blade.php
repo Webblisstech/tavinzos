@@ -186,6 +186,12 @@
         .dash-tile-val { font-size:clamp(20px, 1.9vw, 26px); }
         .dash-chart { height:150px; }
     }
+
+    /* ═════ Overflow guard ═════ */
+    .dash, .dash-side, .dash-list, .dash-top { grid-template-columns:minmax(0, 1fr); }
+    .dash > *, .dash-card, .dash-row, .dash-tile, .dash-wallet { min-width:0; max-width:100%; }
+    .dash-head h3, .dash-row-main b { color:var(--d-ink); }
+    .dash-tile b, .dash-tile .dash-tile-val, .dash-wallet .dash-bal { color:#fff; }
 </style>
 
 <div class="dash">
