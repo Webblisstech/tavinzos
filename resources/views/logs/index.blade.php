@@ -60,7 +60,8 @@
 
     /* Product cards */
     .lg-products { display:grid; gap:8px; }
-    @media (min-width:1024px) { .lg-products { grid-template-columns:repeat(2, minmax(0,1fr)); } }
+    @media (min-width:768px)  { .lg-products { grid-template-columns:repeat(2, minmax(0,1fr)); } }
+    @media (min-width:1536px) { .lg-products { grid-template-columns:repeat(3, minmax(0,1fr)); } }
     .lg-card {
         display:flex; align-items:center; gap:12px; padding:12px; border-radius:18px; background:var(--card); border:1px solid var(--line);
         transition:transform .2s var(--ease), box-shadow .2s, border-color .2s;
@@ -206,6 +207,27 @@
     @keyframes lg-pop  { from { opacity:0; transform:translateY(10px) scale(.94); } }
     @keyframes lg-spin { to { transform:rotate(360deg); } }
     @media (prefers-reduced-motion: reduce) { .lg *, .lg-modal * { animation:none !important; } }
+
+    /* ═════ Responsive tuning ═════ */
+    .lg { min-width:0; }
+    .lg-info { overflow:hidden; }
+    @media (max-width:374px) {
+        .lg-card { gap:10px; padding:10px; border-radius:16px; }
+        .lg-thumb { width:40px; height:40px; }
+        .lg-name { font-size:12px; }
+        .lg-price { font-size:12.5px; }
+        .lg-buy { height:30px; padding:0 12px; font-size:11px; }
+        .lg-banner { padding:11px 12px; }
+        .lg-banner h3 { font-size:13px; }
+        .lg-cats { margin:0 -10px 14px; padding:2px 10px 4px; }
+        .lg-sheet-head, .lg-sheet-body, .lg-sheet-foot { padding-left:14px; padding-right:14px; }
+        .lg-deliv span { font-size:11px; gap:5px; }
+        .lg-stepper button { width:44px; height:44px; }
+    }
+    /* Tablets and up: cards get a little more air */
+    @media (min-width:768px) { .lg-card { padding:14px; } .lg-list { gap:26px; } }
+    /* Short screens (landscape phones): pop-ups use the full height */
+    @media (max-height:560px) { .lg-modal { padding:8px; } .lg-sheet { max-height:calc(100dvh - 16px); border-radius:20px; } }
 </style>
 
 <div class="lg">

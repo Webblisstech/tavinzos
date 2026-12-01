@@ -319,6 +319,35 @@
     .sms-code p { color:var(--blue); }
 
     @keyframes sms-pop-in { from { transform:scale(0); } to { transform:scale(1); } }
+
+    /* ═════ Responsive tuning ═════ */
+    .sms { min-width:0; }
+    .sms-name, .sms-where-opt b, .sms-where-opt small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .sms-where-opt > span:last-child { min-width:0; }
+    /* Small phones: location tiles stack icon over text so names never wrap */
+    @media (max-width:374px) {
+        .sms-where-opt { flex-direction:column; align-items:flex-start; gap:8px; min-height:0; padding:12px; }
+        .sms-where-ico { width:30px; height:30px; }
+        .sms-card { padding:14px; border-radius:18px; }
+        .sms-chips { margin:0 -14px; padding:2px 14px 4px; }
+        .sms-pill { padding:12px 11px 11px; min-height:96px; }
+        .sms-pill-price { font-size:16px; }
+        .sms-step-head h3 { font-size:14.5px; }
+    }
+    /* Tablets */
+    @media (min-width:640px) and (max-width:1023px) {
+        .sms-where-opt { min-height:70px; }
+        .sms-tiers { grid-template-columns:repeat(3, minmax(0,1fr)); }
+        .sms-side { grid-template-columns:repeat(2, minmax(0,1fr)); align-items:start; }
+    }
+    /* Desktop: price cards in tidy rows of four */
+    @media (min-width:1024px) { .sms-tiers { grid-template-columns:repeat(4, minmax(0,1fr)); } }
+    @media (min-width:1440px) { .sms-tiers { grid-template-columns:repeat(5, minmax(0,1fr)); } }
+    /* Price cards: let the page scroll, never a cramped box inside the card */
+    .sms-tiers { max-height:none; overflow:visible; }
+    /* Search results never wider than the screen */
+    .sms-results { max-width:100%; }
+    @media (min-width:1024px) { .sms-results { max-height:380px; } }
 </style>
 @include('partials.banners', ['class' => 'mb-4'])
 

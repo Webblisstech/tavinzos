@@ -374,7 +374,47 @@
             *, *::before, *::after { animation:none !important; transition:none !important; }
             .app-spinner { animation:app-spin 1.4s linear infinite !important; }
         }
-    </style>
+    
+        /* ═════ Responsive tuning ═════ */
+        .app-scroll { overflow-x:clip; }
+        /* Small phones (iPhone SE, small Androids) */
+        @media (max-width:374px) {
+            .app-top { gap:6px; padding:0 10px; }
+            .app-round, .app-avatar { width:36px; height:36px; }
+            .app-round svg { width:16px; height:16px; }
+            .app-title h1 { font-size:16.5px; }
+            .app-content { padding:12px 10px 124px; }
+            .app-tabs { left:8px; right:8px; height:66px; }
+            .app-tab-label { font-size:9.5px; }
+            .app-tab-ico { width:38px; }
+            .app-tab-center .app-tab-ico { width:56px; height:56px; margin-left:-28px; top:-26px; }
+            .app-wa { right:10px; height:48px; padding:0 12px; }
+        }
+        /* Tablets: keep the floating bar a comfortable size, centred */
+        @media (min-width:640px) and (max-width:1023px) {
+            .app-tabs { left:50%; right:auto; width:min(560px, calc(100% - 40px)); transform:translateX(-50%); }
+            .app-tabs { animation:none; }
+            .app-wa { bottom:calc(108px + env(safe-area-inset-bottom, 0px)); right:20px; }
+        }
+        /* Small laptops: slimmer sidebar so the page keeps its room */
+        @media (min-width:1024px) and (max-width:1199px) {
+            .app-side { width:236px; }
+            .app-link { font-size:12px; }
+        }
+        /* Large screens */
+        @media (min-width:1600px) {
+            .app-content { max-width:1500px; padding:28px 36px 48px; }
+            .app-side { width:288px; }
+        }
+        /* Landscape phones: short screens */
+        @media (max-height:500px) and (max-width:1023px) {
+            .app-tabs { height:58px; padding-bottom:6px; }
+            .app-tab-center .app-tab-ico { width:50px; height:50px; margin-left:-25px; top:-20px; }
+            .app-tab-label { display:none; }
+            .app-tab { justify-content:center; }
+            .app-content { padding-bottom:100px; }
+        }
+</style>
 
     @stack('head')
 </head>

@@ -154,6 +154,38 @@
     @keyframes dash-grow-y { from { transform:scaleY(0); } to { transform:scaleY(1); } }
     @keyframes dash-float  { 0%,100% { transform:translate(0,0); } 50% { transform:translate(-14px,10px); } }
     @media (prefers-reduced-motion: reduce) { .dash *, .dash *::before, .dash *::after { animation:none !important; } }
+
+    /* ═════ Responsive tuning ═════ */
+    .dash { min-width:0; }
+    .dash-wallet .dash-bal { font-size:clamp(20px, 6.2vw, 30px); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .dash-tile-val { font-size:clamp(17px, 5.2vw, 24px); }
+    @media (max-width:374px) {
+        .dash-wallet { padding:14px; gap:8px; }
+        .dash-wallet p { display:none; }
+        .dash-add { height:36px; padding:0 12px; font-size:11px; }
+        .dash-actions { gap:6px; }
+        .dash-action { padding:10px 2px 8px; font-size:9.5px; border-radius:16px; }
+        .dash-action span { width:34px; height:34px; border-radius:12px; }
+        .dash-tiles { gap:8px; }
+        .dash-tile { padding:12px; min-height:104px; border-radius:18px; }
+        .dash-tile-top b { font-size:11px; }
+        .dash-tile-ico { width:26px; height:26px; }
+        .dash-card { padding:14px; }
+        .dash-chart { gap:5px; height:104px; }
+    }
+    /* Tablets: four tiles across, cards side by side */
+    @media (min-width:768px) {
+        .dash-tiles { grid-template-columns:repeat(4, minmax(0,1fr)); }
+        .dash-actions { grid-template-columns:repeat(4, minmax(0,1fr)); gap:10px; }
+        .dash-action { flex-direction:row; justify-content:center; gap:10px; padding:12px; font-size:12px; }
+    }
+    @media (min-width:768px) and (max-width:1023px) {
+        .dash-grid { grid-template-columns:repeat(2, minmax(0,1fr)); align-items:start; }
+    }
+    @media (min-width:1024px) {
+        .dash-tile-val { font-size:clamp(20px, 1.9vw, 26px); }
+        .dash-chart { height:150px; }
+    }
 </style>
 
 <div class="dash">
