@@ -212,9 +212,9 @@
         .app-menu .app-danger:hover { background:rgba(220,38,38,.08); }
 
         .app-scroll { flex:1; overflow-y:auto; }
-        .app-content { max-width:1400px; margin:0 auto; padding:22px 16px 130px; }
-        @media (min-width:640px)  { .app-content { padding:26px 24px 130px; } }
-        @media (min-width:1024px) { .app-content { padding:30px 32px 40px; } }
+        .app-content { max-width:1400px; margin:0 auto; padding:14px 12px 130px; }
+        @media (min-width:640px)  { .app-content { padding:20px 20px 130px; } }
+        @media (min-width:1024px) { .app-content { padding:24px 28px 40px; } }
 
         /* Page enters: fade + rise. "backwards" leaves no transform behind,
            so fixed-position modals inside pages keep working. */
@@ -225,7 +225,7 @@
         .app-page > *:nth-child(n+5) { animation-delay:.22s; }
         .app-leaving .app-content { opacity:0; transform:translateY(6px); transition:opacity .16s, transform .16s; }
 
-        .app-page-head { margin-bottom:22px; }
+        .app-page-head { margin-bottom:16px; }
 
         .app-flash {
             display:flex; align-items:flex-start; gap:12px; margin-bottom:20px; padding:14px 16px; border-radius:16px;
