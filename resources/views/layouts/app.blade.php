@@ -27,396 +27,264 @@
 
     {{-- Layout styles are self-contained: no Tailwind rebuild needed. --}}
     <style>
+        /* ═════════════════════════════════════════════════════════════
+           APP LAYOUT. Main colour is --blue; change it here and the whole
+           shell follows. Self-contained: no Tailwind rebuild needed.
+        ═════════════════════════════════════════════════════════════ */
         :root {
-            --blue:    #3b78f0;   /* primary — buttons, active states */
-            --blue-2:  #2f62d8;
-            --blue-t:  rgba(59,120,240,.1);
-            --pink:    #ea6fb4;
-            --green:   #57c25c;
-            --coral:   #ec5c3d;
-            --violet:  #8b5cf6;
-            --amber:   #f5a524;
-            --night:   #121a2e;
-
-            --bg:      #f2f4f9;   /* page background */
-            --surface: #ffffff;
-            --line:    #e8ebf2;
-            --ink:     #0f172a;
-            --muted:   #6b7489;
-            --ease:    cubic-bezier(.2,.7,.2,1);
-            --font:    'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+            --blue:#3b78f0; --blue-2:#2f62d8; --blue-t:rgba(59,120,240,.1);
+            --pink:#ea6fb4; --green:#3fae4a; --coral:#ec5c3d; --violet:#8b5cf6; --amber:#f5a524;
+            --night:#0f1730; --night-2:#18223f;
+            --bg:#f3f5fa; --surface:#fff; --line:#e6e9f1; --ink:#0f172a; --muted:#646d82;
+            --ease:cubic-bezier(.2,.7,.2,1); --tabbar:68px;
+            --font:'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
         }
-        .dark {
-            --bg:      #0b1020;
-            --surface: #11182b;
-            --line:    #222a40;
-            --ink:     #e8ebf3;
-            --muted:   #959db3;
-            --blue-t:  rgba(59,120,240,.18);
-        }
+        .dark { --bg:#0a0f1e; --surface:#121a2e; --line:#232c45; --ink:#e8ebf3; --muted:#9aa2b8; --blue-t:rgba(59,120,240,.2); --night:#0d1426; --night-2:#16203a; }
 
         html, body { height:100%; }
         body, .font-sans, button, input, select, textarea { font-family:var(--font) !important; }
         body { -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale; letter-spacing:-.005em; }
         body.app-body { margin:0; background:var(--bg); color:var(--ink); }
         .app-shell { display:flex; height:100vh; height:100dvh; overflow:hidden; }
-
         @media (min-width:1024px) { .app-mobile-only  { display:none !important; } }
         @media (max-width:1023px) { .app-desktop-only { display:none !important; } }
 
-        /* ── Round icon buttons ──────────────────────────────── */
-        .app-round {
-            position:relative; display:grid; place-items:center; width:40px; height:40px; flex-shrink:0;
-            border:1px solid var(--line); border-radius:999px; background:var(--surface); color:var(--ink);
-            cursor:pointer; transition:background .2s, transform .2s var(--ease), box-shadow .2s;
-        }
-        .app-round:hover { background:var(--bg); }
+        /* ── round buttons ── */
+        .app-round { position:relative; display:grid; place-items:center; width:40px; height:40px; flex-shrink:0; border:0; border-radius:999px;
+            background:var(--bg); color:var(--ink); cursor:pointer; text-decoration:none; transition:background .2s, transform .2s var(--ease); }
+        .app-round:hover { background:var(--blue-t); color:var(--blue); }
         .app-round:active { transform:scale(.92); }
-        .app-round svg { width:18px; height:18px; }
-        .app-round.is-primary {
-            border:0; background:var(--blue); color:#fff;
-            box-shadow:0 10px 20px -8px rgba(59,120,240,.75);
-        }
-        .app-round.is-primary:hover { background:var(--blue-2); }
+        .app-round svg { width:19px; height:19px; }
 
-        /* ── Sidebar (white, coloured icons) ─────────────────── */
-        .app-side {
-            position:fixed; inset:0 auto 0 0; z-index:60; width:270px; max-width:86vw; display:flex; flex-direction:column;
-            background:var(--surface); border-right:1px solid var(--line);
-            transform:translateX(-102%); transition:transform .34s var(--ease);
-        }
-        .app-side.is-open { transform:none; box-shadow:30px 0 60px -24px rgba(15,23,42,.35); }
+        /* ── sidebar: deep navy ── */
+        .app-side { position:fixed; inset:0 auto 0 0; z-index:60; width:272px; max-width:86vw; display:flex; flex-direction:column;
+            background:var(--night); color:#fff; transform:translateX(-102%); transition:transform .34s var(--ease); }
+        .app-side.is-open { transform:none; box-shadow:30px 0 60px -24px rgba(0,0,0,.5); }
         @media (min-width:1024px) { .app-side { position:static; transform:none; flex-shrink:0; } }
+        .app-side-top { display:flex; align-items:center; justify-content:space-between; gap:10px; height:70px; padding:0 18px; flex-shrink:0; }
+        .app-side-top .app-round { background:rgba(255,255,255,.08); color:#fff; }
 
-        .app-side-top { display:flex; align-items:center; justify-content:space-between; gap:10px; height:68px; padding:0 18px; flex-shrink:0; }
-
-        .app-wallet {
-            position:relative; overflow:hidden; display:flex; align-items:center; justify-content:space-between; gap:10px;
-            margin:2px 14px 14px; padding:13px 14px; border-radius:18px; color:#fff;
-            background:linear-gradient(120deg, var(--blue) 0%, #2a4fc0 100%);
-            box-shadow:0 14px 28px -16px rgba(59,120,240,.9);
-        }
-        .app-wallet::before {
-            content:""; position:absolute; width:120px; height:120px; right:-40px; top:-60px; border-radius:999px;
-            background:rgba(255,255,255,.14); animation:app-float 9s ease-in-out infinite;
-        }
+        /* wallet as a bank card */
+        .app-wallet { position:relative; overflow:hidden; display:block; margin:0 16px 16px; padding:14px 16px; border-radius:18px; color:#fff; text-decoration:none;
+            background:linear-gradient(125deg,var(--blue) 0%,#2c4fc2 55%,var(--violet) 100%); }
+        .app-wallet::before { content:""; position:absolute; width:130px; height:130px; right:-40px; bottom:-70px; border-radius:999px; background:rgba(255,255,255,.14); animation:app-float 9s ease-in-out infinite; }
         .app-wallet > * { position:relative; }
-        .app-wallet small { display:block; font-size:9.5px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; opacity:.8; }
-        .app-wallet-amt { margin-top:3px; font-size:17px; font-weight:800; letter-spacing:-.02em; font-variant-numeric:tabular-nums; white-space:nowrap; }
-        .app-wallet a {
-            display:grid; place-items:center; width:32px; height:32px; flex-shrink:0; border-radius:999px;
-            background:#fff; color:var(--blue); transition:transform .25s var(--ease);
-        }
-        .app-wallet a:hover { transform:rotate(90deg); }
+        .app-wallet-top { display:flex; align-items:center; justify-content:space-between; }
+        .app-chip { width:30px; height:22px; border-radius:6px; background:linear-gradient(135deg,#f8dc9c,#dc9d3a); }
+        .app-wallet-plus { display:grid; place-items:center; width:30px; height:30px; border-radius:999px; background:#fff; color:var(--blue); transition:transform .25s var(--ease); }
+        .app-wallet:hover .app-wallet-plus { transform:rotate(90deg); }
+        .app-wallet small { display:block; margin-top:12px; font-size:11px; font-weight:600; opacity:.85; }
+        .app-wallet-amt { margin-top:1px; font-size:20px; font-weight:800; letter-spacing:-.02em; font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 
         .app-nav { position:relative; flex:1; overflow-y:auto; padding:0 12px 12px; scrollbar-width:none; }
         .app-nav::-webkit-scrollbar { display:none; }
-        .app-nav-head { margin:4px 0 6px; padding:0 10px; font-size:9.5px; font-weight:800; letter-spacing:.16em; color:var(--muted); }
-        .app-link {
-            position:relative; z-index:1; display:flex; align-items:center; gap:11px; height:44px; margin-bottom:2px; padding:0 8px;
-            border-radius:14px; color:var(--ink); font-size:12.5px; font-weight:600; text-decoration:none;
-            transition:color .2s;
-            animation:app-slide-in .45s var(--ease) backwards; animation-delay:calc(var(--i, 0) * 35ms + 60ms);
-        }
-        .app-link-ico {
-            display:grid; place-items:center; width:30px; height:30px; flex-shrink:0; border-radius:10px;
-            background:color-mix(in srgb, var(--c) 14%, transparent); color:var(--c);
-            transition:background .25s, color .25s, transform .25s var(--ease);
-        }
+        .app-nav-head { margin:4px 0 8px; padding:0 12px; font-size:11px; font-weight:700; letter-spacing:.08em; color:rgba(255,255,255,.55); }
+        .app-link { position:relative; z-index:1; display:flex; align-items:center; gap:12px; height:44px; margin-bottom:2px; padding:0 10px;
+            border-radius:14px; color:rgba(255,255,255,.86); font-size:13.5px; font-weight:600; text-decoration:none; transition:color .2s;
+            animation:app-slide-in .45s var(--ease) backwards; animation-delay:calc(var(--i, 0) * 35ms + 60ms); }
+        .app-link:hover { color:#fff; }
+        .app-link-ico { display:grid; place-items:center; width:30px; height:30px; flex-shrink:0; border-radius:10px;
+            background:color-mix(in srgb, var(--c) 22%, transparent); color:color-mix(in srgb, var(--c) 70%, #fff); transition:background .25s, color .25s; }
         .app-link-ico svg { width:16px; height:16px; }
-        .app-link:hover .app-link-ico { transform:scale(1.06); }
-        .app-link.is-active { color:var(--blue); font-weight:700; }
+        .app-link.is-active { color:var(--night); font-weight:700; }
         .app-link.is-active .app-link-ico { background:var(--c); color:#fff; }
         .app-link-text { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-
-        /* Hover/active highlight that glides between items */
-        .app-glider {
-            position:absolute; left:12px; right:12px; top:0; height:44px; z-index:0; border-radius:14px;
-            background:var(--blue-t); opacity:0; pointer-events:none;
-            transition:transform .36s var(--ease), opacity .25s;
-        }
+        .app-glider { position:absolute; left:12px; right:12px; top:0; height:44px; z-index:0; border-radius:14px;
+            background:rgba(255,255,255,.08); opacity:0; pointer-events:none; transition:transform .36s var(--ease), opacity .25s; }
         .app-nav.has-glider .app-glider { opacity:1; }
+        /* the current page sits on a white pill */
+        .app-nav .app-link.is-active::before { content:""; position:absolute; inset:0; z-index:-1; border-radius:14px; background:#fff; }
+        .dark .app-nav .app-link.is-active { color:var(--ink); }
+        .dark .app-nav .app-link.is-active::before { background:var(--night-2); }
 
-        .app-help {
-            position:relative; overflow:hidden; margin:0 14px 14px; padding:16px; border-radius:18px; flex-shrink:0;
-            background:var(--night); color:#fff;
-        }
-        .app-help::after {
-            content:""; position:absolute; width:140px; height:140px; right:-60px; bottom:-70px; border-radius:999px;
-            background:radial-gradient(circle, rgba(59,120,240,.55), transparent 70%);
-        }
-        .app-help > * { position:relative; z-index:1; }
-        .app-help b { display:block; font-size:13px; }
-        .app-help p { margin:4px 0 10px; font-size:10.5px; color:#aab4cc; }
-        .app-help a {
-            display:flex; align-items:center; justify-content:center; gap:6px; height:34px; margin-top:6px; border-radius:999px;
-            font-size:11px; font-weight:700; text-decoration:none; transition:transform .15s, filter .2s;
-        }
+        .app-help { margin:0 16px 16px; padding:14px; border-radius:18px; flex-shrink:0; background:var(--night-2); }
+        .app-help b { display:block; font-size:13.5px; }
+        .app-help p { margin:3px 0 10px; font-size:11.5px; line-height:1.45; color:rgba(255,255,255,.7); }
+        .app-help a { display:flex; align-items:center; justify-content:center; gap:7px; height:36px; margin-top:6px; border-radius:999px;
+            font-size:12px; font-weight:700; text-decoration:none; transition:filter .2s, transform .15s; }
+        .app-help a:hover { filter:brightness(1.08); }
         .app-help a:active { transform:scale(.97); }
-        .app-help .app-help-main { background:var(--blue); color:#fff; }
-        .app-help .app-help-green { background:#22c55e; color:#fff; }
-        .app-help a:hover { filter:brightness(1.07); }
+        .app-help .app-help-main { background:rgba(255,255,255,.1); color:#fff; }
+        .app-help .app-help-green { background:#25d366; color:#06371a; }
+        .app-help svg { width:15px; height:15px; }
 
-        .app-scrim {
-            position:fixed; inset:0; z-index:55; background:rgba(8,12,28,.45); backdrop-filter:blur(3px);
-            opacity:0; pointer-events:none; transition:opacity .3s;
-        }
+        .app-scrim { position:fixed; inset:0; z-index:55; background:rgba(8,12,28,.5); backdrop-filter:blur(3px); opacity:0; pointer-events:none; transition:opacity .3s; }
         .app-scrim.is-open { opacity:1; pointer-events:auto; }
         @media (min-width:1024px) { .app-scrim { display:none; } }
 
-        /* ── Main column ─────────────────────────────────────── */
+        /* ── main column ── */
         .app-main { display:flex; flex-direction:column; flex:1; min-width:0; overflow:hidden; }
-
-        .app-top {
-            display:flex; align-items:center; gap:8px; height:62px; padding:0 12px; flex-shrink:0;
-            background:var(--surface); border-bottom:1px solid var(--line);
-        }
-        @media (min-width:640px)  { .app-top { padding:0 20px; gap:10px; } }
-        @media (min-width:1024px) { .app-top { height:70px; padding:0 28px; } }
-
+        .app-top { display:flex; align-items:center; gap:8px; height:64px; padding:0 14px; flex-shrink:0; background:var(--surface); border-bottom:1px solid var(--line); }
+        @media (min-width:640px)  { .app-top { padding:0 22px; gap:10px; } }
+        @media (min-width:1024px) { .app-top { height:72px; padding:0 30px; } }
         .app-title { flex:1; min-width:0; }
-        .app-title h1 { margin:0; font-size:19px; font-weight:800; letter-spacing:-.03em; color:var(--ink);
-                        overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-        .app-title p  { margin:1px 0 0; font-size:11px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        .app-title h1 { margin:0; font-size:18px; font-weight:800; letter-spacing:-.025em; color:var(--ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        .app-title p { margin:1px 0 0; font-size:12px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
         @media (max-width:639px) { .app-title p { display:none; } }
 
-        .app-search {
-            display:none; align-items:center; gap:10px; width:260px; height:40px; padding:0 14px;
-            border:1px solid var(--line); border-radius:999px; background:var(--bg);
-            transition:border-color .2s, box-shadow .2s, width .3s var(--ease);
-        }
-        .app-search:focus-within { border-color:var(--blue); box-shadow:0 0 0 4px var(--blue-t); width:300px; }
-        .app-search input { flex:1; min-width:0; border:0; outline:0; background:transparent; padding:0; font-size:12px; color:var(--ink); box-shadow:none !important; }
+        .app-search { display:none; align-items:center; gap:10px; width:250px; height:42px; padding:0 14px; border:1px solid transparent; border-radius:999px; background:var(--bg);
+            transition:border-color .2s, box-shadow .2s, width .3s var(--ease); }
+        .app-search:focus-within { border-color:var(--blue); box-shadow:0 0 0 4px var(--blue-t); width:290px; background:var(--surface); }
+        .app-search input { flex:1; min-width:0; border:0; outline:0; background:transparent; padding:0; font-size:13px; color:var(--ink); box-shadow:none !important; }
         .app-search input::placeholder { color:var(--muted); }
         @media (min-width:1280px) { .app-search { display:flex; } }
 
-        .app-bell b {
-            position:absolute; top:8px; right:9px; width:8px; height:8px; border-radius:999px;
-            background:var(--coral); box-shadow:0 0 0 2px var(--surface); animation:app-pulse 2s infinite;
-        }
+        /* balance chip: tap to add funds */
+        .app-bal { display:inline-flex; align-items:center; gap:8px; height:40px; padding:0 5px 0 14px; border-radius:999px; background:var(--blue); color:#fff;
+            font-size:13px; font-weight:800; font-variant-numeric:tabular-nums; text-decoration:none; white-space:nowrap; flex-shrink:0; transition:background .2s; }
+        .app-bal:hover { background:var(--blue-2); }
+        .app-bal i { display:grid; place-items:center; width:30px; height:30px; border-radius:999px; background:rgba(255,255,255,.22); font-style:normal; }
+        .app-bal svg { width:15px; height:15px; }
+        @media (max-width:374px) { .app-bal { padding:0 12px; } .app-bal i { display:none; } }
 
+        .app-bell b { position:absolute; top:9px; right:10px; width:8px; height:8px; border-radius:999px; background:var(--coral); box-shadow:0 0 0 2px var(--bg); animation:app-pulse 2s infinite; }
         .app-account { position:relative; flex-shrink:0; }
-        .app-avatar-btn {
-            display:flex; align-items:center; gap:10px; padding:0; border:0; background:transparent; color:var(--ink); cursor:pointer;
-        }
-        .app-avatar {
-            display:grid; place-items:center; width:40px; height:40px; border-radius:999px; flex-shrink:0;
-            background:linear-gradient(135deg, var(--blue), var(--violet)); color:#fff; font-size:12px; font-weight:800;
-            box-shadow:0 0 0 2px var(--surface), 0 0 0 3.5px var(--line);
-            transition:transform .2s var(--ease);
-        }
+        .app-avatar-btn { display:flex; align-items:center; gap:10px; padding:0; border:0; background:transparent; color:var(--ink); cursor:pointer; }
+        .app-avatar { display:grid; place-items:center; width:40px; height:40px; border-radius:999px; flex-shrink:0; background:var(--night); color:#fff; font-size:12.5px; font-weight:800; transition:transform .2s var(--ease); }
+        .dark .app-avatar { background:var(--blue); }
         .app-avatar-btn:active .app-avatar { transform:scale(.92); }
-        .app-account-name { text-align:left; line-height:1.2; }
-        .app-account-name b { display:block; font-size:12px; }
-        .app-account-name small { font-size:10.5px; color:var(--muted); }
-        .app-menu {
-            position:absolute; right:0; top:calc(100% + 10px); z-index:70; width:240px; padding:6px;
-            border:1px solid var(--line); border-radius:20px; background:var(--surface);
-            box-shadow:0 24px 50px -16px rgba(15,23,42,.3);
-            opacity:0; transform:translateY(-6px) scale(.97); transform-origin:top right; pointer-events:none;
-            transition:opacity .18s, transform .24s var(--ease);
-        }
+        .app-account-name { text-align:left; line-height:1.25; }
+        .app-account-name b { display:block; font-size:13px; }
+        .app-account-name small { font-size:11.5px; color:var(--muted); }
+        .app-menu { position:absolute; right:0; top:calc(100% + 10px); z-index:70; width:250px; padding:6px; border:1px solid var(--line); border-radius:20px; background:var(--surface);
+            box-shadow:0 24px 50px -16px rgba(15,23,42,.3); opacity:0; transform:translateY(-6px) scale(.97); transform-origin:top right; pointer-events:none; transition:opacity .18s, transform .24s var(--ease); }
         .app-menu.is-open { opacity:1; transform:none; pointer-events:auto; }
         .app-menu-head { display:flex; align-items:center; gap:10px; padding:10px 10px 12px; border-bottom:1px solid var(--line); margin-bottom:6px; }
-        .app-menu-head b { display:block; font-size:12.5px; }
-        .app-menu-head small { font-size:10.5px; color:var(--muted); }
-        .app-menu a, .app-menu button {
-            display:flex; align-items:center; gap:10px; width:100%; height:40px; padding:0 10px; border:0; border-radius:12px;
-            background:transparent; color:var(--ink); font-size:12px; font-weight:600; text-decoration:none; cursor:pointer;
-        }
+        .app-menu-head b { display:block; font-size:13px; }
+        .app-menu-head small { font-size:12px; color:var(--muted); }
+        .app-menu a, .app-menu button { display:flex; align-items:center; gap:10px; width:100%; height:42px; padding:0 10px; border:0; border-radius:12px;
+            background:transparent; color:var(--ink); font-size:13px; font-weight:600; text-decoration:none; cursor:pointer; }
         .app-menu a:hover, .app-menu button:hover { background:var(--bg); }
         .app-menu .app-danger { color:#dc2626; }
         .app-menu .app-danger:hover { background:rgba(220,38,38,.08); }
 
         .app-scroll { flex:1; overflow-y:auto; }
-        .app-content { max-width:1400px; margin:0 auto; padding:14px 12px 130px; }
-        @media (min-width:640px)  { .app-content { padding:20px 20px 130px; } }
-        @media (min-width:1024px) { .app-content { padding:24px 28px 40px; } }
-
-        /* Page enters: fade + rise ("backwards" leaves no transform behind,
-           so fixed-position modals inside pages keep working). */
+        .app-content { max-width:1400px; margin:0 auto; padding:16px 14px calc(var(--tabbar) + 40px + env(safe-area-inset-bottom, 0px)); }
+        @media (min-width:640px)  { .app-content { padding:20px 22px calc(var(--tabbar) + 44px + env(safe-area-inset-bottom, 0px)); } }
+        @media (min-width:1024px) { .app-content { padding:26px 30px 40px; } }
         .app-page > * { animation:app-rise .5s var(--ease) backwards; }
         .app-page > *:nth-child(2) { animation-delay:.06s; }
         .app-page > *:nth-child(n+3) { animation-delay:.12s; }
-        /* While the next page loads: keep this one visible (dimmed) and show a spinner,
-           instead of a blank screen. */
         .app-leaving .app-content { opacity:.35; filter:blur(1px); transition:opacity .2s, filter .2s; pointer-events:none; }
-        .app-loader {
-            position:fixed; inset:0; z-index:35; display:grid; place-items:center; pointer-events:none;
-            opacity:0; transition:opacity .2s;
-        }
+        .app-loader { position:fixed; inset:0; z-index:35; display:grid; place-items:center; pointer-events:none; opacity:0; transition:opacity .2s; }
         .app-leaving .app-loader { opacity:1; }
-        .app-loader-box {
-            display:flex; align-items:center; gap:12px; padding:14px 18px; border-radius:999px;
-            background:var(--surface); border:1px solid var(--line); box-shadow:0 18px 40px -16px rgba(15,23,42,.35);
-            font-size:12.5px; font-weight:700; color:var(--ink);
-            transform:scale(.9); transition:transform .25s var(--ease);
-        }
+        .app-loader-box { display:flex; align-items:center; gap:12px; padding:14px 18px; border-radius:999px; background:var(--surface); border:1px solid var(--line);
+            box-shadow:0 18px 40px -16px rgba(15,23,42,.35); font-size:13px; font-weight:700; color:var(--ink); transform:scale(.9); transition:transform .25s var(--ease); }
         .app-leaving .app-loader-box { transform:none; }
-        .app-spinner {
-            width:22px; height:22px; border-radius:999px; flex-shrink:0;
-            border:3px solid var(--blue-t); border-top-color:var(--blue);
-            animation:app-spin .7s linear infinite;
-        }
+        .app-spinner { width:22px; height:22px; border-radius:999px; flex-shrink:0; border:3px solid var(--blue-t); border-top-color:var(--blue); animation:app-spin .7s linear infinite; }
         @keyframes app-spin { to { transform:rotate(360deg); } }
         .app-page-head { margin-bottom:16px; }
-
-        .app-flash {
-            display:flex; align-items:flex-start; gap:10px; margin-bottom:16px; padding:12px 14px; border-radius:16px;
-            background:rgba(87,194,92,.12); border:1px solid rgba(87,194,92,.3); color:#166534; font-size:12px; font-weight:600;
-        }
+        .app-flash { display:flex; align-items:flex-start; gap:10px; margin-bottom:16px; padding:12px 14px; border-radius:16px;
+            background:rgba(63,174,74,.12); border:1px solid rgba(63,174,74,.3); color:#166534; font-size:13px; font-weight:600; }
         .dark .app-flash { color:#86efac; }
-
-        .app-foot {
-            display:flex; flex-wrap:wrap; justify-content:space-between; gap:10px; margin-top:30px; padding-top:18px;
-            border-top:1px solid var(--line); font-size:10.5px; color:var(--muted);
-        }
+        .app-foot { display:flex; flex-wrap:wrap; justify-content:space-between; gap:10px; margin-top:30px; padding-top:18px; border-top:1px solid var(--line); font-size:12px; color:var(--muted); }
         .app-foot a { color:inherit; text-decoration:none; margin-left:16px; }
         .app-foot a:hover { color:var(--ink); }
 
-        /* ── Mobile bottom nav: floating bar, raised centre button ── */
-        .app-tabs {
-            position:fixed; left:12px; right:12px; bottom:calc(10px + env(safe-area-inset-bottom, 0px)); z-index:40;
-            display:grid; grid-template-columns:repeat(5, 1fr); align-items:end;
-            height:70px; padding:0 4px 9px; border-radius:28px;
-            background:var(--surface); border:1px solid var(--line);
-            box-shadow:0 18px 40px -18px rgba(15,23,42,.35), 0 2px 8px -4px rgba(15,23,42,.08);
-            animation:app-tabs-in .55s var(--ease) .15s backwards;
-        }
+        /* ── phone bottom bar: docked, raised centre button ── */
+        .app-tabs { position:fixed; left:0; right:0; bottom:0; z-index:40; display:grid; grid-template-columns:repeat(5,1fr); align-items:end;
+            height:calc(var(--tabbar) + env(safe-area-inset-bottom, 0px)); padding:0 6px calc(8px + env(safe-area-inset-bottom, 0px));
+            background:var(--surface); border-top:1px solid var(--line); box-shadow:0 -10px 30px -20px rgba(15,23,42,.3); }
         @media (min-width:1024px) { .app-tabs { display:none; } }
-        .app-tab {
-            position:relative; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:4px;
-            height:100%; border-radius:20px; color:var(--muted); text-decoration:none; transition:color .2s;
-            -webkit-tap-highlight-color:transparent;
-        }
-        .app-tab-ico { display:grid; place-items:center; width:42px; height:30px; border-radius:12px; transition:background .25s, transform .25s var(--ease); }
+        .app-tab { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:4px; height:100%;
+            color:var(--muted); text-decoration:none; transition:color .2s; -webkit-tap-highlight-color:transparent; }
+        .app-tab-ico { display:grid; place-items:center; width:52px; height:30px; border-radius:999px; transition:background .25s, transform .25s var(--ease); }
         .app-tab-ico svg { width:21px; height:21px; }
-        .app-tab-label { font-size:10.5px; font-weight:700; letter-spacing:-.01em; white-space:nowrap; }
+        .app-tab-label { font-size:11px; font-weight:700; white-space:nowrap; }
         .app-tab:active .app-tab-ico { transform:scale(.9); }
-        .app-tab.is-active { color:var(--ink); }
-        .app-tab.is-active .app-tab-ico { background:var(--blue-t); color:var(--blue); animation:app-hop .5s var(--ease); }
-
-        /* Raised centre action */
-        .app-tab-center .app-tab-ico {
-            position:absolute; left:50%; top:-30px; width:62px; height:62px; margin-left:-31px; border-radius:999px;
-            background:var(--night); color:#fff;
-            box-shadow:0 0 0 6px var(--surface), 0 0 0 7px var(--line), 0 16px 26px -10px rgba(14,26,51,.6);
-            transition:transform .25s var(--ease), background .25s, box-shadow .25s;
-        }
-        .dark .app-tab-center .app-tab-ico { background:#25304f; }
-        .app-tab-center .app-tab-ico svg { width:26px; height:26px; }
-        .app-tab-center:hover .app-tab-ico { transform:translateY(-2px); }
+        .app-tab.is-active { color:var(--blue); }
+        .app-tab.is-active .app-tab-ico { background:var(--blue-t); }
+        .app-tab-center .app-tab-ico { position:absolute; left:50%; top:-24px; width:58px; height:58px; margin-left:-29px; border-radius:999px;
+            background:var(--blue); color:#fff; box-shadow:0 0 0 5px var(--surface), 0 14px 24px -10px rgba(59,120,240,.8); }
+        .app-tab-center .app-tab-ico svg { width:25px; height:25px; }
+        .app-tab-center.is-active .app-tab-ico { background:var(--night); }
+        .dark .app-tab-center.is-active .app-tab-ico { background:var(--blue-2); }
         .app-tab-center:active .app-tab-ico { transform:scale(.92); }
-        .app-tab-center.is-active .app-tab-ico {
-            background:linear-gradient(135deg, var(--blue), var(--blue-2)); color:#fff; animation:none;
-            box-shadow:0 0 0 6px var(--surface), 0 0 0 7px var(--line), 0 16px 28px -10px rgba(59,120,240,.75);
-        }
-        .app-tab-center .app-tab-ico::after {   /* gentle breathing glow */
-            content:""; position:absolute; inset:-6px; border-radius:inherit; pointer-events:none;
-            animation:app-breathe 3s ease-in-out infinite;
-        }
-        @keyframes app-breathe { 0%,100% { box-shadow:0 0 0 0 rgba(59,120,240,0); } 50% { box-shadow:0 0 0 8px rgba(59,120,240,.16); } }
-        @keyframes app-hop     { 0% { transform:translateY(0); } 40% { transform:translateY(-4px); } 100% { transform:translateY(0); } }
 
-        /* ── Impersonation banner ────────────────────────────── */
-        .app-imp {
-            position:fixed; inset:0 0 auto; z-index:80; display:flex; align-items:center; justify-content:center; gap:12px;
-            padding:8px 16px; background:var(--amber); color:#451a03; font-size:11px; font-weight:700;
-        }
+        /* ── impersonation banner ── */
+        .app-imp { position:fixed; inset:0 0 auto; z-index:80; display:flex; align-items:center; justify-content:center; gap:12px; padding:8px 16px; background:var(--amber); color:#451a03; font-size:12px; font-weight:700; }
         .app-imp button { padding:5px 10px; border:0; border-radius:999px; background:rgba(69,26,3,.15); font-weight:700; cursor:pointer; }
-        .app-imp + .app-progress + .app-shell { padding-top:36px; }
+        .app-imp + .app-progress + .app-loader + .app-shell { padding-top:36px; }
 
-        /* ── WhatsApp button ─────────────────────────────────── */
-        .app-wa {
-            position:fixed; right:14px; bottom:calc(104px + env(safe-area-inset-bottom, 0px)); z-index:45;
-            display:flex; align-items:center; height:52px; padding:0 14px; border-radius:999px;
-            background:#25d366; color:#fff; text-decoration:none; font-size:12.5px; font-weight:700;
-            box-shadow:0 14px 30px -10px rgba(37,211,102,.75);
-            animation:app-wa-in .6s var(--ease) .6s backwards; transition:transform .2s var(--ease);
-        }
-        .app-wa::before {
-            content:""; position:absolute; inset:0; border-radius:inherit; border:2px solid #25d366;
-            animation:app-wa-ring 2.4s ease-out infinite; pointer-events:none;
-        }
+        /* ── WhatsApp support button ── */
+        .app-wa { position:fixed; right:14px; bottom:calc(var(--tabbar) + 16px + env(safe-area-inset-bottom, 0px)); z-index:45; display:flex; align-items:center; height:50px; padding:0 13px;
+            border-radius:999px; background:#25d366; color:#fff; text-decoration:none; font-size:13px; font-weight:700; box-shadow:0 14px 30px -10px rgba(37,211,102,.75);
+            animation:app-wa-in .6s var(--ease) .6s backwards; transition:transform .2s var(--ease); }
         .app-wa:hover { transform:translateY(-2px); }
-        .app-wa:active { transform:scale(.95); }
         .app-wa-ico { display:grid; place-items:center; width:24px; height:24px; }
         .app-wa-ico img { width:24px; height:24px; }
         .app-wa-label { max-width:0; overflow:hidden; white-space:nowrap; transition:max-width .35s var(--ease), margin .35s var(--ease); }
         .app-wa:hover .app-wa-label { max-width:120px; margin-left:9px; }
         @media (min-width:1024px) { .app-wa { right:26px; bottom:26px; } }
 
-        /* ── Progress bar + ripple ───────────────────────────── */
-        .app-progress {
-            position:fixed; top:0; left:0; z-index:90; height:3px; width:0;
-            background:linear-gradient(90deg, var(--blue), var(--violet), var(--pink));
-            border-radius:0 3px 3px 0; opacity:0; transition:width 1.2s cubic-bezier(.1,.6,.2,1), opacity .2s;
+        /* ── community popup: shows on every page load ── */
+        .app-cm { position:fixed; inset:0; z-index:95; display:flex; align-items:flex-end; justify-content:center; visibility:hidden; }
+        .app-cm.is-open { visibility:visible; }
+        .app-cm-bg { position:absolute; inset:0; background:rgba(8,12,28,.55); opacity:0; transition:opacity .25s; }
+        .app-cm.is-open .app-cm-bg { opacity:1; }
+        .app-cm-box { position:relative; width:100%; padding:10px 20px calc(20px + env(safe-area-inset-bottom, 0px)); border-radius:26px 26px 0 0; background:var(--surface); color:var(--ink);
+            text-align:center; transform:translateY(100%); transition:transform .34s var(--ease); }
+        .app-cm.is-open .app-cm-box { transform:none; }
+        .app-cm-box:focus { outline:none; }
+        .app-cm-grab { width:40px; height:4px; margin:0 auto 18px; border-radius:4px; background:var(--line); }
+        @media (min-width:640px) {
+            .app-cm { align-items:center; padding:16px; }
+            .app-cm-box { max-width:380px; padding:28px 24px 22px; border-radius:26px; transform:translateY(12px) scale(.97); opacity:0; transition:transform .25s var(--ease), opacity .25s; }
+            .app-cm.is-open .app-cm-box { opacity:1; }
+            .app-cm-grab { display:none; }
         }
+        .app-cm-x { position:absolute; top:14px; right:14px; }
+        .app-cm-ico { display:grid; place-items:center; width:64px; height:64px; margin:0 auto 14px; border-radius:999px; background:#25d366; color:#fff; box-shadow:0 0 0 8px rgba(37,211,102,.14); }
+        .app-cm-ico svg { width:30px; height:30px; }
+        .app-cm h2 { margin:0; font-size:19px; font-weight:800; letter-spacing:-.02em; }
+        .app-cm p { margin:6px auto 0; max-width:32ch; font-size:13.5px; line-height:1.5; color:var(--muted); }
+        .app-cm-go { display:flex; align-items:center; justify-content:center; gap:8px; height:50px; margin-top:20px; border-radius:999px; background:#25d366; color:#063a1b;
+            font-size:15px; font-weight:800; text-decoration:none; transition:filter .2s, transform .15s; }
+        .app-cm-go:hover { filter:brightness(1.05); }
+        .app-cm-go:active { transform:scale(.98); }
+        .app-cm-later { width:100%; height:44px; margin-top:8px; border:0; border-radius:999px; background:transparent; color:var(--muted); font-size:14px; font-weight:700; cursor:pointer; }
+        .app-cm-later:hover { color:var(--ink); background:var(--bg); }
+
+        /* ── progress bar + ripple ── */
+        .app-progress { position:fixed; top:0; left:0; z-index:90; height:3px; width:0; background:linear-gradient(90deg,var(--blue),var(--violet));
+            border-radius:0 3px 3px 0; opacity:0; transition:width 1.2s cubic-bezier(.1,.6,.2,1), opacity .2s; }
         .app-leaving .app-progress { opacity:1; width:85%; }
         .app-ripple { position:relative; overflow:hidden; }
-        .app-ripple-dot {
-            position:absolute; border-radius:999px; pointer-events:none; transform:scale(0);
-            background:currentColor; opacity:.16; animation:app-ripple .55s ease-out forwards;
-        }
+        .app-ripple-dot { position:absolute; border-radius:999px; pointer-events:none; transform:scale(0); background:currentColor; opacity:.16; animation:app-ripple .55s ease-out forwards; }
 
-        /* ── Motion ──────────────────────────────────────────── */
         @keyframes app-rise     { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:none; } }
         @keyframes app-slide-in { from { opacity:0; transform:translateX(-10px); } to { opacity:1; transform:none; } }
-        @keyframes app-tabs-in  { from { opacity:0; transform:translateY(20px); } to { opacity:1; transform:none; } }
-        @keyframes app-pill     { from { transform:scaleX(.4); opacity:.4; } to { transform:none; opacity:1; } }
         @keyframes app-pulse    { 0%,100% { opacity:1; } 50% { opacity:.4; } }
-        @keyframes app-float    { 0%,100% { transform:translate(0,0); } 50% { transform:translate(-12px,10px); } }
+        @keyframes app-float    { 0%,100% { transform:translate(0,0); } 50% { transform:translate(-12px,-8px); } }
         @keyframes app-ripple   { to { transform:scale(2.6); opacity:0; } }
         @keyframes app-wa-in    { from { opacity:0; transform:translateY(20px) scale(.8); } to { opacity:1; transform:none; } }
-        @keyframes app-wa-ring  { 0% { transform:scale(1); opacity:.7; } 100% { transform:scale(1.45); opacity:0; } }
-
         @media (prefers-reduced-motion: reduce) {
             *, *::before, *::after { animation:none !important; transition:none !important; }
             .app-spinner { animation:app-spin 1.4s linear infinite !important; }
         }
-    
-        /* ═════ Responsive tuning ═════ */
+
+        /* ── responsive tuning ── */
         .app-scroll { overflow-x:clip; }
         .app-content, .app-content > div { min-width:0; max-width:100%; }
         @supports not (overflow:clip) { .app-scroll { overflow-x:hidden; } }
-        /* Small phones (iPhone SE, small Androids) */
         @media (max-width:374px) {
             .app-top { gap:6px; padding:0 10px; }
             .app-round, .app-avatar { width:36px; height:36px; }
-            .app-round svg { width:16px; height:16px; }
-            .app-title h1 { font-size:16.5px; }
-            .app-content { padding:12px 10px 124px; }
-            .app-tabs { left:8px; right:8px; height:66px; }
-            .app-tab-label { font-size:9.5px; }
-            .app-tab-ico { width:38px; }
-            .app-tab-center .app-tab-ico { width:56px; height:56px; margin-left:-28px; top:-26px; }
-            .app-wa { right:10px; height:48px; padding:0 12px; }
+            .app-title h1 { font-size:16px; }
+            .app-content { padding-left:10px; padding-right:10px; }
+            .app-tab-label { font-size:10px; }
+            .app-tab-ico { width:44px; }
+            .app-tab-center .app-tab-ico { width:52px; height:52px; margin-left:-26px; top:-20px; }
         }
-        /* Tablets: keep the floating bar a comfortable size, centred */
-        @media (min-width:640px) and (max-width:1023px) {
-            .app-tabs { left:50%; right:auto; width:min(560px, calc(100% - 40px)); transform:translateX(-50%); }
-            .app-tabs { animation:none; }
-            .app-wa { bottom:calc(108px + env(safe-area-inset-bottom, 0px)); right:20px; }
-        }
-        /* Small laptops: slimmer sidebar so the page keeps its room */
-        @media (min-width:1024px) and (max-width:1199px) {
-            .app-side { width:236px; }
-            .app-link { font-size:12px; }
-        }
-        /* Large screens */
-        @media (min-width:1600px) {
-            .app-content { max-width:1500px; padding:28px 36px 48px; }
-            .app-side { width:288px; }
-        }
-        /* Landscape phones: short screens */
+        @media (min-width:1024px) and (max-width:1199px) { .app-side { width:240px; } }
+        @media (min-width:1600px) { .app-content { max-width:1500px; padding:30px 38px 48px; } .app-side { width:290px; } }
         @media (max-height:500px) and (max-width:1023px) {
-            .app-tabs { height:58px; padding-bottom:6px; }
-            .app-tab-center .app-tab-ico { width:50px; height:50px; margin-left:-25px; top:-20px; }
+            :root { --tabbar:54px; }
             .app-tab-label { display:none; }
             .app-tab { justify-content:center; }
-            .app-content { padding-bottom:100px; }
+            .app-tab-center .app-tab-ico { width:46px; height:46px; margin-left:-23px; top:-14px; }
         }
-</style>
+    </style>
 
     @stack('head')
 </head>
@@ -469,9 +337,9 @@
     $hour     = (int) now()->format('G');
     $greeting = $hour < 12 ? __('Good morning') : ($hour < 17 ? __('Good afternoon') : __('Good evening'));
 
-    $sset       = \Illuminate\Support\Facades\Cache::get('settings') ?: [];
-    $groupUrl   = trim((string) ($sset['support.group'] ?? ''));
-    $groupLabel = trim((string) ($sset['support.group_label'] ?? '')) ?: __('Join our group');
+    // Community group, shown in the sidebar and in the popup on every page load.
+    $groupUrl   = 'https://chat.whatsapp.com/DcnkmZ8CcJj4IC6PdikWgG';
+    $groupLabel = __('Join our community');
 
     $balanceText = config('services.numbers.currency.symbol', '₦') . number_format((float) ($user->wallet_balance ?? 0), 2);
     $walletUrl   = Route::has('wallet.index') ? route('wallet.index') : '#';
@@ -496,7 +364,6 @@
 
     {{-- ───────────────── Sidebar ───────────────── --}}
     <aside id="sidebar" class="app-side" aria-label="{{ __('Navigation') }}">
-
         <div class="app-side-top">
             @include('partials.logo', ['size' => 'md'])
             <button type="button" class="app-round app-ripple app-mobile-only" data-close-sidebar aria-label="{{ __('Close navigation') }}">
@@ -504,19 +371,18 @@
             </button>
         </div>
 
-        <div class="app-wallet">
-            <div style="min-width:0">
-                <small>{{ __('Wallet balance') }}</small>
-                <div class="app-wallet-amt" data-wallet-balance data-count-up>{{ $balanceText }}</div>
-            </div>
-            <a href="{{ $walletUrl }}" aria-label="{{ __('Add funds') }}">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-            </a>
-        </div>
+        <a href="{{ $walletUrl }}" class="app-wallet" aria-label="{{ __('Wallet balance') }} · {{ __('Add funds') }}">
+            <span class="app-wallet-top">
+                <span class="app-chip" aria-hidden="true"></span>
+                <span class="app-wallet-plus" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>
+            </span>
+            <small>{{ __('Wallet balance') }}</small>
+            <div class="app-wallet-amt" data-wallet-balance data-count-up>{{ $balanceText }}</div>
+        </a>
 
         <nav class="app-nav" id="app-nav">
             <span class="app-glider" aria-hidden="true"></span>
-            <p class="app-nav-head">{{ __('MENU') }}</p>
+            <p class="app-nav-head">{{ __('Menu') }}</p>
             @foreach ($navItems as $i => $item)
                 @php
                     $exists = Route::has($item['route']);
@@ -533,11 +399,9 @@
 
         <div class="app-help">
             <b>{{ __('Need help?') }}</b>
-            <p>{{ __('Questions about an order or a code that didn’t arrive — we reply fast.') }}</p>
+            <p>{{ __('Questions about an order or a code that didn’t arrive? We reply fast.') }}</p>
+            <a href="{{ $groupUrl }}" target="_blank" rel="noopener" class="app-help-green"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.5 14.4c-.3-.1-1.8-.9-2-1-.3-.1-.5-.1-.7.1-.2.3-.8 1-.9 1.2-.2.2-.3.2-.6.1-.3-.1-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.7-2-.2-.3 0-.5.1-.6l.4-.5c.2-.2.2-.3.3-.5.1-.2 0-.4 0-.5-.1-.1-.7-1.6-.9-2.2-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.1.2 2.1 3.2 5.1 4.5 2.5 1 3 .8 3.5.8.6-.1 1.8-.7 2-1.4.2-.7.2-1.3.2-1.4-.1-.2-.3-.3-.6-.4ZM12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2c-1.5 0-3-.4-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Z"/></svg> {{ $groupLabel }}</a>
             <a href="{{ Route::has('support.index') ? route('support.index') : '#' }}" class="app-help-main">{{ __('Contact support') }}</a>
-            @if ($groupUrl !== '')
-                <a href="{{ $groupUrl }}" target="_blank" rel="noopener" class="app-help-green">{{ $groupLabel }}</a>
-            @endif
         </div>
     </aside>
 
@@ -560,20 +424,20 @@
                 <input id="global-search" name="q" type="search" placeholder="{{ __('Search service or order ID') }}">
             </form>
 
+            <a href="{{ $walletUrl }}" class="app-bal" aria-label="{{ __('Wallet balance') }} · {{ __('Add funds') }}">
+                <span data-wallet-balance>{{ $balanceText }}</span>
+                <i aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></i>
+            </a>
+
             <button type="button" class="app-round app-ripple app-desktop-only" data-theme-toggle aria-label="{{ __('Toggle dark mode') }}">
                 <svg class="dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z"/></svg>
                 <svg class="hidden dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M21.5 12h-2M4.5 12h-2M18.4 5.6l-1.4 1.4M7 17l-1.4 1.4M18.4 18.4 17 17M7 7 5.6 5.6"/></svg>
             </button>
 
-            <a href="{{ $walletUrl }}" class="app-round app-ripple is-primary" aria-label="{{ __('Add funds') }}" title="{{ __('Add funds') }}">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-            </a>
-
             <a href="#" class="app-round app-ripple app-bell" aria-label="{{ __('Notifications') }}">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6Z"/><path d="M10.5 20a2 2 0 0 0 3 0"/></svg>
                 <b></b>
             </a>
-
             <div class="app-account" id="account-menu">
                 <button type="button" class="app-avatar-btn" data-menu-button aria-expanded="false" aria-haspopup="true" aria-label="{{ __('Account') }}">
                     <span class="app-avatar">{{ $initials }}</span>
@@ -598,6 +462,10 @@
                     <a href="{{ $walletUrl }}">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18"/></svg>
                         {{ __('Add funds') }}
+                    </a>
+                    <a href="{{ $groupUrl }}" target="_blank" rel="noopener">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 20a5.5 5.5 0 0 1 11 0M16 5.2a3.2 3.2 0 0 1 0 6M18.5 20a5.5 5.5 0 0 0-3-4.9"/></svg>
+                        {{ __('Join our community') }}
                     </a>
                     <button type="button" data-theme-toggle class="app-mobile-only">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z"/></svg>
@@ -639,7 +507,7 @@
             </div>
         </main>
 
-        {{-- ═══════════ Mobile bottom nav: floating bar, raised centre button ═══════════ --}}
+        {{-- ═══════════ Phone bottom bar: docked, raised centre button ═══════════ --}}
         <nav class="app-tabs" aria-label="{{ __('Primary') }}">
             @foreach ($bottomNav as $item)
                 @php
@@ -799,7 +667,46 @@
 @endverbatim
 
 @include('partials.announcement')
-@include('partials.group-modal')
+
+{{-- ═══════════ Community popup: opens on every page load ═══════════ --}}
+<div class="app-cm" id="community" role="dialog" aria-modal="true" aria-labelledby="community-title" aria-hidden="true">
+    <div class="app-cm-bg" data-cm-close></div>
+    <div class="app-cm-box" tabindex="-1">
+        <div class="app-cm-grab"></div>
+        <button type="button" class="app-round app-cm-x" data-cm-close aria-label="{{ __('Close') }}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+        <div class="app-cm-ico"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.5 14.4c-.3-.1-1.8-.9-2-1-.3-.1-.5-.1-.7.1-.2.3-.8 1-.9 1.2-.2.2-.3.2-.6.1-.3-.1-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.7-2-.2-.3 0-.5.1-.6l.4-.5c.2-.2.2-.3.3-.5.1-.2 0-.4 0-.5-.1-.1-.7-1.6-.9-2.2-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.1.2 2.1 3.2 5.1 4.5 2.5 1 3 .8 3.5.8.6-.1 1.8-.7 2-1.4.2-.7.2-1.3.2-1.4-.1-.2-.3-.3-.6-.4ZM12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2c-1.5 0-3-.4-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Z"/></svg></div>
+        <h2 id="community-title">{{ __('Join our community') }}</h2>
+        <p>{{ __('Get updates, new services and quick help from other members and our team.') }}</p>
+        <a href="{{ $groupUrl }}" target="_blank" rel="noopener" class="app-cm-go" data-cm-close>{{ __('Join the group') }}</a>
+        <button type="button" class="app-cm-later" data-cm-close>{{ __('Maybe later') }}</button>
+    </div>
+</div>
+<script>
+(function () {
+    var box = document.getElementById('community');
+    if (!box) return;
+    var last = null;
+    function open() {
+        last = document.activeElement;
+        box.classList.add('is-open');
+        box.setAttribute('aria-hidden', 'false');
+        box.querySelector('.app-cm-box').focus({ preventScroll: true });
+    }
+    function close() {
+        box.classList.remove('is-open');
+        box.setAttribute('aria-hidden', 'true');
+        if (last && last.focus) last.focus({ preventScroll: true });
+    }
+    box.querySelectorAll('[data-cm-close]').forEach(function (el) { el.addEventListener('click', close); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && box.classList.contains('is-open')) close(); });
+    // Every page load, shortly after the page appears.
+    window.addEventListener('load', function () { setTimeout(open, 700); });
+    // Coming back with the browser's back button counts as a page load too.
+    window.addEventListener('pageshow', function (e) { if (e.persisted) setTimeout(open, 400); });
+})();
+</script>
 
 @stack('scripts')
 
