@@ -710,19 +710,15 @@
 
 @stack('scripts')
 
-{{-- WhatsApp support button --}}
-@php
-    $waNumber  = '2348051531224';   // 08051531224 in international format
-    $waMessage = rawurlencode('Hello, I need help with my ' . config('app.name', 'account') . ' account.');
-@endphp
-<a href="https://wa.me/{{ $waNumber }}?text={{ $waMessage }}" target="_blank" rel="noopener"
-   class="app-wa" aria-label="{{ __('Chat with us on WhatsApp') }}">
+{{-- WhatsApp button: opens the community group --}}
+<a href="{{ $groupUrl }}" target="_blank" rel="noopener"
+   class="app-wa" aria-label="{{ __('Join our community on WhatsApp') }}">
     <span class="app-wa-ico">
         <img src="https://cdn.simpleicons.org/whatsapp/ffffff" alt="" width="24" height="24"
              onerror="this.hidden=true;this.nextElementSibling.hidden=false">
         <svg hidden width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8.5 8.5 0 0 1-12.6 7.4L3 21l1.6-5.2A8.5 8.5 0 1 1 21 12Z"/></svg>
     </span>
-    <span class="app-wa-label">{{ __('Chat with us') }}</span>
+    <span class="app-wa-label">{{ __('Join our community') }}</span>
 </a>
 </body>
 </html>
