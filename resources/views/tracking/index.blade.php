@@ -82,6 +82,24 @@
     .shx-btn:hover { filter: brightness(1.08); }
     .shx-btn svg { width: 14px; height: 14px; }
 
+    /* Track link */
+    .shx .shx-track {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 16px;
+        padding: 11px 14px;
+        border: 1px solid rgba(224, 145, 47, .45);
+        border-radius: 16px;
+        background: linear-gradient(120deg, rgba(224, 145, 47, .16), rgba(224, 145, 47, .04)), var(--surface);
+        transition: border-color .15s;
+    }
+    .shx .shx-track:hover { border-color: var(--shx-gold); }
+    .shx-track svg { flex: none; width: 18px; height: 18px; color: var(--shx-gold); }
+    .shx-track > span { flex: 1; min-width: 0; }
+    .shx-track strong { display: block; font-size: 13px; font-weight: 700; }
+    .shx-track small { display: block; color: var(--muted); font-size: 11.5px; overflow-wrap: anywhere; }
+
     /* Panel */
     .shx-panel {
         overflow: hidden;
@@ -235,6 +253,15 @@
 </style>
 
 <div class="shx">
+    <a href="https://expresslinecargo.com/track" target="_blank" rel="noopener" class="shx-track">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+        <span>
+            <strong>Track a shipment</strong>
+            <small>expresslinecargo.com/track</small>
+        </span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>
+    </a>
+
     @if($total)
         <header class="shx-head">
             <div>
