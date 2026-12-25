@@ -28,16 +28,16 @@
         'Sender' => [
             ['sender_name', 'Full name', 'user', 'text', true, '', 'name'],
             ['sender_email', 'Email address', 'mail', 'email', true, '', 'email'],
-            ['sender_contact', 'Phone number (optional)', 'phone', 'tel', false, '', 'tel'],
+            ['sender_contact', 'Phone number', 'phone', 'tel', true, '', 'tel'],
             ['sender_address', 'Street address', 'home', 'text', true, '', 'street-address'],
-            ['dispatch_location', 'Dispatch city, e.g. Lagos, NG', 'pin', 'text', true, 'Lagos, NG', 'off'],
+            ['dispatch_location', 'Dispatch city', 'pin', 'text', true, '', 'off'],
         ],
         'Receiver' => [
             ['receiver_name', 'Full name', 'user', 'text', true, '', 'off'],
-            ['receiver_email', 'Email address (optional)', 'mail', 'email', false, '', 'off'],
-            ['receiver_contact', 'Phone number (optional)', 'phone', 'tel', false, '', 'off'],
+            ['receiver_email', 'Email address', 'mail', 'email', true, '', 'off'],
+            ['receiver_contact', 'Phone number', 'phone', 'tel', true, '', 'off'],
             ['receiver_address', 'Street address', 'home', 'text', true, '', 'off'],
-            ['destination', 'Destination city, e.g. Abuja, NG', 'pin', 'text', true, '', 'off'],
+            ['destination', 'Destination city', 'pin', 'text', true, '', 'off'],
         ],
     ];
 @endphp
@@ -54,7 +54,7 @@
         <div class="shp-flash" role="alert">Some details need fixing. Check the fields marked in red.</div>
     @endif
 
-    <form method="POST" action="{{ route('tracking.store') }}" class="shp-form" id="shpForm">
+    <form method="POST" action="{{ route('tracking.store') }}" class="shp-form" id="shpForm" enctype="multipart/form-data">
         @csrf
 
         <fieldset class="shp-sec">
@@ -150,6 +150,16 @@
                 <textarea name="package_description" id="shpDesc" rows="3" maxlength="500" placeholder="Describe the package" required>{{ old('package_description') }}</textarea>
             </div>
             @error('package_description')<p class="shp-err">{{ $message }}</p>@enderror
+        </div>
+
+        <div class="shp-sec">
+            <label class="shp-label" for="shpImage">Package photo (optional)</label>
+            <label class="shp-field @error('image') is-bad @enderror">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+                <input type="file" name="image" id="shpImage" accept="image/jpeg,image/png" aria-label="Package photo">
+            </label>
+            @error('image')<p class="shp-err">{{ $message }}</p>@enderror
+            <p class="shp-hint">JPG or PNG, max 7 MB</p>
         </div>
 
         <div class="shp-sec">

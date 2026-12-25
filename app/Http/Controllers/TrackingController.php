@@ -38,34 +38,47 @@ class TrackingController extends Controller
             'sender_name'             => 'required|string|max:120',
             'sender_email'            => 'required|email',
             'sender_address'          => 'required|string|max:255',
-            'sender_contact'          => 'nullable|string',
+            'sender_contact'          => 'required|string|max:50',
             'dispatch_location'       => 'required|string|max:120',
             'receiver_name'           => 'required|string|max:120',
             'receiver_address'        => 'required|string|max:255',
-            'receiver_email'          => 'nullable|email',
-            'receiver_contact'        => 'nullable|string',
+            'receiver_email'          => 'required|email',
+            'receiver_contact'        => 'required|string|max:50',
             'destination'             => 'required|string|max:120',
             'carrier_key'             => 'required|string',
             'package_description'     => 'required|string|max:500',
-            'weight'                  => 'required|string',
+            'weight'                  => 'required|string|max:20',
             'quantity'                => 'required|integer|min:1',
             'shipment_mode'           => 'required|string',
             'payment_mode'            => 'required|string',
             'dispatch_date'           => 'required|date',
             'estimated_delivery_date' => 'required|date|after_or_equal:dispatch_date',
             'delivery_time'           => 'required|string',
+            'image'                   => 'nullable|image|mimes:jpg,jpeg,png|max:7168', // optional, max 7MB
         ]);
 
-        $response = $this->client()
-            ->withHeaders(['Idempotency-Key' => 'user-' . Auth::id() . '-' . now()->timestamp])
-            ->post('/trackings', $data);
+        $payload = $request->except('image');
+
+        $requestBuilder = $this->client()
+            ->withHeaders(['Idempotency-Key' => 'user-' . Auth::id() . '-' . now()->timestamp]);
+
+        if ($request->hasFile('image')) {
+            $file = $request->file('image');
+            $response = $requestBuilder
+                ->attach('image', file_get_contents($file->getRealPath()), $file->getClientOriginalName())
+                ->post('/trackings', $payload);
+        } else {
+            $response = $requestBuilder->post('/trackings', $payload);
+        }
 
         if ($response->status() === 402) {
             return back()->withInput()->with('status', 'Insufficient Expresslinecargo wallet balance.');
         }
 
         if ($response->failed()) {
-            $msg = $response->json('message') ?? $response->json('error.message') ?? 'Failed to create shipment.';
+            $msg = $response->json('message')
+                ?? $response->json('error.message')
+                ?? 'Failed to create shipment.';
             return back()->withInput()->with('status', $msg);
         }
 
@@ -76,7 +89,6 @@ class TrackingController extends Controller
             return back()->withInput()->with('status', 'Shipment created but no tracking ID returned.');
         }
 
-        // Save to our database
         Shipment::create([
             'user_id'                 => Auth::id(),
             'tracking_id'             => $trackingId,
@@ -84,12 +96,12 @@ class TrackingController extends Controller
             'sender_name'             => $data['sender_name'],
             'sender_email'            => $data['sender_email'],
             'sender_address'          => $data['sender_address'],
-            'sender_contact'          => $data['sender_contact'] ?? null,
+            'sender_contact'          => $data['sender_contact'],
             'dispatch_location'       => $data['dispatch_location'],
             'receiver_name'           => $data['receiver_name'],
             'receiver_address'        => $data['receiver_address'],
-            'receiver_email'          => $data['receiver_email'] ?? null,
-            'receiver_contact'        => $data['receiver_contact'] ?? null,
+            'receiver_email'          => $data['receiver_email'],
+            'receiver_contact'        => $data['receiver_contact'],
             'destination'             => $data['destination'],
             'carrier_key'             => $data['carrier_key'],
             'carrier_name'            => $apiData['carrier']['name'] ?? null,
