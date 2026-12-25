@@ -5,9 +5,8 @@
 
 @section('content')
 @php
-    $total = count($shipments ?? []);
+    $total = $shipments->count();
 
-    // Picks the status dot colour from words in the status text.
     $tone = function ($status) {
         $status = strtolower((string) $status);
 
@@ -28,7 +27,6 @@
 @endphp
 
 <style>
-    /* Hide layout heading on this page */
     .app-page > .app-heading { display: none; }
 
     .shx {
@@ -46,7 +44,6 @@
     .shx a { color: inherit; text-decoration: none; }
     .shx a:focus-visible { outline: 2px solid var(--shx-gold); outline-offset: 2px; }
 
-    /* Header */
     .shx-head {
         display: flex;
         align-items: center;
@@ -82,7 +79,6 @@
     .shx-btn:hover { filter: brightness(1.08); }
     .shx-btn svg { width: 14px; height: 14px; }
 
-    /* Track link */
     .shx .shx-track {
         display: flex;
         align-items: center;
@@ -100,7 +96,6 @@
     .shx-track strong { display: block; font-size: 13px; font-weight: 700; }
     .shx-track small { display: block; color: var(--muted); font-size: 11.5px; overflow-wrap: anywhere; }
 
-    /* Panel */
     .shx-panel {
         overflow: hidden;
         border: 1px solid var(--line);
@@ -111,7 +106,6 @@
     .shx-list li + li { border-top: 1px solid var(--line); }
     .shx-cols { display: none; }
 
-    /* Row: phone layout */
     .shx-row {
         display: grid;
         grid-template-columns: 36px minmax(0, 1fr) auto;
@@ -188,14 +182,12 @@
     .shx-status.is-bad::before  { background: #dc4c3e; }
     .shx-go { display: none; }
 
-    /* Empty state */
     .shx-empty { padding: 44px 20px; text-align: center; }
     .shx-empty .shx-icon { width: 52px; height: 52px; margin: 0 auto 14px; border-radius: 16px; }
     .shx-empty .shx-icon svg { width: 27px; height: 27px; }
     .shx-empty h2 { margin: 0; font-size: 14px; font-weight: 700; }
     .shx-empty p { max-width: 280px; margin: 4px auto 16px; color: var(--muted); font-size: 12px; }
 
-    /* Very small phones: status gets its own line so the ID has room */
     @container shx (max-width: 335px) {
         .shx-row {
             grid-template-columns: 36px minmax(0, 1fr);
@@ -204,8 +196,6 @@
         .shx-status { justify-self: start; margin-top: 3px; }
     }
 
-    /* Tablet and desktop: rows line up in columns.
-       Based on the space the page has, so a sidebar won't break it. */
     @container shx (min-width: 640px) {
         .shx-cols, .shx-row {
             display: grid;
@@ -242,7 +232,6 @@
         .shx-row:hover .shx-go { transform: translateX(2px); }
     }
 
-    /* The desktop layout already shows the page title */
     @media (min-width: 1024px) {
         .shx-head h1 { display: none; }
         .shx-head p { margin: 0; }
@@ -285,16 +274,16 @@
             <ul class="shx-list">
                 @foreach($shipments as $s)
                     <li>
-                        <a href="{{ route('tracking.show', $s['tracking_id']) }}" class="shx-row">
+                        <a href="{{ route('tracking.show', $s->tracking_id) }}" class="shx-row">
                             <span class="shx-icon">
                                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5 12 3l9 4.5-9 4.5z" fill="#f3b864"/><path d="M3 7.5 12 12v9.5L3 17z" fill="#e0912f"/><path d="M21 7.5 12 12v9.5l9-4.5z" fill="#b86f1c"/></svg>
                             </span>
-                            <span class="shx-id">{{ $s['tracking_id'] }}</span>
+                            <span class="shx-id">{{ $s->tracking_id }}</span>
                             <span class="shx-meta">
-                                <span class="shx-dest"><span class="shx-to">To </span>{{ $s['destination'] ?? '—' }}</span>
-                                <span class="shx-carrier">{{ $s['carrier']['name'] ?? $s['carrier']['key'] ?? '—' }}</span>
+                                <span class="shx-dest"><span class="shx-to">To </span>{{ $s->destination ?? '—' }}</span>
+                                <span class="shx-carrier">{{ $s->carrier_name ?? $s->carrier_key ?? '—' }}</span>
                             </span>
-                            <span class="shx-status is-{{ $tone($s['status']) }}">{{ ucfirst(str_replace('_', ' ', $s['status'])) }}</span>
+                            <span class="shx-status is-{{ $tone($s->status) }}">{{ ucfirst(str_replace('_', ' ', $s->status)) }}</span>
                             <svg class="shx-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
                         </a>
                     </li>

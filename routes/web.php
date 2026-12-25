@@ -108,6 +108,8 @@ Route::prefix('tracking')->name('tracking.')->group(function () {
     Route::get('/', [TrackingController::class, 'index'])->name('index');
     Route::get('/create', [TrackingController::class, 'create'])->name('create');
     Route::post('/', [TrackingController::class, 'store'])->name('store');
+    Route::get('/statuses', [TrackingController::class, 'statuses'])->name('statuses');
+    Route::post('/{trackingId}/update', [TrackingController::class, 'updateStatus'])->name('update');
     Route::get('/{trackingId}', [TrackingController::class, 'show'])->name('show');
 });
     // Telegram Stars and Premium

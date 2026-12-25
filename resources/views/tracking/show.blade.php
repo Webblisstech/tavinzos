@@ -1,15 +1,15 @@
 {{-- resources/views/tracking/show.blade.php --}}
 @extends('layouts.app')
 
-@section('title', $shipment['tracking_id'] ?? 'Shipment')
+@section('title', $shipment->tracking_id ?? 'Shipment')
 
 @section('content')
 @php
-    $status = (string) ($shipment['status'] ?? 'pending');
+    $api = $shipment->api_response ?? [];
+    $status = (string) ($shipment->status ?? 'pending');
     $statusText = strtolower($status);
     $tone = 'wait';
 
-    // Picks the status dot colour from words in the status text.
     foreach ([
         'bad'  => ['undeliver', 'fail', 'cancel', 'exception', 'return', 'lost'],
         'good' => ['delivered', 'complete'],
@@ -22,10 +22,15 @@
             }
         }
     }
+
+    $origin = $api['origin'] ?? $shipment->dispatch_location ?? '—';
+    $destination = $api['destination'] ?? $shipment->destination ?? '—';
+    $estimated = $api['estimated_delivery_date'] ?? $shipment->estimated_delivery_date?->format('Y-m-d') ?? '—';
+    $carrierName = $api['carrier']['name'] ?? $shipment->carrier_name ?? $api['carrier']['key'] ?? $shipment->carrier_key ?? '—';
+    $publicLink = $api['links']['public'] ?? null;
 @endphp
 
 <style>
-    /* Hide layout heading on this page */
     .app-page > .app-heading { display: none; }
 
     .shv {
@@ -43,7 +48,6 @@
     .shv a { color: inherit; text-decoration: none; }
     .shv a:focus-visible { outline: 2px solid var(--shv-gold); outline-offset: 2px; }
 
-    /* Back link */
     .shv .shv-back {
         display: inline-flex;
         align-items: center;
@@ -60,7 +64,6 @@
     .shv .shv-back:hover { color: var(--ink); }
     .shv-back svg { width: 16px; height: 16px; }
 
-    /* Cards */
     .shv-grid { display: grid; gap: 12px; }
     .shv-card {
         min-width: 0;
@@ -71,7 +74,6 @@
     }
     .shv small, .shv dt { display: block; color: var(--muted); font-size: 11.5px; font-weight: 500; }
 
-    /* Tracking ID and status */
     .shv-top {
         display: flex;
         flex-wrap: wrap;
@@ -123,7 +125,6 @@
     .shv-status.is-move::before { background: #3b82f6; }
     .shv-status.is-bad::before  { background: #dc4c3e; }
 
-    /* Route: runs down the card on phones */
     .shv-route { margin: 0; padding: 18px 16px; list-style: none; }
     .shv-route li { position: relative; min-width: 0; padding-left: 26px; }
     .shv-route li:first-child { padding-bottom: 22px; }
@@ -157,7 +158,6 @@
         overflow-wrap: anywhere;
     }
 
-    /* Delivery details */
     .shv-side { display: grid; align-content: start; gap: 12px; min-width: 0; }
     .shv-facts { display: grid; grid-template-columns: 1fr 1fr; margin: 0; }
     .shv-facts > div { min-width: 0; padding: 14px 16px; }
@@ -181,13 +181,11 @@
     .shv-btn:hover { filter: brightness(1.08); }
     .shv-btn svg { width: 14px; height: 14px; }
 
-    /* Very narrow phones: stack the details */
     @container shv (max-width: 300px) {
         .shv-facts { grid-template-columns: 1fr; }
         .shv-facts > div + div { border-top: 1px solid var(--line); border-left: 0; }
     }
 
-    /* Tablet: route runs across the card */
     @container shv (min-width: 520px) {
         .shv-top { padding: 18px 20px; }
         .shv-route { display: grid; grid-template-columns: 1fr 1fr; padding: 24px 20px; }
@@ -204,7 +202,6 @@
         .shv-facts > div { padding: 16px 20px; }
     }
 
-    /* Desktop: details sit beside the route */
     @container shv (min-width: 760px) {
         .shv-grid { grid-template-columns: minmax(0, 1fr) 270px; align-items: start; gap: 16px; }
         .shv-facts { grid-template-columns: 1fr; }
@@ -229,25 +226,25 @@
                 </span>
                 <div class="shv-name">
                     <small>Tracking ID</small>
-                    <h1>{{ $shipment['tracking_id'] ?? '—' }}</h1>
+                    <h1>{{ $shipment->tracking_id ?? '—' }}</h1>
                 </div>
                 <span class="shv-status is-{{ $tone }}">{{ ucfirst(str_replace('_', ' ', $status)) }}</span>
             </div>
 
             <ul class="shv-route">
-                <li><small>From</small><strong>{{ $shipment['origin'] ?? '—' }}</strong></li>
-                <li><small>To</small><strong>{{ $shipment['destination'] ?? '—' }}</strong></li>
+                <li><small>From</small><strong>{{ $origin }}</strong></li>
+                <li><small>To</small><strong>{{ $destination }}</strong></li>
             </ul>
         </section>
 
         <div class="shv-side">
             <dl class="shv-card shv-facts">
-                <div><dt>Estimated delivery</dt><dd>{{ $shipment['estimated_delivery_date'] ?? '—' }}</dd></div>
-                <div><dt>Carrier</dt><dd>{{ $shipment['carrier']['name'] ?? $shipment['carrier']['key'] ?? '—' }}</dd></div>
+                <div><dt>Estimated delivery</dt><dd>{{ $estimated }}</dd></div>
+                <div><dt>Carrier</dt><dd>{{ $carrierName }}</dd></div>
             </dl>
 
-            @if(!empty($shipment['links']['public']))
-                <a href="{{ $shipment['links']['public'] }}" target="_blank" rel="noopener" class="shv-btn">
+            @if($publicLink)
+                <a href="{{ $publicLink }}" target="_blank" rel="noopener" class="shv-btn">
                     Open tracking page
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>
                 </a>

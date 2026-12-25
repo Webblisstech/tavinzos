@@ -54,7 +54,7 @@ class TrackingController extends Controller
             'dispatch_date'           => 'required|date',
             'estimated_delivery_date' => 'required|date|after_or_equal:dispatch_date',
             'delivery_time'           => 'required|string',
-            'image'                   => 'nullable|image|mimes:jpg,jpeg,png|max:7168', // optional, max 7MB
+            'image'                   => 'nullable|image|mimes:jpg,jpeg,png|max:7168',
         ]);
 
         $payload = $request->except('image');
@@ -127,6 +127,66 @@ class TrackingController extends Controller
             ->where('user_id', Auth::id())
             ->firstOrFail();
 
+        // Optionally refresh status from API
+        $apiResponse = $this->client()->get("/trackings/{$trackingId}");
+        if ($apiResponse->successful()) {
+            $apiData = $apiResponse->json('data', []);
+            $shipment->update([
+                'status' => $apiData['status'] ?? $shipment->status,
+                'api_response' => $apiData,
+            ]);
+        }
+
         return view('tracking.show', compact('shipment'));
+    }
+
+    /**
+     * Get available statuses (for staff/admin use)
+     */
+    public function statuses()
+    {
+        $response = $this->client()->get('/statuses');
+
+        if ($response->failed()) {
+            return response()->json(['error' => 'Could not load statuses'], 500);
+        }
+
+        return response()->json($response->json());
+    }
+
+    /**
+     * Post a status update (staff only - requires trackings:update permission)
+     */
+    public function updateStatus(Request $request, string $trackingId)
+    {
+        $data = $request->validate([
+            'status'                  => 'required|string',
+            'location'                => 'nullable|string|max:120',
+            'note'                    => 'nullable|string|max:500',
+            'occurred_at'             => 'nullable|date',
+            'estimated_delivery_date' => 'nullable|date',
+            'delivery_time'           => 'nullable|string',
+        ]);
+
+        $response = $this->client()->post("/trackings/{$trackingId}/updates", $data);
+
+        if ($response->status() === 403) {
+            return back()->with('status', 'You do not have permission to update shipments. Staff key required.');
+        }
+
+        if ($response->failed()) {
+            $msg = $response->json('message') ?? $response->json('error.message') ?? 'Failed to update status.';
+            return back()->with('status', $msg);
+        }
+
+        $apiData = $response->json('data', []);
+
+        // Update local record
+        Shipment::where('tracking_id', $trackingId)->update([
+            'status' => $apiData['status'] ?? $data['status'],
+            'api_response' => $apiData,
+        ]);
+
+        return back()->with('status', 'Status updated successfully.');
     }
 }
