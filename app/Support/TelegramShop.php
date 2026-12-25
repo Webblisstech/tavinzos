@@ -50,7 +50,7 @@ class TelegramShop
 
         return [
             'stars'   => $stars && $stars['max'] >= $stars['min']
-                ? ['service' => TelegramApi::STARS, 'micro' => self::micro($stars['rate']), 'min' => $stars['min'], 'max' => $stars['max']]
+                ? ['service' => TelegramApi::STARS, 'micro' => self::micro($stars['rate']), 'flat' => self::flat(), 'min' => $stars['min'], 'max' => $stars['max']]
                 : null,
             'premium' => $premium,
         ];
@@ -65,33 +65,54 @@ class TelegramShop
             return null;
         }
 
-        $total = intdiv($quantity * self::micro($s['rate']) + 999999, 1000000);
+        $total = intdiv($quantity * self::micro($s['rate']) + 999999, 1000000) + self::flat();
 
         return $total > 0 ? $total : null;
     }
 
-    /** Selling price of one unit in millionths of a naira: whole numbers, so PHP and the page always agree. */
+    public static function markupMode(): string
+    {
+        $mode = strtolower(trim((string) TelegramApi::setting('telegram.markup_mode', config('services.telegram_shop.markup_mode', 'percent'))));
+
+        return $mode === 'flat' ? 'flat' : 'percent';
+    }
+
+    public static function markupValue(): float
+    {
+        return max(0, (float) TelegramApi::setting('telegram.markup_value', config('services.telegram_shop.markup', 35)));
+    }
+
+    /** "flat" adds a fixed amount per order; anything else means percent. */
+    private static function isFlat(): bool
+    {
+        return self::markupMode() === 'flat';
+    }
+
+    /** Fixed profit per order, in whole naira. Zero in percent mode. */
+    private static function flat(): int
+    {
+        return self::isFlat() ? (int) ceil(self::markupValue()) : 0;
+    }
+
+    /** Price of one unit in millionths of a naira: whole numbers, so PHP and the page always agree. */
     private static function micro(float $usdPerThousand): int
     {
-        $markup = max(0, (float) config('services.telegram_shop.markup', 35));
+        $markup = self::isFlat() ? 0 : self::markupValue();
 
         return (int) ceil($usdPerThousand / 1000 * self::usdRate() * (1 + $markup / 100) * 1000000);
     }
 
-    /** Telegram's own rate if set in .env, else the rate from your admin settings. */
+    /** Telegram's own rate when it is above 0, else the main rate from admin settings. */
     private static function usdRate(): float
     {
-        $own = (float) config('services.telegram_shop.usd_rate');
+        $own = (float) TelegramApi::setting('telegram.usd_rate', config('services.telegram_shop.usd_rate'));
         if ($own > 0) {
             return $own;
         }
 
-        $settings = Cache::get('settings');
-        $admin    = is_array($settings)
-            ? ($settings['numbers.currency.usd_rate'] ?? null)
-            : DB::table('settings')->where('key', 'numbers.currency.usd_rate')->value('value');
+        $main = (float) TelegramApi::setting('numbers.currency.usd_rate', config('services.numbers.currency.usd_rate', 1600));
 
-        return (float) $admin > 0 ? (float) $admin : (float) config('services.numbers.currency.usd_rate', 1600);
+        return $main > 0 ? $main : 1600;
     }
 
     // ═════════════════════════ Buying ═════════════════════════

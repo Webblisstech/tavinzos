@@ -305,7 +305,7 @@
 
     function starPrice(q) {   // same whole-number sum as the server
         if (!cat.stars || !q || q < cat.stars.min || q > cat.stars.max) return null;
-        return Math.floor((q * cat.stars.micro + 999999) / 1000000);
+        return Math.floor((q * cat.stars.micro + 999999) / 1000000) + (cat.stars.flat || 0);
     }
     function user() {
         var v = to.value.trim().replace(/^(https?:\/\/)?(www\.)?(t\.me|telegram\.me)\//i, '').replace(/^@+/, '').replace(/\/+$/, '');

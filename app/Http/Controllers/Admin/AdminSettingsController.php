@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Support\TelegramApi;
+use App\Support\TelegramShop;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -80,6 +82,14 @@ class AdminSettingsController extends Controller
         'shopvia.markup_mode'        => ['string', 'Gateways', 'Accounts markup mode', 'percent or flat.', 'select:percent,flat'],
         'shopvia.markup_value'       => ['float',  'Gateways', 'Accounts markup value', 'Percent (e.g. 35) or flat amount.', 'number'],
 
+        // ── Telegram Stars & Premium ──────────────────────────────────
+        'telegram.enabled'           => ['bool',   'Telegram', 'Telegram shop open', 'Sell Stars and Premium. Turn off to stop new orders.', 'toggle'],
+        'telegram.api_base'          => ['string', 'Telegram', 'API base URL', 'The provider endpoint. Must start with https://', 'text'],
+        'telegram.api_key'           => ['secret', 'Telegram', 'API key', 'Your provider key. Never shown to customers.', 'secret'],
+        'telegram.markup_mode'       => ['string', 'Telegram', 'Profit type', 'percent: added to the cost. flat: the same naira amount on every order.', 'select:percent,flat'],
+        'telegram.markup_value'      => ['float',  'Telegram', 'Profit value', 'e.g. 35 for 35 percent, or 500 for ₦500 flat. Change this too when you change the type.', 'number'],
+        'telegram.usd_rate'          => ['float',  'Telegram', 'USD rate for Telegram', '0 = use the main USD rate from the Currency tab.', 'number'],
+
         // ── Announcement popup ────────────────────────────────────────
         'popup.enabled'              => ['bool',   'Popup', 'Show popup', 'Display an announcement popup to users.', 'toggle'],
         'popup.title'                => ['string', 'Popup', 'Popup title', 'Heading of the popup.', 'text'],
@@ -123,7 +133,7 @@ class AdminSettingsController extends Controller
             // is set. The field renders empty with a "leave blank to keep" hint.
             $value = $type === 'secret'
                 ? ''
-                : $this->cast($current[$key] ?? null, $type);
+                : $this->cast($current[$key] ?? $this->liveValue($key), $type);
 
             $groups[$group][] = [
                 'key'    => $key,
@@ -144,6 +154,12 @@ class AdminSettingsController extends Controller
                 'base'      => (string) config('services.webblisspay.base'),
                 'has_secret'=> filled(config('services.webblisspay.secret')),
                 'webhook'   => rtrim((string) config('app.url'), '/') . '/api/wallet/webhook',
+            ],
+            'telegram' => [
+                'connected' => TelegramApi::base() !== '' && TelegramApi::key() !== '',
+                // Last known costs in USD, from the cache only: this page never waits for the provider.
+                'costs'     => collect(Cache::get('telegram:services') ?: [])->map(fn ($s) => $s['rate'] / 1000)->all(),
+                'symbol'    => (string) ($current['numbers.currency.symbol'] ?? '') ?: (string) config('services.numbers.currency.symbol', '₦'),
             ],
         ]);
     }
@@ -200,6 +216,10 @@ class AdminSettingsController extends Controller
         // the change is live immediately, not up to 5 minutes later.
         Cache::forget('settings');
 
+        // A new Telegram key or URL should be tried at once.
+        Cache::forget('telegram:services');
+        Cache::forget('telegram:down');
+
         return back()->with('status', __('Settings saved.'));
     }
 
@@ -232,6 +252,7 @@ class AdminSettingsController extends Controller
                 'gateway.paymentpoint_secret' => \App\Support\Gateway::paymentPointSecret(),
                 'gateway.numbers_key'         => \App\Support\Gateway::numbersKey(),
                 'gateway.shopvia_key'         => \App\Support\Gateway::shopviaKey(),
+                'telegram.api_key'            => TelegramApi::key(),
                 default                       => '',
             };
         }
@@ -252,9 +273,27 @@ class AdminSettingsController extends Controller
             'gateway.paymentpoint_secret' => \App\Support\Gateway::paymentPointSecret(),
             'gateway.numbers_key'         => \App\Support\Gateway::numbersKey(),
             'gateway.shopvia_key'         => \App\Support\Gateway::shopviaKey(),
+            'telegram.api_key'            => TelegramApi::key(),
             default                       => '',
         };
         return trim((string) $v) !== '';
+    }
+
+    /**
+     * What the site really uses for a Telegram setting that was never saved here.
+     * Without this the form would show 0 / off, and the next save would make
+     * that real: no profit, and the shop closed.
+     */
+    private function liveValue(string $key): ?string
+    {
+        return match ($key) {
+            'telegram.enabled'      => TelegramApi::enabled() ? '1' : '0',
+            'telegram.api_base'     => TelegramApi::base(),
+            'telegram.markup_mode'  => TelegramShop::markupMode(),
+            'telegram.markup_value' => (string) TelegramShop::markupValue(),
+            'telegram.usd_rate'     => (string) (float) config('services.telegram_shop.usd_rate'),
+            default                 => null,
+        };
     }
 
     private function field(string $key): string

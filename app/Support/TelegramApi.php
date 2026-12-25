@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -18,8 +19,46 @@ class TelegramApi
 
     public static function ready(): bool
     {
-        return (bool) config('services.telegram_shop.enabled', true) && (string) config('services.telegram_shop.key') !== ''
-            && (string) config('services.telegram_shop.base') !== '';
+        return self::enabled() && self::key() !== '' && self::base() !== '';
+    }
+
+    // ── Settings: the admin panel wins, .env is the fallback ─────────────
+
+    public static function enabled(): bool
+    {
+        return filter_var(self::setting('telegram.enabled', config('services.telegram_shop.enabled', true)), FILTER_VALIDATE_BOOL);
+    }
+
+    public static function base(): string
+    {
+        return trim((string) self::setting('telegram.api_base', config('services.telegram_shop.base')));
+    }
+
+    public static function key(): string
+    {
+        return trim((string) self::setting('telegram.api_key', config('services.telegram_shop.key')));
+    }
+
+    /** One saved setting, or $default when it is missing or empty. Same cache as the rest of the site. */
+    public static function setting(string $key, mixed $default = null): mixed
+    {
+        $all = Cache::remember('settings', 300, function () {
+            try {
+                return DB::table('settings')->get(['key', 'value', 'type'])
+                    ->mapWithKeys(fn ($r) => [$r->key => match ($r->type) {
+                        'int'   => (int) $r->value,
+                        'float' => (float) $r->value,
+                        'bool'  => filter_var($r->value, FILTER_VALIDATE_BOOL),
+                        default => $r->value,
+                    }])->all();
+            } catch (\Throwable) {
+                return [];
+            }
+        });
+
+        $value = is_array($all) ? ($all[$key] ?? null) : null;
+
+        return $value === null || $value === '' ? $default : $value;
     }
 
     /**
@@ -91,7 +130,7 @@ class TelegramApi
     {
         try {
             $res = Http::asForm()->acceptJson()->timeout($timeout)->connectTimeout(8)
-                ->post((string) config('services.telegram_shop.base'), ['key' => (string) config('services.telegram_shop.key')] + $params);
+                ->post(self::base(), ['key' => self::key()] + $params);
 
             $json = $res->json();
 

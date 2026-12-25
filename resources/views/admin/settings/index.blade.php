@@ -64,6 +64,22 @@
                 </div>
             @endif
 
+            @if ($group === 'Telegram')
+                {{-- What customers will pay with the numbers typed below, before saving --}}
+                <div class="mt-4 rounded-2xl border border-ink-200 bg-ink-50/60 p-4 dark:border-ink-800 dark:bg-ink-900/40">
+                    <div class="flex items-center justify-between">
+                        <p class="text-[12.5px] font-bold">{{ __('Customer price check') }}</p>
+                        @if ($telegram['connected'])
+                            <span class="rounded-md bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300">{{ __('Key saved') }}</span>
+                        @else
+                            <span class="rounded-md bg-brand-100 px-2 py-0.5 text-[11px] font-bold text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">{{ __('Not configured') }}</span>
+                        @endif
+                    </div>
+                    <dl id="tg-check" class="mt-3 space-y-2 text-[12px]"></dl>
+                    <p id="tg-check-note" class="mt-3 text-[11px] text-ink-500 dark:text-ink-400"></p>
+                </div>
+            @endif
+
             <div class="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2">
                 @foreach ($fields as $f)
                     @php $name = str_replace('.', '__', $f['key']); @endphp
@@ -139,6 +155,39 @@
         }
         tabs.forEach(function (t) { t.addEventListener('click', function () { activate(t.dataset.tab); }); });
         if (tabs.length) activate(tabs[0].dataset.tab);
+
+        // Telegram: show cost, customer price and profit while typing.
+        var tg = {{ \Illuminate\Support\Js::from($telegram) }};
+        var list = document.getElementById('tg-check'), note = document.getElementById('tg-check-note');
+        if (list) {
+            var field = function (id) { return document.getElementById(id); };
+            var num = function (id) { var n = field(id) ? parseFloat(field(id).value) : 0; return isFinite(n) && n > 0 ? n : 0; };
+            var cash = function (n) { return (n < 0 ? '-' : '') + tg.symbol + Math.abs(n).toLocaleString('en-US'); };
+            var draw = function () {
+                var rate = num('telegram__usd_rate') || num('numbers__currency__usd_rate') || 1600;
+                var flat = field('telegram__markup_mode').value === 'flat', add = num('telegram__markup_value');
+                var rows = [['100 Stars', 1, 100], ['1,000 Stars', 1, 1000], ['10,000 Stars', 1, 10000], ['Premium, 3 months', 2, 1]].filter(function (r) { return tg.costs[r[1]]; });
+                list.replaceChildren.apply(list, rows.map(function (r) {
+                    var cost = Math.ceil(tg.costs[r[1]] * r[2] * rate), price = flat ? cost + Math.ceil(add) : Math.ceil(tg.costs[r[1]] * r[2] * rate * (1 + add / 100) - 1e-6);
+                    var row = document.createElement('div'), a = document.createElement('dt'), b = document.createElement('dd');
+                    row.className = 'flex items-center justify-between gap-3';
+                    a.className = 'text-ink-500 dark:text-ink-400'; a.textContent = r[0];
+                    b.className = 'text-right font-mono text-ink-700 dark:text-ink-200';
+                    b.textContent = cash(cost) + ' → ' + cash(price) + '  (+' + cash(price - cost) + ')';
+                    row.append(a, b);
+                    return row;
+                }));
+                note.textContent = !rows.length ? 'Save your key, open the Telegram page once, then come back to see prices here.'
+                    : add <= 0 ? 'Profit is 0, so you would sell at cost.'
+                    : flat && add < 100 ? 'You chose flat: that is only ' + cash(add) + ' profit on every order. Did you mean percent?'
+                    : !flat && add >= 200 ? 'You chose percent: ' + add + '% is very high. Did you mean flat?'
+                    : 'Your cost → customer price (your profit). Based on 1 USD = ' + cash(rate) + '.';
+            };
+            ['telegram__usd_rate', 'numbers__currency__usd_rate', 'telegram__markup_mode', 'telegram__markup_value'].forEach(function (id) {
+                if (field(id)) field(id).addEventListener('input', draw);
+            });
+            draw();
+        }
 
         // Color pickers: keep the swatch and the hex field in sync.
         document.querySelectorAll('[data-color-group]').forEach(function (g) {
