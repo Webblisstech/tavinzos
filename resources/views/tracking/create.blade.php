@@ -114,12 +114,10 @@
         padding: 0;
         border: 0;
     }
-    /* Floating a legend lets it sit inside the card like a normal heading */
-    .shn legend { float: left; width: 100%; padding: 0; }
-    .shn-title { margin: 0 0 2px; font-size: 13.5px; font-weight: 700; line-height: 1.3; letter-spacing: -0.01em; }
+    .shn-title { margin: 0 0 2px; color: var(--ink); font-size: 13.5px; font-weight: 700; line-height: 1.3; letter-spacing: -0.01em; }
     .shn-sub { color: var(--muted); font-size: 11.5px; font-weight: 500; }
 
-    /* Fields: small label on top, value below */
+    /* Fields: the label sits in the middle, then moves up when you type */
     .shn-field {
         display: flex;
         align-items: center;
@@ -131,9 +129,10 @@
         border-radius: 13px;
         background: var(--bg);
         cursor: text;
-        transition: border-color .15s, box-shadow .15s;
+        transition: border-color .15s, background .15s;
     }
-    .shn-field:focus-within { border-color: var(--shn-gold); box-shadow: 0 0 0 3px rgba(224, 145, 47, .16); }
+    .shn-field:focus-within { border-color: var(--shn-gold); background: var(--surface); }
+    .shn-field:focus-within > svg { color: var(--shn-gold); }
     .shn-field.is-bad { border-color: var(--accent); }
     .shn-field > svg { flex: none; width: 17px; height: 17px; color: var(--muted); }
     .shn-in { flex: 1; min-width: 0; }
@@ -158,6 +157,15 @@
         -webkit-appearance: none;
         appearance: none;
     }
+    /* The box itself shows focus, so switch off the site's outline on the input */
+    .shn .shn-in input:focus, .shn .shn-in select:focus, .shn .shn-in textarea:focus {
+        border: 0 !important;
+        outline: 0 !important;
+        box-shadow: none !important;
+    }
+    .shn-in input:-webkit-autofill { -webkit-text-fill-color: var(--ink); transition: background-color 99999s; }
+    .shn-in label { width: fit-content; transform-origin: left center; transition: transform .15s; }
+    .shn-in:has(input:placeholder-shown:not(:focus)) label { transform: translateY(10.5px) scale(1.18); }
     .shn-in select option { background: var(--surface); color: var(--ink); }
     .shn-in textarea { min-height: 62px; resize: vertical; }
     .shn-in ::placeholder { color: var(--muted); opacity: .75; }
@@ -321,8 +329,8 @@
 
         <div class="shn-main">
             {{-- Ship by --}}
-            <fieldset class="shn-card">
-                <legend class="shn-title">Ship by</legend>
+            <div class="shn-card" role="group" aria-label="Ship by">
+                <h2 class="shn-title">Ship by</h2>
                 <div class="shn-tiles">
                     @foreach($modes as $mode => $art)
                         <label class="shn-tile is-mode">
@@ -332,32 +340,32 @@
                     @endforeach
                 </div>
                 @error('shipment_mode')<p class="shn-err">{{ $message }}</p>@enderror
-            </fieldset>
+            </div>
 
             {{-- Sender and receiver --}}
             <div class="shn-main shn-people">
                 @foreach($people as $who => $fields)
-                    <fieldset class="shn-card">
-                        <legend class="shn-title">{{ $who }}</legend>
+                    <div class="shn-card" role="group" aria-label="{{ $who }}">
+                        <h2 class="shn-title">{{ $who }}</h2>
                         @foreach($fields as [$name, $label, $icon, $type, $auto])
                             <div>
                                 <div class="shn-field @error($name) is-bad @enderror">
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $icons[$icon] !!}</svg>
                                     <div class="shn-in">
                                         <label for="shp_{{ $name }}">{{ $label }}</label>
-                                        <input type="{{ $type }}" name="{{ $name }}" id="shp_{{ $name }}" value="{{ old($name) }}" autocomplete="{{ $auto }}" required>
+                                        <input type="{{ $type }}" name="{{ $name }}" id="shp_{{ $name }}" value="{{ old($name) }}" autocomplete="{{ $auto }}" placeholder=" " required>
                                     </div>
                                 </div>
                                 @error($name)<p class="shn-err">{{ $message }}</p>@enderror
                             </div>
                         @endforeach
-                    </fieldset>
+                    </div>
                 @endforeach
             </div>
 
             {{-- Carrier --}}
-            <fieldset class="shn-card">
-                <legend class="shn-title">Carrier</legend>
+            <div class="shn-card" role="group" aria-label="Carrier">
+                <h2 class="shn-title">Carrier</h2>
                 @if($carrierCount === 0)
                     <p class="shn-hint">Carriers could not be loaded. Refresh the page to try again.</p>
                 @elseif($carrierCount <= 9)
@@ -383,14 +391,14 @@
                     </div>
                 @endif
                 @error('carrier_key')<p class="shn-err">{{ $message }}</p>@enderror
-            </fieldset>
+            </div>
 
             {{-- Package --}}
             <section class="shn-card">
                 <h2 class="shn-title">Package</h2>
 
-                <fieldset class="shn-group">
-                    <legend class="shn-sub">How heavy is it?</legend>
+                <div class="shn-group" role="group" aria-label="How heavy is it?">
+                    <span class="shn-sub">How heavy is it?</span>
                     <div class="shn-tiles shn-weights" id="shpWeights">
                         @foreach($weights as $w)
                             <label class="shn-tile">
@@ -400,14 +408,14 @@
                             </label>
                         @endforeach
                     </div>
-                </fieldset>
+                </div>
 
                 <div class="shn-two">
                     <div>
                         <div class="shn-field @error('weight') is-bad @enderror">
                             <div class="shn-in">
                                 <label for="shpWeight">Weight</label>
-                                <input name="weight" id="shpWeight" value="{{ old('weight', '1') }}" inputmode="decimal" autocomplete="off" required>
+                                <input name="weight" id="shpWeight" value="{{ old('weight', '1') }}" inputmode="decimal" autocomplete="off" placeholder=" " required>
                             </div>
                             <span class="shn-unit">kg</span>
                         </div>
@@ -484,8 +492,8 @@
             </section>
 
             {{-- Payment --}}
-            <fieldset class="shn-card">
-                <legend class="shn-title">Payment mode</legend>
+            <div class="shn-card" role="group" aria-label="Payment mode">
+                <h2 class="shn-title">Payment mode</h2>
                 <div class="shn-tiles is-two">
                     @foreach($payments as $p)
                         <label class="shn-tile">
@@ -495,7 +503,7 @@
                     @endforeach
                 </div>
                 @error('payment_mode')<p class="shn-err">{{ $message }}</p>@enderror
-            </fieldset>
+            </div>
         </div>
 
         <div class="shn-side">
