@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Support\GrowApi;
+use App\Support\GrowShop;
 use App\Support\TelegramApi;
 use App\Support\TelegramShop;
 use Illuminate\Http\Request;
@@ -89,6 +91,14 @@ class AdminSettingsController extends Controller
         'telegram.markup_mode'       => ['string', 'Telegram', 'Profit type', 'percent: added to the cost. flat: the same naira amount on every order.', 'select:percent,flat'],
         'telegram.markup_value'      => ['float',  'Telegram', 'Profit value', 'e.g. 35 for 35 percent, or 500 for ₦500 flat. Change this too when you change the type.', 'number'],
         'telegram.usd_rate'          => ['float',  'Telegram', 'USD rate for Telegram', '0 = use the main USD rate from the Currency tab.', 'number'],
+
+        // ── Followers, likes & views ─────────────────────────────────
+        'followers.enabled'          => ['bool',   'Followers', 'Followers shop open', 'Sell followers, likes and views. Turn off to stop new orders.', 'toggle'],
+        'followers.api_base'         => ['string', 'Followers', 'API URL', 'The full provider address. Must start with https://', 'text'],
+        'followers.api_key'          => ['secret', 'Followers', 'API key', 'Your provider key. Never shown to customers.', 'secret'],
+        'followers.markup_mode'      => ['string', 'Followers', 'Profit type', 'percent: added to the cost. flat: the same naira amount on every order.', 'select:percent,flat'],
+        'followers.markup_value'     => ['float',  'Followers', 'Profit value', 'e.g. 35 for 35 percent, or 500 for ₦500 flat. Change this too when you change the type.', 'number'],
+        'followers.rate'             => ['float',  'Followers', 'Exchange rate', '0 = automatic: naira stays as it is, dollars use the main USD rate. For any other currency, type how many naira one unit is worth.', 'number'],
 
         // ── Announcement popup ────────────────────────────────────────
         'popup.enabled'              => ['bool',   'Popup', 'Show popup', 'Display an announcement popup to users.', 'toggle'],
@@ -219,6 +229,9 @@ class AdminSettingsController extends Controller
         // A new Telegram key or URL should be tried at once.
         Cache::forget('telegram:services');
         Cache::forget('telegram:down');
+        Cache::forget('grow:services');
+        Cache::forget('grow:currency');
+        Cache::forget('grow:down');
 
         return back()->with('status', __('Settings saved.'));
     }
@@ -253,6 +266,7 @@ class AdminSettingsController extends Controller
                 'gateway.numbers_key'         => \App\Support\Gateway::numbersKey(),
                 'gateway.shopvia_key'         => \App\Support\Gateway::shopviaKey(),
                 'telegram.api_key'            => TelegramApi::key(),
+                'followers.api_key'           => GrowApi::key(),
                 default                       => '',
             };
         }
@@ -274,13 +288,14 @@ class AdminSettingsController extends Controller
             'gateway.numbers_key'         => \App\Support\Gateway::numbersKey(),
             'gateway.shopvia_key'         => \App\Support\Gateway::shopviaKey(),
             'telegram.api_key'            => TelegramApi::key(),
+            'followers.api_key'           => GrowApi::key(),
             default                       => '',
         };
         return trim((string) $v) !== '';
     }
 
     /**
-     * What the site really uses for a Telegram setting that was never saved here.
+     * What the site really uses for a shop setting that was never saved here.
      * Without this the form would show 0 / off, and the next save would make
      * that real: no profit, and the shop closed.
      */
@@ -291,6 +306,9 @@ class AdminSettingsController extends Controller
             'telegram.api_base'     => TelegramApi::base(),
             'telegram.markup_mode'  => TelegramShop::markupMode(),
             'telegram.markup_value' => (string) TelegramShop::markupValue(),
+            'followers.enabled'      => GrowApi::enabled() ? '1' : '0',
+            'followers.markup_mode'  => GrowShop::markupMode(),
+            'followers.markup_value' => (string) GrowShop::markupValue(),
             'telegram.usd_rate'     => (string) (float) config('services.telegram_shop.usd_rate'),
             default                 => null,
         };
