@@ -177,6 +177,15 @@
     .shx-empty h2 { margin: 0; font-size: 14px; font-weight: 700; }
     .shx-empty p { max-width: 280px; margin: 4px auto 16px; color: var(--muted); font-size: 12px; }
 
+    /* Very small phones: status gets its own line so the ID has room */
+    @container shx (max-width: 335px) {
+        .shx-row {
+            grid-template-columns: 36px minmax(0, 1fr);
+            grid-template-areas: "icon id" "icon meta" "icon status";
+        }
+        .shx-status { justify-self: start; margin-top: 3px; }
+    }
+
     /* Tablet and desktop: rows line up in columns.
        Based on the space the page has, so a sidebar won't break it. */
     @container shx (min-width: 640px) {
