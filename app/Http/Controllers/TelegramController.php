@@ -23,6 +23,27 @@ class TelegramController extends Controller
         ]);
     }
 
+    /** Looks the username up while the customer is still typing. Free, and takes no money. */
+    public function check(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'kind'      => ['required', 'in:stars,premium'],
+            'recipient' => ['required', 'string', 'max:80'],
+        ]);
+
+        $recipient = $this->username($data['recipient']);
+        $found     = $recipient
+            ? $this->lookup($data['kind'] === 'stars' ? TelegramApi::STARS : array_key_first(TelegramApi::PREMIUM), $recipient)
+            : ['valid' => false, 'sure' => true, 'type' => null, 'code' => 'invalid_link'];
+
+        return response()->json(['success' => true, 'data' => [
+            'valid'   => $found['valid'],
+            'sure'    => $found['sure'],
+            'type'    => $found['type'],
+            'message' => $found['valid'] ? null : $this->why($found['code']),
+        ]]);
+    }
+
     public function purchase(Request $request): JsonResponse
     {
         $data = $request->validate([
@@ -71,9 +92,9 @@ class TelegramController extends Controller
             }
 
             // Check the username before taking any money.
-            $check = TelegramApi::check($service, $recipient);
-            if (($check['valid'] ?? null) === false) {
-                return $this->fail($this->why($check['error_code'] ?? null), 'BAD_USERNAME');
+            $found = $this->lookup($service, $recipient);
+            if (! $found['valid']) {
+                return $this->fail($this->why($found['code']), 'BAD_USERNAME');
             }
 
             try {
@@ -103,6 +124,38 @@ class TelegramController extends Controller
     }
 
     // ─────────────────────────────────────────────────────────
+
+    /**
+     * Clear answers are remembered for 10 minutes, so typing and then paying
+     * asks the provider once. No clear answer counts as "not sure", never as
+     * "wrong": the provider checks again when the order is placed.
+     */
+    private function lookup(int $service, string $recipient): array
+    {
+        $key    = 'telegram:user:' . ($service === TelegramApi::STARS ? 's:' : 'p:') . strtolower($recipient);
+        $cached = Cache::get($key);
+
+        if (is_array($cached)) {
+            return $cached;
+        }
+
+        $res   = TelegramApi::ready() ? TelegramApi::check($service, $recipient) : [];
+        $valid = $res['valid'] ?? null;
+        $type  = $res['recipient_type'] ?? null;
+
+        $found = [
+            'valid' => $valid !== false,
+            'sure'  => $valid === false || ($valid === true && ($res['verified'] ?? false) === true),
+            'type'  => in_array($type, ['user', 'bot', 'chat'], true) ? $type : null,
+            'code'  => $valid === false ? ($res['error_code'] ?? 'recipient_not_found') : null,
+        ];
+
+        if ($found['sure']) {
+            Cache::put($key, $found, 600);
+        }
+
+        return $found;
+    }
 
     private function answer(Request $request, object $order): JsonResponse
     {

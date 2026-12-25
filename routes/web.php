@@ -107,6 +107,7 @@ Route::middleware('auth')->group(function () {
     // Telegram Stars and Premium
     Route::prefix('telegram')->name('telegram.')->group(function () {
         Route::get('/', [TelegramController::class, 'index'])->name('index');
+        Route::post('/check', [TelegramController::class, 'check'])->middleware('throttle:40,1')->name('check');
         Route::post('/purchase', [TelegramController::class, 'purchase'])->middleware('throttle:15,1')->name('purchase');
         Route::get('/orders/{ref}', [TelegramController::class, 'status'])->name('status');
     });

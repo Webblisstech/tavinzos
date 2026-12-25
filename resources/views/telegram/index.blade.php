@@ -19,7 +19,7 @@
 
 <style>
     /* ── Telegram: phone first, self-contained, colours come from the layout ── */
-    .tg { --tone:#f0900f; --tone-t:rgba(240,144,15,.12); display:grid; grid-template-columns:minmax(0,1fr); gap:20px; color:var(--ink); }
+    .tg { --tone:#f0900f; --tone-t:rgba(240,144,15,.12); position:relative; display:grid; grid-template-columns:minmax(0,1fr); gap:20px; color:var(--ink); }
     .tg[data-on="premium"] { --tone:#8257e6; --tone-t:rgba(130,87,230,.12); }
     .dark .tg[data-on="premium"] { --tone:#a98bf5; --tone-t:rgba(169,139,245,.16); }
     .tg, .tg *, .tgd, .tgd * { box-sizing:border-box; }
@@ -35,7 +35,7 @@
     @media (max-width:1023px) { .app-wa { display:none; } }   /* would cover the pay bar; still in More */
 
     /* History sits on the page title's line on phones */
-    .tg-hist { justify-self:end; display:inline-flex; align-items:center; gap:5px; height:32px; margin:-41px 0 -17px; font-size:12.5px; font-weight:600; color:var(--accent); animation:none !important; }
+    .tg-hist { position:absolute; top:-41px; right:0; display:inline-flex; align-items:center; gap:5px; height:32px; font-size:12.5px; font-weight:600; color:var(--accent); animation:none !important; }
 
     @media (min-width:640px) { .tg { max-width:600px; margin:0 auto; } }
     @media (min-width:1024px) {
@@ -67,6 +67,22 @@
     .tg .tg-in input::placeholder { color:var(--muted); opacity:.8; font-size:14px; font-weight:400; }
     .tg-paste { flex-shrink:0; height:36px; padding:0 14px; border:0; border-radius:11px; background:var(--bg); color:var(--ink); font-size:12px; font-weight:700; cursor:pointer; }
     .tg-paste:active { transform:scale(.95); }
+    /* Username check: spinner, tick or cross inside the box */
+    .tg-seen { display:none; place-items:center; width:26px; height:26px; margin-right:6px; flex-shrink:0; border-radius:50%; }
+    .tg-seen svg { display:none !important; }
+    .tg-in[data-v="checking"] .tg-seen, .tg-in[data-v="ok"] .tg-seen, .tg-in[data-v="unsure"] .tg-seen, .tg-in[data-v="bad"] .tg-seen { display:grid; }
+    .tg-in[data-v="checking"] .tg-seen { width:20px; height:20px; margin-right:9px; border:2.5px solid var(--tone-t); border-top-color:var(--tone); animation:tg-spin .7s linear infinite; }
+    .tg-in[data-v="ok"] { border-color:var(--mint); }
+    .tg-in[data-v="ok"] .tg-seen { background:var(--mint-t); color:var(--mint); animation:tg-pop .4s var(--ease); }
+    .tg-in[data-v="ok"] .tg-seen .is-ok { display:block !important; }
+    .tg-in[data-v="unsure"] .tg-seen { background:rgba(245,165,36,.16); color:#a4650b; }
+    .dark .tg-in[data-v="unsure"] .tg-seen { color:#fbbf24; }
+    .tg-in[data-v="bad"] { border-color:var(--blue); }
+    .tg-in[data-v="bad"] .tg-seen { background:var(--blue-t); color:var(--accent); }
+    .tg-in[data-v="unsure"] .tg-seen .is-no, .tg-in[data-v="bad"] .tg-seen .is-no { display:block !important; }
+    .tg-hint.is-ok { font-weight:600; color:var(--mint); }
+    .tg-hint.is-unsure { font-weight:600; color:#a4650b; }
+    .dark .tg-hint.is-unsure { color:#fbbf24; }
     .tg-worth { flex-shrink:0; padding-right:9px; font-size:13px; font-weight:700; color:var(--mint); }
     .tg-hint { margin-top:7px !important; font-size:11.5px; line-height:1.45; color:var(--muted); }
     .tg-bad { margin-top:7px !important; font-size:12px; font-weight:600; line-height:1.4; color:var(--accent); }
@@ -206,10 +222,14 @@
                 <div class="tg-in" id="tg-to-box">
                     <span class="tg-at" aria-hidden="true">@</span>
                     <input id="tg-to" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done" maxlength="80" placeholder="{{ __('Telegram username') }}" aria-describedby="tg-hint tg-bad">
+                    <span class="tg-seen" aria-hidden="true">
+                        <svg class="is-ok" viewBox="0 0 24 24" width="14" height="14" style="width:14px !important;height:14px !important" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+                        <svg class="is-no" viewBox="0 0 24 24" width="14" height="14" style="width:14px !important;height:14px !important" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"><path d="M12 5v8M12 18.500v.1"/></svg>
+                    </span>
                     <button type="button" class="tg-paste" id="tg-paste" hidden>{{ __('Paste') }}</button>
                 </div>
                 <p class="tg-bad" id="tg-bad" role="alert" hidden></p>
-                <p class="tg-hint" id="tg-hint"></p>
+                <p class="tg-hint" id="tg-hint" aria-live="polite"></p>
                 @if ($recent->isNotEmpty())
                     <div class="tg-again" aria-label="{{ __('Sent before') }}">
                         @foreach ($recent as $name)
@@ -301,11 +321,13 @@
 @php
     $tgData = [
         'catalog' => $catalog, 'balance' => $balance, 'symbol' => $symbol,
-        'urls' => ['buy' => route('telegram.purchase'), 'status' => url('/telegram/orders'), 'wallet' => route('wallet.index')],
+        'urls' => ['check' => route('telegram.check'), 'buy' => route('telegram.purchase'), 'status' => url('/telegram/orders'), 'wallet' => route('wallet.index')],
         't' => [
             'months' => __(':n months'), 'mo' => __('months'), 'from' => __('From :p'), 'wallet' => __('Wallet: :p'), 'pickStars' => __('Choose how many Stars'), 'pickPlan' => __('Choose a plan'), 'perMonth' => __(':p/month'), 'save' => __('Save :n%'),
             'hintStars' => __('A person or a channel. Example: @name'), 'hintPremium' => __('A person only, not a channel or bot. Example: @name'),
             'badUser' => __('Enter a valid Telegram username, like @name.'), 'short' => __('You need :gap more in your wallet.'),
+            'checking' => __('Checking the username…'), 'okUser' => __(':n found on Telegram'), 'okChat' => __(':n found. This is a channel or group.'), 'okBot' => __(':n found. This is a bot.'),
+            'unsure' => __('We could not confirm this username. Check the spelling before you pay.'), 'unsurePay' => __('We could not confirm this username, so check it letter by letter. Telegram gifts cannot be taken back once sent.'),
             'confirm' => __('Check before you pay'), 'confirmText' => __('Make sure the username is right. Telegram gifts cannot be taken back once sent.'),
             'pay' => __('Pay :p'), 'edit' => __('Go back'), 'busy' => __('Sending your order'), 'busyText' => __('Please keep this page open.'),
             'sent' => __('Order received'), 'sentText' => __('It is on its way and usually takes a few minutes. You can close this; we will keep working on it.'),
@@ -413,7 +435,6 @@
             b.querySelector('[data-price]').textContent = p ? cash(p) : '—';
         });
         document.querySelectorAll('[data-plan]').forEach(function (b) { b.setAttribute('aria-checked', Number(b.dataset.plan) === plan ? 'true' : 'false'); });
-        $('tg-hint').textContent = tab === 'stars' ? t.hintStars : t.hintPremium;
         if (cat.stars) $('tg-from-stars').textContent = fill(t.from, { p: cash(starPrice(cat.stars.min)) });
         if (cat.premium.length) $('tg-from-premium').textContent = fill(t.from, { p: cash(cat.premium[0].total) });
         if ($('tg-worth')) $('tg-worth').textContent = input.value && starPrice(qty) ? cash(starPrice(qty)) : '';
@@ -426,7 +447,7 @@
     }
     packs.forEach(function (b) { b.addEventListener('click', function () { qty = Number(b.dataset.qty); input.value = ''; draw(); }); });
     if (input) input.addEventListener('input', function () { input.value = input.value.replace(/\D/g, ''); qty = input.value ? Number(input.value) : null; draw(); });
-    to.addEventListener('input', function () { $('tg-to-box').classList.remove('is-bad'); userError(''); });
+    to.addEventListener('input', function () { $('tg-to-box').classList.remove('is-bad'); lookup(650); });
     document.querySelectorAll('[data-name]').forEach(function (b) {
         b.addEventListener('click', function () { to.value = b.dataset.name.replace('@', ''); to.dispatchEvent(new Event('input')); });
     });
@@ -443,10 +464,47 @@
             tab = b.dataset.tab; $('tg').dataset.on = tab;
             document.querySelectorAll('[data-tab]').forEach(function (o) { o.setAttribute('aria-selected', o === b ? 'true' : 'false'); });
             $('tg-stars').hidden = tab !== 'stars'; $('tg-premium').hidden = tab !== 'premium';
-            draw();
+            draw(); lookup(0);   // Premium has its own rule: people only
         });
     });
-    drawPlans(); draw();
+
+    /* ── Checking the username ── */
+    var box = $('tg-to-box'), hint = $('tg-hint'), known = {}, seen = { state: '' }, timer = null, waiting = false;
+    var canPaste = !$('tg-paste').hidden, nextLabel = $('tg-next').textContent;
+
+    function mark(state, msg) {
+        seen = { state: state };
+        if (state) box.dataset.v = state; else delete box.dataset.v;
+        $('tg-paste').hidden = !canPaste || !!to.value;
+        userError(state === 'bad' ? msg : '');
+        hint.className = 'tg-hint' + (state === 'ok' ? ' is-ok' : state === 'unsure' ? ' is-unsure' : '');
+        hint.textContent = state === 'bad' ? '' : msg || (tab === 'stars' ? t.hintStars : t.hintPremium);
+        if (!waiting || state === 'checking') return;
+        waiting = false; $('tg-next').textContent = nextLabel; $('tg-next').disabled = !pick();
+        if (state === 'ok' || state === 'unsure') confirmOrder(); else badUser(msg || t.badUser);
+    }
+    function settle(d, name) {
+        if (!d.valid) return mark('bad', d.message);
+        if (!d.sure) return mark('unsure', t.unsure);
+        mark('ok', fill(d.type === 'chat' ? t.okChat : d.type === 'bot' ? t.okBot : t.okUser, { n: name }));
+    }
+    function lookup(delay) {
+        clearTimeout(timer);
+        var name = user(), kind = tab, key = name && kind + name.toLowerCase();
+        if (!name) return mark('');
+        if (known[key]) return settle(known[key], name);
+        mark('checking', t.checking);
+        timer = setTimeout(function () {
+            var still = function () { var n = user(); return n && tab + n.toLowerCase() === key; };   // ignore late answers
+            call(cfg.urls.check, { kind: kind, recipient: name }).then(function (r) {
+                if (r.ok) { if (r.json.data.sure) known[key] = r.json.data; if (still()) settle(r.json.data, name); }
+                else if (still()) mark('unsure', t.unsure);
+            }).catch(function () { if (still()) mark('unsure', t.unsure); });
+        }, delay);
+    }
+    to.addEventListener('blur', function () { if (to.value.trim() && !user()) mark('bad', t.badUser); });
+
+    drawPlans(); draw(); lookup(0);
 
     /* ── Paying ── */
     var order = null, busy = false, finished = false;
@@ -455,7 +513,7 @@
         return Array.prototype.map.call(a, function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
     }
     function badUser(msg) {
-        userError(msg); $('tg-to-box').classList.remove('is-bad'); void $('tg-to-box').offsetWidth; $('tg-to-box').classList.add('is-bad');
+        waiting = false; mark('bad', msg); $('tg-to-box').classList.remove('is-bad'); void $('tg-to-box').offsetWidth; $('tg-to-box').classList.add('is-bad');
         to.focus({ preventScroll: true }); $('tg-to-box').scrollIntoView({ block: 'center', behavior: 'smooth' });
     }
     function show(o) {
@@ -471,14 +529,21 @@
         e.preventDefault();
         var x = pick(), name = user();
         if (!x || busy) return;
-        if (!name) return badUser(t.badUser);
         if (x.total > balance) return draw();
-        userError('');
+        if (!name) return badUser(t.badUser);
+        if (seen.state === 'bad') return badUser(bad.textContent);
+        // Still checking: wait for the answer, then carry on by itself.
+        if (seen.state === 'checking') { waiting = true; $('tg-next').textContent = t.checking.replace(/ .*/, '…'); $('tg-next').disabled = true; return; }
+        confirmOrder();
+    });
+    function confirmOrder() {
+        var x = pick(), name = user();
+        if (!x || !name || busy || dlg.open || x.total > balance) return;
         x.to = name; x.id = id(); order = x; finished = false;   // one id per order: a repeat never charges twice
         $('tgd-item').textContent = x.name; $('tgd-to').textContent = name; $('tgd-total').textContent = cash(x.total);
-        show({ icon: x.stars ? 'tg-i-star' : 'tg-i-crown', title: t.confirm, text: t.confirmText, list: true, go: fill(t.pay, { p: cash(x.total) }), onGo: pay, alt: t.edit });
+        show({ icon: x.stars ? 'tg-i-star' : 'tg-i-crown', title: t.confirm, text: seen.state === 'unsure' ? t.unsurePay : t.confirmText, list: true, go: fill(t.pay, { p: cash(x.total) }), onGo: pay, alt: t.edit });
         dlg.showModal();
-    });
+    }
     function pay() {
         if (busy) return;
         busy = true;
