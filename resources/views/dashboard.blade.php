@@ -34,20 +34,22 @@
         'bag'    => '<path d="M11.2 13V9.8a4.8 4.8 0 0 1 9.6 0V13" fill="none" stroke="#6d3fd0" stroke-width="2.4" stroke-linecap="round"/><path d="M8.3 10.5h15.4a2.5 2.5 0 0 1 2.5 2.2l1.2 12a3.3 3.3 0 0 1-3.3 3.7H7.9a3.3 3.3 0 0 1-3.3-3.7l1.2-12a2.5 2.5 0 0 1 2.5-2.2z" fill="url(#dz-violet)"/><circle cx="11.2" cy="14.3" r="1.3" fill="#fff"/><circle cx="20.8" cy="14.3" r="1.3" fill="#fff"/><path d="M11.5 19.5a5 5 0 0 0 9 0" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>',
         'wallet' => '<path d="M7 9.500 20.500 4.300a2.200 2.200 0 0 1 3 2v4z" fill="#1c8f57"/><rect x="3.500" y="8.500" width="25" height="19" rx="5" fill="url(#dz-green)"/><path d="M28.500 14.500H22a3.700 3.700 0 0 0 0 7.400h6.500z" fill="#fff"/><circle cx="22.400" cy="18.200" r="1.700" fill="#1fa463"/>',
         'orders' => '<rect x="5.5" y="5" width="21" height="24" rx="5" fill="url(#dz-amber)"/><rect x="8.5" y="9" width="15" height="17" rx="2.5" fill="#fff"/><rect x="11" y="3" width="10" height="6" rx="3" fill="#a85a08"/><path d="m11.3 14.3 1.3 1.3 2.3-2.6M11.3 20.3l1.3 1.3 2.3-2.6" fill="none" stroke="#1fa463" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M17.5 14.8h3.3M17.5 20.8h3.3" stroke="#c9ced9" stroke-width="1.8" stroke-linecap="round"/>',
-        'swap'   => '<circle cx="16" cy="16" r="12.500" fill="url(#dz-teal)"/><path d="M10 13.200h11.500M18.500 10l3.200 3.200-3.200 3.200M22 19.400H10.500M13.500 16.200l-3.200 3.200 3.200 3.200" fill="none" stroke="#fff" stroke-width="2.100" stroke-linecap="round" stroke-linejoin="round"/>',
+        'plane'  => '<path d="M29 4 3.200 13.600a.7.7 0 0 0 0 1.300l7.600 2.900z" fill="#8cc6ff"/><path d="M29 4 10.800 17.800l1.700 8.700z" fill="#1d57c4"/><path d="M29 4 12.500 26.500l4.700-5z" fill="#3f86ee"/><path d="M29 4 15 19.700l8.300 6.500a.8.8 0 0 0 1.300-.5z" fill="url(#dz-blue)"/>',
+        'key'    => '<path d="M17.500 14.500 5.800 26.200M9.300 22.700l3.300 3.300M13 19l2.600 2.600" fill="none" stroke="#e38b12" stroke-width="3.600" stroke-linecap="round" stroke-linejoin="round"/><circle cx="21" cy="11" r="8" fill="url(#dz-amber)"/><circle cx="22.700" cy="9.300" r="2.700" fill="#fff"/>',
         'gift'   => '<rect x="5.500" y="14" width="21" height="14.500" rx="3.500" fill="url(#dz-red)"/><rect x="3.500" y="9.500" width="25" height="7" rx="2.500" fill="#ff7d81"/><path d="M13.700 9.500h4.600v19h-4.600z" fill="url(#dz-amber)"/><path d="M16 9.500c-1.500-4-4-6-6.300-5.200-2.400 1-1.700 5.200 6.300 5.200zM16 9.500c1.500-4 4-6 6.300-5.200 2.400 1 1.700 5.200-6.300 5.200z" fill="none" stroke="#f09a22" stroke-width="2.200" stroke-linejoin="round"/>',
-        'chat'   => '<path d="M16 4.500c7.200 0 12.500 4.600 12.500 10.500S23.200 25.500 16 25.500c-1.300 0-2.600-.2-3.800-.5L6.800 27.800a.8.8 0 0 1-1.100-.9l.9-4.500C4.600 20.500 3.500 17.900 3.500 15 3.500 9.100 8.800 4.500 16 4.500z" fill="url(#dz-blue)"/><circle cx="10.800" cy="15" r="1.800" fill="#fff"/><circle cx="16" cy="15" r="1.800" fill="#fff"/><circle cx="21.200" cy="15" r="1.800" fill="#fff"/>',
         'more'   => '<rect x="4" y="4" width="11" height="11" rx="3.8" fill="url(#dz-red)"/><rect x="17" y="4" width="11" height="11" rx="3.8" fill="url(#dz-blue)"/><rect x="4" y="17" width="11" height="11" rx="3.8" fill="url(#dz-amber)"/><rect x="17" y="17" width="11" height="11" rx="5.5" fill="url(#dz-green)"/>',
     ];
 
     $shortcuts = [
         ['label' => __('Numbers'),      'route' => 'numbers.index',      'art' => 'phone',  'c' => '#3b82f6'],
         ['label' => __('Buy logs'),     'route' => 'logs.index',         'art' => 'bag',    'c' => '#8b5cf6'],
+        // Opens the logs store for now. Change the route when it has its own page.
+        ['label' => __('Buy socials'),  'route' => 'logs.index',         'art' => 'key',    'c' => '#f09a22'],
+        // Shows "Soon" until a route named telegram.index exists.
+        ['label' => __('Telegram'),     'route' => 'telegram.index',     'art' => 'plane',  'c' => '#3b82f6'],
         ['label' => __('Add funds'),    'route' => 'wallet.index',       'art' => 'wallet', 'c' => '#22a565'],
         ['label' => __('Orders'),       'route' => 'orders.index',       'art' => 'orders', 'c' => '#f09a22'],
-        ['label' => __('Transactions'), 'route' => 'transactions.index', 'art' => 'swap',   'c' => '#14a3a8'],
         ['label' => __('Refer & earn'), 'route' => 'affiliates.index',   'art' => 'gift',   'c' => '#e5484d'],
-        ['label' => __('Support'),      'route' => 'support.index',      'art' => 'chat',   'c' => '#3b82f6'],
         ['label' => __('More'),         'route' => null,                 'art' => 'more',   'c' => '#7b8496'],
     ];
 
@@ -76,27 +78,11 @@
     /* Greeting + wallet */
     .dash-hello { margin:0 0 10px !important; font-size:17px; font-weight:700; letter-spacing:-.025em; color:var(--d-ink); }
     @media (min-width:1024px) { .dash-hello { display:none; } }   /* already in the top bar */
-    .dash-wallet { position:relative; overflow:hidden; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:16px 18px; border:1px solid var(--d-line); border-radius:22px;
-        background:linear-gradient(115deg, var(--d-tint), transparent 70%), var(--d-card); box-shadow:0 18px 30px -24px rgba(217,31,44,.6); }
-    .dash-wallet::after { content:""; position:absolute; top:0; bottom:0; left:-40%; width:30%; transform:skewX(-18deg); pointer-events:none;
-        background:linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent); animation:dash-shine 1.1s ease-out .7s; }
-    .dark .dash-wallet::after { opacity:.12; }
-    .dash-wallet-main { min-width:0; }
-    .dash-wallet-main small { font-size:11.5px; font-weight:600; color:var(--d-muted); }
-    .dash-bal-row { display:flex; align-items:center; gap:4px; }
-    .dash-bal { min-width:0; font-size:clamp(19px, 6vw, 25px); font-weight:800; line-height:1.25; color:var(--d-mint); transition:filter .25s; }
-    .dash-eye { display:grid; place-items:center; width:36px; height:36px; flex-shrink:0; padding:0; border:0; border-radius:999px; background:transparent; color:var(--d-muted); cursor:pointer; }
-    .dash-eye:hover { color:var(--d-ink); }
-    .dash-eye svg { width:17px; height:17px; }
-    .dash-eye .slash { stroke-dasharray:26; stroke-dashoffset:26; transition:stroke-dashoffset .28s var(--d-ease); }
-    .hide-balance .dash-eye .slash { stroke-dashoffset:0; }
-    .hide-balance [data-wallet-balance] { filter:blur(8px); user-select:none; }
-    .dash .dash-fund { position:relative; z-index:1; display:inline-flex; align-items:center; gap:6px; flex-shrink:0; height:40px; padding:0 17px 0 13px; border-radius:999px; background:var(--d-red); color:#fff; font-size:13px; font-weight:700;
-        box-shadow:0 12px 20px -12px rgba(217,31,44,.9); transition:transform .2s var(--d-ease), filter .2s; }
-    .dash-fund:hover { filter:brightness(.93); transform:translateY(-1px); }
-    .dash-fund:active { transform:scale(.96); }
-    .dash-fund svg { transition:transform .3s var(--d-ease); }
-    .dash-fund:hover svg { transform:rotate(90deg); }
+    .dash-hero { display:grid; grid-template-columns:minmax(0,1fr); gap:20px; }
+    @media (min-width:1024px) {
+        .dash-hero { grid-template-columns:minmax(0,380px) minmax(0,1fr); align-items:center; gap:28px; }
+        .dash .dash-hero .dash-apps { grid-template-columns:repeat(4, minmax(0,1fr)); }
+    }
 
     /* Shortcuts */
     .dash-apps { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:16px 6px; }
@@ -109,6 +95,8 @@
     .dash-app:hover .dash-app-ico svg { transform:scale(1.1) rotate(-5deg); }
     .dash-app:active .dash-app-ico { transform:scale(.9); }
     .dash-app > span:last-child { max-width:100%; }
+    .dash .dash-app.is-soon { position:relative; color:var(--d-muted); cursor:default; }
+    .dash-soon { position:absolute; top:-6px; left:calc(50% + 6px); padding:2px 7px; border-radius:999px; background:var(--d-red); color:#fff; font-size:9.5px; font-weight:700; }
 
     /* Section heads and cards */
     .dash-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px; }
@@ -191,24 +179,18 @@
     .dash-medal { display:grid; place-items:center; width:26px; height:26px; margin:0 4px; flex-shrink:0; border-radius:50%; color:#fff; font-size:11px; font-weight:800; background:var(--c); }
 
     .dash a:focus-visible, .dash button:focus-visible { outline:3px solid var(--d-text); outline-offset:2px; }
-    @media (max-width:374px) { .dash-wallet { padding:14px; } .dash-app-ico { width:46px; height:46px; border-radius:15px; } .dash .dash-app { font-size:10.5px; } }
+    @media (max-width:374px) { .dash-app-ico { width:46px; height:46px; border-radius:15px; } .dash .dash-app { font-size:10.5px; } }
 
     @keyframes dash-rise  { from { opacity:0; transform:translateY(14px); } }
     @keyframes dash-pop   { from { opacity:0; transform:scale(.7); } }
-    @keyframes dash-shine { to { left:115%; } }
     @keyframes dash-x     { from { transform:scaleX(0); } }
     @keyframes dash-y     { from { transform:scaleY(0); } }
     @keyframes dash-blink { 50% { opacity:.25; } }
     @media (prefers-reduced-motion: reduce) { .dash *, .dash > *, .dash *::before, .dash *::after { animation:none !important; transition:none !important; } }
 </style>
 
-{{-- Applied before the balance is drawn, so a hidden balance never flashes --}}
-<script>
-    try { if (localStorage.getItem('hide-balance') === '1') document.documentElement.classList.add('hide-balance'); } catch (e) {}
-</script>
-
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
-    @foreach (['red' => ['#ff6b70', '#cf1a27'], 'blue' => ['#6db0ff', '#2563dc'], 'violet' => ['#b493ff', '#7443e0'], 'amber' => ['#ffc95c', '#ec8a14'], 'green' => ['#6bdc94', '#1fa463'], 'teal' => ['#5fdcd6', '#0f8f98']] as $id => $g)
+    @foreach (['red' => ['#ff6b70', '#cf1a27'], 'blue' => ['#6db0ff', '#2563dc'], 'violet' => ['#b493ff', '#7443e0'], 'amber' => ['#ffc95c', '#ec8a14'], 'green' => ['#6bdc94', '#1fa463']] as $id => $g)
         <linearGradient id="dz-{{ $id }}" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="{{ $g[0] }}"/><stop offset="1" stop-color="{{ $g[1] }}"/></linearGradient>
     @endforeach
 </defs></svg>
@@ -218,46 +200,54 @@
     {{-- ═══════════ Greeting + wallet ═══════════ --}}
     <section style="--o:0">
         <h2 class="dash-hello">{{ $hello }}, {{ $firstName }}</h2>
-        <div class="dash-wallet">
-            <div class="dash-wallet-main">
-                <small>{{ __('Wallet balance') }}</small>
-                <div class="dash-bal-row">
-                    <span class="dash-bal dash-num dash-cut" data-wallet-balance data-count-up>{{ $balance['formatted'] }}</span>
-                    <button type="button" class="dash-eye" id="dash-eye" aria-pressed="false" aria-label="{{ __('Hide balance') }}">
+        <div class="dash-hero">
+            <div class="app-bank">
+                <svg class="app-bank-art" viewBox="0 0 200 160" width="225" height="180" style="width:225px !important;height:180px !important;max-width:none !important" fill="none" stroke="#fff" aria-hidden="true"><circle cx="160" cy="20" r="40"/><circle cx="160" cy="20" r="68"/><circle cx="160" cy="20" r="96"/><circle cx="160" cy="20" r="124"/></svg>
+                <div class="app-bank-top">
+                    <span>{{ __('Wallet balance') }}</span>
+                    <button type="button" class="app-eye" data-balance-eye aria-pressed="false" aria-label="{{ __('Hide balance') }}">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3.5 3.5l17 17"/></svg>
                     </button>
                 </div>
+                <div class="app-bank-amt" data-wallet-balance data-count-up>{{ $balance['formatted'] }}</div>
+                <div class="app-bank-btns">
+                    <a href="{{ route('wallet.index') }}" class="is-main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>{{ __('Add funds') }}</a>
+                    <a href="{{ route('transactions.index') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.500 12a8.500 8.500 0 1 0 2.700-6.200L3.500 8.300M3.500 3.800v4.500H8M12 7.500V12l3 2"/></svg>{{ __('History') }}</a>
+                </div>
             </div>
-            <a href="{{ route('wallet.index') }}" class="dash-fund">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-                {{ __('Fund') }}
-            </a>
-        </div>
-    </section>
 
     {{-- ═══════════ Shortcuts ═══════════ --}}
-    <nav class="dash-apps" style="--o:1" aria-label="{{ __('Shortcuts') }}">
+    <nav class="dash-apps" aria-label="{{ __('Shortcuts') }}">
         @foreach ($shortcuts as $i => $a)
-            @if ($a['route'])
-                <a href="{{ Route::has($a['route']) ? route($a['route']) : '#' }}" class="dash-app" style="--i:{{ $i }}; --c:{{ $a['c'] }}">
-                    <span class="dash-app-ico"><svg viewBox="0 0 32 32" aria-hidden="true">{!! $art[$a['art']] !!}</svg></span>
+            @if ($a['route'] && ! Route::has($a['route']))
+                <span class="dash-app is-soon" style="--i:{{ $i }}; --c:{{ $a['c'] }}">
+                    <span class="dash-app-ico"><svg viewBox="0 0 32 32" width="30" height="30" style="display:block;width:30px !important;height:30px !important;max-width:none !important" aria-hidden="true">{!! $art[$a['art']] !!}</svg></span>
+                    <i class="dash-soon" style="font-style:normal">{{ __('Soon') }}</i>
+                    <span class="dash-cut">{{ $a['label'] }}</span>
+                </span>
+            @elseif ($a['route'])
+                <a href="{{ route($a['route']) }}" class="dash-app" style="--i:{{ $i }}; --c:{{ $a['c'] }}">
+                    <span class="dash-app-ico"><svg viewBox="0 0 32 32" width="30" height="30" style="display:block;width:30px !important;height:30px !important;max-width:none !important" aria-hidden="true">{!! $art[$a['art']] !!}</svg></span>
                     <span class="dash-cut">{{ $a['label'] }}</span>
                 </a>
             @else
                 {{-- Opens the full menu on phones; computers already show it --}}
                 <button type="button" data-open-sidebar class="dash-app app-mobile-only" style="--i:{{ $i }}; --c:{{ $a['c'] }}">
-                    <span class="dash-app-ico"><svg viewBox="0 0 32 32" aria-hidden="true">{!! $art[$a['art']] !!}</svg></span>
+                    <span class="dash-app-ico"><svg viewBox="0 0 32 32" width="30" height="30" style="display:block;width:30px !important;height:30px !important;max-width:none !important" aria-hidden="true">{!! $art[$a['art']] !!}</svg></span>
                     <span class="dash-cut">{{ $a['label'] }}</span>
                 </button>
                 <a href="{{ Route::has('settings.index') ? route('settings.index') : '#' }}" class="dash-app app-desktop-only" style="--i:{{ $i }}; --c:{{ $a['c'] }}">
-                    <span class="dash-app-ico"><svg viewBox="0 0 32 32" aria-hidden="true">{!! $art[$a['art']] !!}</svg></span>
+                    <span class="dash-app-ico"><svg viewBox="0 0 32 32" width="30" height="30" style="display:block;width:30px !important;height:30px !important;max-width:none !important" aria-hidden="true">{!! $art[$a['art']] !!}</svg></span>
                     <span class="dash-cut">{{ __('Settings') }}</span>
                 </a>
             @endif
         @endforeach
     </nav>
+        </div>
+    </section>
 
-    @include('partials.banners', ['class' => ''])
+    {{-- Banners are off for now. To bring them back, move this line out of the comment:
+         @include('partials.banners', ['class' => '']) --}}
 
     {{-- ═══════════ Numbers today + recent orders ═══════════ --}}
     @php $showLive = $live->isNotEmpty() || $active > 0; @endphp
@@ -453,19 +443,3 @@
     </div>
 </div>
 @endsection
-
-@push('scripts')
-<script>
-    (function () {
-        var eye = document.getElementById('dash-eye');
-        var root = document.documentElement;
-        if (!eye) return;
-        eye.setAttribute('aria-pressed', root.classList.contains('hide-balance') ? 'true' : 'false');
-        eye.addEventListener('click', function () {
-            var hidden = root.classList.toggle('hide-balance');
-            eye.setAttribute('aria-pressed', hidden ? 'true' : 'false');
-            try { localStorage.setItem('hide-balance', hidden ? '1' : '0'); } catch (e) {}
-        });
-    })();
-</script>
-@endpush
