@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Shipment;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Auth;
@@ -17,13 +18,9 @@ class TrackingController extends Controller
 
     public function index()
     {
-        $response = $this->client()->get('/trackings', ['per_page' => 30]);
-
-        if ($response->failed()) {
-            return back()->with('status', $response->json('error.message') ?? 'Could not load shipments.');
-        }
-
-        $shipments = $response->json('data', []);
+        $shipments = Shipment::where('user_id', Auth::id())
+            ->latest()
+            ->get();
 
         return view('tracking.index', compact('shipments'));
     }
@@ -72,7 +69,40 @@ class TrackingController extends Controller
             return back()->withInput()->with('status', $msg);
         }
 
-        $trackingId = $response->json('data.tracking_id');
+        $apiData = $response->json('data', []);
+        $trackingId = $apiData['tracking_id'] ?? null;
+
+        if (!$trackingId) {
+            return back()->withInput()->with('status', 'Shipment created but no tracking ID returned.');
+        }
+
+        // Save to our database
+        Shipment::create([
+            'user_id'                 => Auth::id(),
+            'tracking_id'             => $trackingId,
+            'status'                  => $apiData['status'] ?? 'pending',
+            'sender_name'             => $data['sender_name'],
+            'sender_email'            => $data['sender_email'],
+            'sender_address'          => $data['sender_address'],
+            'sender_contact'          => $data['sender_contact'] ?? null,
+            'dispatch_location'       => $data['dispatch_location'],
+            'receiver_name'           => $data['receiver_name'],
+            'receiver_address'        => $data['receiver_address'],
+            'receiver_email'          => $data['receiver_email'] ?? null,
+            'receiver_contact'        => $data['receiver_contact'] ?? null,
+            'destination'             => $data['destination'],
+            'carrier_key'             => $data['carrier_key'],
+            'carrier_name'            => $apiData['carrier']['name'] ?? null,
+            'package_description'     => $data['package_description'],
+            'weight'                  => $data['weight'],
+            'quantity'                => $data['quantity'],
+            'shipment_mode'           => $data['shipment_mode'],
+            'payment_mode'            => $data['payment_mode'],
+            'dispatch_date'           => $data['dispatch_date'],
+            'estimated_delivery_date' => $data['estimated_delivery_date'],
+            'delivery_time'           => $data['delivery_time'],
+            'api_response'            => $apiData,
+        ]);
 
         return redirect()
             ->route('tracking.show', $trackingId)
@@ -81,17 +111,9 @@ class TrackingController extends Controller
 
     public function show(string $trackingId)
     {
-        $response = $this->client()->get("/trackings/{$trackingId}");
-
-        if ($response->status() === 404) {
-            abort(404);
-        }
-
-        if ($response->failed()) {
-            return back()->with('status', 'Could not load shipment.');
-        }
-
-        $shipment = $response->json('data');
+        $shipment = Shipment::where('tracking_id', $trackingId)
+            ->where('user_id', Auth::id())
+            ->firstOrFail();
 
         return view('tracking.show', compact('shipment'));
     }
