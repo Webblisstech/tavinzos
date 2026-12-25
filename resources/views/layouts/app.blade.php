@@ -201,21 +201,21 @@
 
         /* ── phone bottom bar ── */
         .app-tabs { position:fixed; left:0; right:0; bottom:0; z-index:40; display:grid; grid-template-columns:repeat(5,minmax(0,1fr));
-            height:calc(var(--tabbar) + env(safe-area-inset-bottom, 0px)); padding:6px 6px calc(6px + env(safe-area-inset-bottom, 0px));
-            background:var(--surface); border-top:1px solid var(--line); }
+            height:calc(var(--tabbar) + env(safe-area-inset-bottom, 0px)); padding:0 8px env(safe-area-inset-bottom, 0px);
+            border-radius:22px 22px 0 0; background:var(--surface); box-shadow:0 0 0 1px var(--line), 0 -14px 34px -18px rgba(15,23,42,.28); }
         @media (min-width:1024px) { .app-tabs { display:none; } }
-        .app-tab { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; min-width:0; padding:0; border:0; background:transparent;
+        .app-tab { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; min-width:0; padding:4px 0 0; border:0; background:transparent;
             color:var(--muted); text-decoration:none; cursor:pointer; transition:color .2s; -webkit-tap-highlight-color:transparent; }
-        .app-tab-ico { display:grid; place-items:center; width:52px; max-width:100%; height:29px; border-radius:999px; font-size:19px; line-height:1; transition:background .25s, transform .25s var(--ease); }
+        /* marker on the top edge of the current tab */
+        .app-tab::before { content:""; position:absolute; top:0; left:50%; width:30px; height:3.5px; margin-left:-15px; border-radius:0 0 5px 5px; background:var(--blue); transform:scaleX(0); }
+        .app-tab.is-active::before { transform:none; animation:app-mark .45s var(--ease) .1s backwards; }
+        .app-tab-ico { display:block; width:27px; height:27px; transition:transform .25s var(--ease); }
+        .app-tab-ico svg { display:block; width:100%; height:100%; overflow:visible; }
         .app-tab-label { font-size:11px; font-weight:600; white-space:nowrap; }
-        .app-tab:active .app-tab-ico { transform:scale(.86); }
+        .app-tab:active .app-tab-ico { transform:scale(.84); }
         .app-tab.is-active { color:var(--accent); }
         .app-tab.is-active .app-tab-label { font-weight:700; }
-        .app-tab.is-active .app-tab-ico { background:var(--blue-t); animation:app-hop .55s var(--ease) .15s backwards; }
-        .app-tiles { display:grid; grid-template-columns:repeat(2,9px); gap:2px; }
-        .app-tiles i { width:9px; height:9px; border-radius:3px; }
-        .app-tiles i:nth-child(1) { background:#f0626b; } .app-tiles i:nth-child(2) { background:#5aa2f5; }
-        .app-tiles i:nth-child(3) { background:#f7b23e; } .app-tiles i:nth-child(4) { background:#54c06a; }
+        .app-tab.is-active .app-tab-ico { transform:translateY(-1px) scale(1.12); filter:drop-shadow(0 5px 6px rgba(15,23,42,.2)); animation:app-hop .6s var(--ease) .15s backwards; }
         .app-tab:focus-visible, .app-link:focus-visible, .app-round:focus-visible, .app-menu a:focus-visible, .app-menu button:focus-visible, .app-avatar-btn:focus-visible { outline:3px solid var(--accent); outline-offset:-2px; }
 
         /* ── impersonation banner ── */
@@ -271,7 +271,8 @@
 
         @keyframes app-rise     { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:none; } }
         @keyframes app-slide-in { from { opacity:0; transform:translateX(-10px); } to { opacity:1; transform:none; } }
-        @keyframes app-hop      { 0% { transform:scale(.7); } 55% { transform:translateY(-4px) scale(1.06); } }
+        @keyframes app-hop      { 0% { transform:scale(.75); } 55% { transform:translateY(-6px) scale(1.18) rotate(-5deg); } }
+        @keyframes app-mark     { from { transform:scaleX(0); } }
         @keyframes app-ripple   { to { transform:scale(2.6); opacity:0; } }
         @keyframes app-wa-in    { from { opacity:0; transform:translateY(20px) scale(.8); } to { opacity:1; transform:none; } }
         @media (prefers-reduced-motion: reduce) {
@@ -289,7 +290,6 @@
             .app-content { padding-left:10px; padding-right:10px; }
             .app-brand b { font-size:16px; }
             .app-tab-label { font-size:10.5px; }
-            .app-tab-ico { width:46px; }
         }
         @media (min-width:1024px) and (max-width:1199px) { .app-side { width:240px; } }
         @media (min-width:1600px) { .app-content { max-width:1500px; padding:30px 38px 48px; } .app-side { width:290px; } }
@@ -325,10 +325,19 @@
 
     // Phone bottom bar. "More" is added after these and opens the full menu.
     $bottomNav = [
-        ['label' => __('Home'),     'route' => 'dashboard',     'emoji' => '🏠'],
-        ['label' => __('Numbers'),  'route' => 'numbers.index', 'emoji' => '📱'],
-        ['label' => __('Buy Logs'), 'route' => 'logs.index',    'emoji' => '🛍️'],
-        ['label' => __('Orders'),   'route' => 'orders.index',  'emoji' => '📋'],
+        ['label' => __('Home'),     'route' => 'dashboard',     'art' => 'home'],
+        ['label' => __('Numbers'),  'route' => 'numbers.index', 'art' => 'phone'],
+        ['label' => __('Buy Logs'), 'route' => 'logs.index',    'art' => 'bag'],
+        ['label' => __('Orders'),   'route' => 'orders.index',  'art' => 'orders'],
+    ];
+
+    // Colour icons for the phone bar, drawn here so they look the same on every phone.
+    $art = [
+        'home'   => '<path d="M21 8V5.500h3.500V11z" fill="#b41822"/><path d="M7 14 16 6.500 25 14v11a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3z" fill="url(#nv-wall)"/><path d="M13 28v-6a3 3 0 0 1 6 0v6z" fill="#c81d29"/><path d="M4.800 15.200 14.700 6.500a2 2 0 0 1 2.600 0l9.900 8.700" fill="none" stroke="url(#nv-red)" stroke-width="3.800" stroke-linecap="round" stroke-linejoin="round"/>',
+        'phone'  => '<rect x="7.500" y="3" width="17" height="26" rx="5" fill="url(#nv-blue)"/><rect x="10" y="6.500" width="12" height="16.500" rx="2.500" fill="#fff"/><path d="M14.900 10.800l-1 8M18.600 10.800l-1 8M12.600 13.400h7.200M12.200 16.400h7.200" fill="none" stroke="#2f6fe4" stroke-width="1.600" stroke-linecap="round"/><path d="M14.300 26h3.400" stroke="#fff" stroke-width="1.700" stroke-linecap="round"/>',
+        'bag'    => '<path d="M11.200 13V9.800a4.800 4.800 0 0 1 9.600 0V13" fill="none" stroke="#6d3fd0" stroke-width="2.400" stroke-linecap="round"/><path d="M8.300 10.500h15.400a2.500 2.500 0 0 1 2.500 2.200l1.200 12a3.300 3.300 0 0 1-3.300 3.700H7.900a3.300 3.300 0 0 1-3.300-3.700l1.200-12a2.500 2.500 0 0 1 2.500-2.200z" fill="url(#nv-violet)"/><circle cx="11.200" cy="14.300" r="1.300" fill="#fff"/><circle cx="20.800" cy="14.300" r="1.300" fill="#fff"/><path d="M11.500 19.500a5 5 0 0 0 9 0" fill="none" stroke="#fff" stroke-width="2.200" stroke-linecap="round"/>',
+        'orders' => '<rect x="5.500" y="5" width="21" height="24" rx="5" fill="url(#nv-amber)"/><rect x="8.500" y="9" width="15" height="17" rx="2.500" fill="#fff"/><rect x="11" y="3" width="10" height="6" rx="3" fill="#a85a08"/><path d="m11.300 14.300 1.300 1.300 2.300-2.600M11.300 20.300l1.300 1.300 2.300-2.600" fill="none" stroke="#1fa463" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round"/><path d="M17.500 14.800h3.300M17.500 20.800h3.300" stroke="#c9ced9" stroke-width="1.800" stroke-linecap="round"/>',
+        'more'   => '<rect x="4" y="4" width="11" height="11" rx="3.800" fill="url(#nv-red)"/><rect x="17" y="4" width="11" height="11" rx="3.800" fill="url(#nv-blue)"/><rect x="4" y="17" width="11" height="11" rx="3.800" fill="url(#nv-amber)"/><rect x="17" y="17" width="11" height="11" rx="5.500" fill="url(#nv-green)"/>',
     ];
 
     // orders.index -> orders.*, so detail pages keep their tab highlighted.
@@ -525,6 +534,14 @@
 
         {{-- ═══════════ Phone bottom bar ═══════════ --}}
         <nav class="app-tabs" aria-label="{{ __('Primary') }}">
+            <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+                <linearGradient id="nv-red" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="#ff6b70"/><stop offset="1" stop-color="#cf1a27"/></linearGradient>
+                <linearGradient id="nv-wall" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="#ffe9e2"/><stop offset="1" stop-color="#ffc4b8"/></linearGradient>
+                <linearGradient id="nv-blue" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="#6db0ff"/><stop offset="1" stop-color="#2563dc"/></linearGradient>
+                <linearGradient id="nv-violet" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="#b493ff"/><stop offset="1" stop-color="#7443e0"/></linearGradient>
+                <linearGradient id="nv-amber" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="#ffc95c"/><stop offset="1" stop-color="#ec8a14"/></linearGradient>
+                <linearGradient id="nv-green" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="#6bdc94"/><stop offset="1" stop-color="#1fa463"/></linearGradient>
+            </defs></svg>
             @php $inBar = false; @endphp
             @foreach ($bottomNav as $item)
                 @php
@@ -533,12 +550,12 @@
                 @endphp
                 <a href="{{ $link($item['route']) }}" data-nav class="app-tab {{ $active ? 'is-active' : '' }}"
                    @if ($active) aria-current="page" @endif>
-                    <span class="app-tab-ico" aria-hidden="true">{{ $item['emoji'] }}</span>
+                    <span class="app-tab-ico" aria-hidden="true"><svg viewBox="0 0 32 32">{!! $art[$item['art']] !!}</svg></span>
                     <span class="app-tab-label">{{ $item['label'] }}</span>
                 </a>
             @endforeach
             <button type="button" class="app-tab {{ $inBar ? '' : 'is-active' }}" data-open-sidebar aria-controls="sidebar">
-                <span class="app-tab-ico" aria-hidden="true"><span class="app-tiles"><i></i><i></i><i></i><i></i></span></span>
+                <span class="app-tab-ico" aria-hidden="true"><svg viewBox="0 0 32 32">{!! $art['more'] !!}</svg></span>
                 <span class="app-tab-label">{{ __('More') }}</span>
             </button>
         </nav>
