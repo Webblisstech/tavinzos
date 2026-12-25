@@ -12,6 +12,7 @@ use App\Http\Controllers\Admin\AdminAccountController;
 use App\Http\Controllers\Admin\AdminDashboardController;
 use App\Http\Controllers\Admin\AdminTransactionController;
 use App\Http\Controllers\Admin\LogAdminController;
+use App\Http\Controllers\TrackingController;
 use App\Http\Controllers\Admin\LogCategoryController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\LogStoreController;
@@ -103,7 +104,12 @@ Route::middleware('auth')->group(function () {
         Route::get('/status/{reference}', [WalletController::class, 'status'])->name('status');
     Route::match(['get', 'post'], 'virtual-account', [WalletController::class, 'virtualAccount'])->name('virtual-account');
     });
-
+Route::prefix('tracking')->name('tracking.')->group(function () {
+    Route::get('/', [TrackingController::class, 'index'])->name('index');
+    Route::get('/create', [TrackingController::class, 'create'])->name('create');
+    Route::post('/', [TrackingController::class, 'store'])->name('store');
+    Route::get('/{trackingId}', [TrackingController::class, 'show'])->name('show');
+});
     // Telegram Stars and Premium
     Route::prefix('telegram')->name('telegram.')->group(function () {
         Route::get('/', [TelegramController::class, 'index'])->name('index');

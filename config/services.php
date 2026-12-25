@@ -128,7 +128,10 @@ return [
         'api_key' => env('PAYMENTPOINT_API_KEY'),
         'secret'  => env('PAYMENTPOINT_SECRET'),  // webhook signing secret
     ],
-
+'expressline' => [
+    'key'  => env('EXPRESSLINE_API_KEY'),
+    'base' => env('EXPRESSLINE_BASE_URL', 'https://expresslinecargo.com/api/v1'),
+],
     'virtualaccount' => [
         'base'  => env('VIRTUAL_ACCOUNT_BASE', preg_replace('#(https?://[^/]+).*#', '$1', env('WEBBLISSPAY_BASE', 'https://webblisspay.com'))),
         'token' => env('VIRTUAL_ACCOUNT_TOKEN', env('WEBBLISSPAY_SECRET')),
