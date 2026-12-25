@@ -15,6 +15,7 @@
             var t = localStorage.getItem('theme');
             var dark = t === 'dark' || (!t && window.matchMedia('(prefers-color-scheme: dark)').matches);
             document.documentElement.classList.toggle('dark', dark);
+            if (localStorage.getItem('hide-balance') === '1') document.documentElement.classList.add('hide-balance');
         })();
     </script>
 
@@ -37,7 +38,7 @@
             --pink:#ea6fb4; --green:#3fae4a; --coral:#ec5c3d; --violet:#8b5cf6; --amber:#f5a524;
             --night:#0f1730; --night-2:#18223f;
             --bg:#f6f7fa; --surface:#fff; --line:#e6e9f1; --ink:#0f172a; --muted:#646d82;
-            --ease:cubic-bezier(.2,.7,.2,1); --tabbar:66px;
+            --ease:cubic-bezier(.2,.7,.2,1); --tabbar:76px;
             --font:'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
         }
         .dark { --bg:#0a0f1e; --surface:#121a2e; --line:#232c45; --ink:#e8ebf3; --muted:#9aa2b8; --blue-t:rgba(255,95,106,.16); --accent:#ff7f87; --mint:#4ade9f; --mint-t:rgba(74,222,159,.14); --night:#0d1426; --night-2:#16203a; }
@@ -65,11 +66,9 @@
         .app-brand-mark svg { width:20px; height:20px; }
         .app-brand b { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:17px; font-weight:800; letter-spacing:-.035em; }
 
-        /* ── sidebar (computer) and "More" drawer (phone) ── */
-        .app-side { position:fixed; inset:0 auto 0 0; z-index:60; width:280px; max-width:86vw; display:flex; flex-direction:column; visibility:hidden;
-            background:var(--surface); color:var(--ink); border-right:1px solid var(--line); transform:translateX(-102%); transition:transform .34s var(--ease), visibility .34s; }
-        .app-side.is-open { transform:none; visibility:visible; box-shadow:30px 0 60px -24px rgba(0,0,0,.35); }
-        @media (min-width:1024px) { .app-side { position:static; transform:none; visibility:visible; flex-shrink:0; } }
+        /* ── sidebar (computers only; phones use the More sheet) ── */
+        .app-side { display:none; flex-direction:column; width:280px; flex-shrink:0; background:var(--surface); color:var(--ink); border-right:1px solid var(--line); }
+        @media (min-width:1024px) { .app-side { display:flex; } }
         .app-side-top { display:flex; align-items:center; justify-content:space-between; gap:10px; height:66px; padding:0 16px 0 20px; flex-shrink:0; }
 
         /* wallet card */
@@ -110,6 +109,49 @@
         .app-scrim { position:fixed; inset:0; z-index:55; background:rgba(8,12,28,.5); backdrop-filter:blur(3px); opacity:0; pointer-events:none; transition:opacity .3s; }
         .app-scrim.is-open { opacity:1; pointer-events:auto; }
         @media (min-width:1024px) { .app-scrim { display:none; } }
+
+        /* ── More sheet (phones) ── */
+        .app-sheet { position:fixed; left:0; right:0; bottom:0; z-index:60; display:flex; flex-direction:column; max-height:84vh; max-height:84dvh; border-radius:26px 26px 0 0; background:var(--surface); color:var(--ink);
+            visibility:hidden; transform:translateY(102%); transition:transform .38s var(--ease), visibility .38s; }
+        .app-sheet.is-open { visibility:visible; transform:none; box-shadow:0 -24px 60px -20px rgba(0,0,0,.4); }
+        .app-sheet.is-dragging { transition:none; }
+        .app-sheet:focus { outline:none; }
+        @media (min-width:1024px) { .app-sheet { display:none; } }
+        .app-sheet-head { flex-shrink:0; padding:10px 16px 10px; touch-action:none; }
+        .app-sheet-grab { width:64px; height:5px; margin:0 auto 10px; border-radius:5px; background:var(--line); }
+        .app-sheet-title { display:flex; align-items:center; justify-content:space-between; }
+        .app-sheet-title h2 { margin:0; font-size:17px; font-weight:700; letter-spacing:-.025em; }
+        .app-sheet-body { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:4px 16px calc(22px + env(safe-area-inset-bottom, 0px)); }
+        .app-sheet-wallet { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 16px; border:1px solid var(--line); border-radius:20px;
+            background:linear-gradient(115deg, var(--blue-t), transparent 70%); }
+        .app-sheet-wallet small { display:block; font-size:11.5px; font-weight:600; color:var(--muted); }
+        .app-sheet-wallet > div { min-width:0; }
+        .app-sheet-bal { display:flex; align-items:center; gap:2px; }
+        .app-sheet-bal span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:20px; font-weight:800; letter-spacing:-.02em; color:var(--mint); font-variant-numeric:tabular-nums; }
+        .app-fund { display:inline-flex; align-items:center; gap:6px; flex-shrink:0; height:40px; padding:0 17px 0 13px; border-radius:999px; background:var(--blue); color:#fff; font-size:13px; font-weight:700; text-decoration:none; transition:transform .15s; }
+        .app-fund:active { transform:scale(.96); }
+        .app-eye { display:grid; place-items:center; width:36px; height:36px; flex-shrink:0; padding:0; border:0; border-radius:999px; background:transparent; color:var(--muted); cursor:pointer; }
+        .app-eye svg { width:17px; height:17px; }
+        .app-eye .slash { stroke-dasharray:26; stroke-dashoffset:26; transition:stroke-dashoffset .28s var(--ease); }
+        .hide-balance .app-eye .slash { stroke-dashoffset:0; }
+        .hide-balance [data-wallet-balance] { filter:blur(8px); user-select:none; }
+        .app-sheet-group { margin-top:16px; padding-top:14px; border-top:1px solid var(--line); }
+        .app-sheet-group h3 { margin:0 0 10px; font-size:12px; font-weight:700; color:var(--muted); }
+        .app-sheet-grid { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:10px; }
+        .app-item { display:flex; align-items:center; gap:8px; min-width:0; min-height:64px; padding:10px 10px 10px 11px; border:1px solid var(--line); border-radius:18px; background:var(--surface); color:var(--ink);
+            font-size:13px; font-weight:600; line-height:1.25; text-decoration:none; transition:border-color .2s, transform .15s, background .2s; -webkit-tap-highlight-color:transparent; }
+        .app-item:active { transform:scale(.97); background:var(--bg); }
+        .app-item.is-active { border-color:var(--accent); background:var(--blue-t); color:var(--accent); }
+        .app-item-ico { display:grid; place-items:center; width:42px; height:42px; flex-shrink:0; border:1px solid color-mix(in srgb, var(--c) 28%, transparent); border-radius:13px; background:color-mix(in srgb, var(--c) 12%, var(--surface)); }
+        .app-item-ico svg { width:27px; height:27px; filter:drop-shadow(0 3px 3px rgba(15,23,42,.16)); }
+        .app-item-text { flex:1; min-width:0; }
+        .app-item:last-child:nth-child(odd) { grid-column:1 / -1; }
+        .app-item-go { width:12px; height:12px; flex-shrink:0; color:var(--muted); }
+        .app-sheet.is-open .app-item { animation:app-rise .42s var(--ease) backwards; animation-delay:calc(var(--i) * 30ms + 90ms); }
+        .app-sheet-out { display:flex; align-items:center; justify-content:center; gap:9px; width:100%; height:46px; margin-top:16px; border:0; border-radius:999px; background:var(--blue-t); color:var(--accent); font-size:13px; font-weight:700; cursor:pointer; }
+        .app-sheet-out svg { width:18px; height:18px; }
+        @media (max-width:385px) { .app-item-go { display:none; } }
+        @media (max-width:359px) { .app-item { gap:8px; padding:8px; font-size:12px; } .app-item-ico { width:36px; height:36px; border-radius:11px; } .app-item-ico svg { width:23px; height:23px; } }
 
         /* ── main column ── */
         .app-main { display:flex; flex-direction:column; flex:1; min-width:0; overflow:hidden; }
@@ -204,18 +246,18 @@
             height:calc(var(--tabbar) + env(safe-area-inset-bottom, 0px)); padding:0 8px env(safe-area-inset-bottom, 0px);
             border-radius:22px 22px 0 0; background:var(--surface); box-shadow:0 0 0 1px var(--line), 0 -14px 34px -18px rgba(15,23,42,.28); }
         @media (min-width:1024px) { .app-tabs { display:none; } }
-        .app-tab { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; min-width:0; padding:4px 0 0; border:0; background:transparent;
+        .app-tab { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; min-width:0; padding:4px 0 0; border:0; background:transparent;
             color:var(--muted); text-decoration:none; cursor:pointer; transition:color .2s; -webkit-tap-highlight-color:transparent; }
         /* marker on the top edge of the current tab */
         .app-tab::before { content:""; position:absolute; top:0; left:50%; width:30px; height:3.5px; margin-left:-15px; border-radius:0 0 5px 5px; background:var(--blue); transform:scaleX(0); }
         .app-tab.is-active::before { transform:none; animation:app-mark .45s var(--ease) .1s backwards; }
-        .app-tab-ico { display:block; width:27px; height:27px; transition:transform .25s var(--ease); }
+        .app-tab-ico { display:block; width:36px; height:36px; transition:transform .25s var(--ease); }
         .app-tab-ico svg { display:block; width:100%; height:100%; overflow:visible; }
         .app-tab-label { font-size:11px; font-weight:600; white-space:nowrap; }
         .app-tab:active .app-tab-ico { transform:scale(.84); }
         .app-tab.is-active { color:var(--accent); }
         .app-tab.is-active .app-tab-label { font-weight:700; }
-        .app-tab.is-active .app-tab-ico { transform:translateY(-1px) scale(1.12); filter:drop-shadow(0 5px 6px rgba(15,23,42,.2)); animation:app-hop .6s var(--ease) .15s backwards; }
+        .app-tab.is-active .app-tab-ico { transform:translateY(-1px) scale(1.08); filter:drop-shadow(0 5px 6px rgba(15,23,42,.2)); animation:app-hop .6s var(--ease) .15s backwards; }
         .app-tab:focus-visible, .app-link:focus-visible, .app-round:focus-visible, .app-menu a:focus-visible, .app-menu button:focus-visible, .app-avatar-btn:focus-visible { outline:3px solid var(--accent); outline-offset:-2px; }
 
         /* ── impersonation banner ── */
@@ -296,6 +338,7 @@
         @media (max-height:500px) and (max-width:1023px) {
             :root { --tabbar:54px; }
             .app-tab-label { display:none; }
+            .app-tab-ico { width:32px; height:32px; }
         }
     </style>
 
@@ -337,7 +380,32 @@
         'phone'  => '<rect x="7.500" y="3" width="17" height="26" rx="5" fill="url(#nv-blue)"/><rect x="10" y="6.500" width="12" height="16.500" rx="2.500" fill="#fff"/><path d="M14.900 10.800l-1 8M18.600 10.800l-1 8M12.600 13.400h7.200M12.200 16.400h7.200" fill="none" stroke="#2f6fe4" stroke-width="1.600" stroke-linecap="round"/><path d="M14.300 26h3.400" stroke="#fff" stroke-width="1.700" stroke-linecap="round"/>',
         'bag'    => '<path d="M11.200 13V9.800a4.800 4.800 0 0 1 9.600 0V13" fill="none" stroke="#6d3fd0" stroke-width="2.400" stroke-linecap="round"/><path d="M8.300 10.500h15.400a2.500 2.500 0 0 1 2.500 2.200l1.200 12a3.300 3.300 0 0 1-3.300 3.700H7.900a3.300 3.300 0 0 1-3.300-3.700l1.200-12a2.500 2.500 0 0 1 2.500-2.200z" fill="url(#nv-violet)"/><circle cx="11.200" cy="14.300" r="1.300" fill="#fff"/><circle cx="20.800" cy="14.300" r="1.300" fill="#fff"/><path d="M11.500 19.500a5 5 0 0 0 9 0" fill="none" stroke="#fff" stroke-width="2.200" stroke-linecap="round"/>',
         'orders' => '<rect x="5.500" y="5" width="21" height="24" rx="5" fill="url(#nv-amber)"/><rect x="8.500" y="9" width="15" height="17" rx="2.500" fill="#fff"/><rect x="11" y="3" width="10" height="6" rx="3" fill="#a85a08"/><path d="m11.300 14.300 1.300 1.300 2.300-2.600M11.300 20.300l1.300 1.300 2.300-2.600" fill="none" stroke="#1fa463" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round"/><path d="M17.500 14.800h3.300M17.500 20.800h3.300" stroke="#c9ced9" stroke-width="1.800" stroke-linecap="round"/>',
-        'more'   => '<rect x="4" y="4" width="11" height="11" rx="3.800" fill="url(#nv-red)"/><rect x="17" y="4" width="11" height="11" rx="3.800" fill="url(#nv-blue)"/><rect x="4" y="17" width="11" height="11" rx="3.800" fill="url(#nv-amber)"/><rect x="17" y="17" width="11" height="11" rx="5.500" fill="url(#nv-green)"/>',
+        'more'   => '<rect x="4" y="4" width="11" height="11" rx="3.8" fill="url(#nv-red)"/><rect x="17" y="4" width="11" height="11" rx="3.8" fill="url(#nv-blue)"/><rect x="4" y="17" width="11" height="11" rx="3.8" fill="url(#nv-amber)"/><rect x="17" y="17" width="11" height="11" rx="5.5" fill="url(#nv-green)"/>',
+        'wallet' => '<path d="M7 9.5 20.5 4.3a2.2 2.2 0 0 1 3 2v4z" fill="#1c8f57"/><rect x="3.5" y="8.5" width="25" height="19" rx="5" fill="url(#nv-green)"/><path d="M28.5 14.5H22a3.7 3.7 0 0 0 0 7.4h6.5z" fill="#fff"/><circle cx="22.4" cy="18.2" r="1.7" fill="#1fa463"/>',
+        'swap'   => '<circle cx="16" cy="16" r="12.5" fill="url(#nv-teal)"/><path d="M10 13.2h11.5M18.5 10l3.2 3.2-3.2 3.2M22 19.4H10.5M13.5 16.2l-3.2 3.2 3.2 3.2" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>',
+        'gift'   => '<rect x="5.5" y="14" width="21" height="14.5" rx="3.5" fill="url(#nv-red)"/><rect x="3.5" y="9.5" width="25" height="7" rx="2.5" fill="#ff7d81"/><path d="M13.7 9.5h4.6v19h-4.6z" fill="url(#nv-amber)"/><path d="M16 9.5c-1.5-4-4-6-6.3-5.2-2.4 1-1.7 5.2 6.3 5.2zM16 9.5c1.5-4 4-6 6.3-5.2 2.4 1 1.7 5.2-6.3 5.2z" fill="none" stroke="#f09a22" stroke-width="2.2" stroke-linejoin="round"/>',
+        'chat'   => '<path d="M16 4.5c7.2 0 12.5 4.6 12.5 10.5S23.2 25.5 16 25.5c-1.3 0-2.6-.2-3.8-.5l-5.4 2.8a.8.8 0 0 1-1.1-.9l.9-4.5C4.6 20.5 3.5 17.900 3.500 15 3.500 9.100 8.800 4.500 16 4.500z" fill="url(#nv-blue)"/><circle cx="10.8" cy="15" r="1.8" fill="#fff"/><circle cx="16" cy="15" r="1.8" fill="#fff"/><circle cx="21.2" cy="15" r="1.8" fill="#fff"/>',
+        'group'  => '<circle cx="21.5" cy="10.5" r="4.500" fill="#1fa463"/><path d="M14 26.500c0-5.500 3-9 7.500-9s7.500 3.500 7.500 8a2 2 0 0 1-2 2H15a1 1 0 0 1-1-1z" fill="#1fa463"/><circle cx="11.500" cy="10" r="5.500" fill="url(#nv-green)"/><path d="M2.500 26c0-5.500 3.700-9 9-9s9 3.500 9 9a2.200 2.200 0 0 1-2.200 2.200H4.700A2.200 2.200 0 0 1 2.500 26z" fill="url(#nv-green)" stroke="#fff" stroke-width="1.200"/>',
+        'cog'    => '<path d="M16 5v22M5 16h22M8.200 8.200l15.600 15.600M23.800 8.200 8.200 23.800" stroke="#6d788c" stroke-width="5" stroke-linecap="round"/><circle cx="16" cy="16" r="9" fill="url(#nv-slate)"/><circle cx="16" cy="16" r="3.800" fill="#fff"/>',
+    ];
+
+    // The More sheet on phones. Add a page here and it appears as a card.
+    $moreGroups = [
+        __('Services') => [
+            ['label' => __('Virtual numbers'), 'route' => 'numbers.index',      'art' => 'phone',  'c' => '#3b82f6'],
+            ['label' => __('Logs store'),      'route' => 'logs.index',         'art' => 'bag',    'c' => '#8b5cf6'],
+        ],
+        __('Account') => [
+            ['label' => __('Orders'),          'route' => 'orders.index',       'art' => 'orders', 'c' => '#f09a22'],
+            ['label' => __('Add funds'),       'route' => 'wallet.index',       'art' => 'wallet', 'c' => '#22a565'],
+            ['label' => __('Transactions'),    'route' => 'transactions.index', 'art' => 'swap',   'c' => '#14a3a8'],
+            ['label' => __('Settings'),        'route' => 'settings.index',     'art' => 'cog',    'c' => '#7b8496'],
+        ],
+        __('Earn & help') => [
+            ['label' => __('Refer & earn'),    'route' => 'affiliates.index',   'art' => 'gift',   'c' => '#e5484d'],
+            ['label' => __('Support'),         'route' => 'support.index',      'art' => 'chat',   'c' => '#3b82f6'],
+            ['label' => __('Our community'),   'url'   => 'group',              'art' => 'group',  'c' => '#22a565'],
+        ],
     ];
 
     // orders.index -> orders.*, so detail pages keep their tab highlighted.
@@ -403,9 +471,6 @@
                 <span class="app-brand-mark"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 16.5v-2M9 16.5v-5M13 16.5v-8" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="18" cy="6.5" r="3.4" fill="currentColor"/><path d="m16.7 6.5 1 1 1.6-1.9" stroke="#D91F2C" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
                 <b>{{ config('app.name', 'Tavinzos') }}</b>
             </a>
-            <button type="button" class="app-round app-ripple app-mobile-only" data-close-sidebar aria-label="{{ __('Close navigation') }}">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
-            </button>
         </div>
 
         <a href="{{ $walletUrl }}" class="app-wallet" aria-label="{{ __('Wallet balance') }} · {{ __('Add funds') }}">
@@ -541,6 +606,8 @@
                 <linearGradient id="nv-violet" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="#b493ff"/><stop offset="1" stop-color="#7443e0"/></linearGradient>
                 <linearGradient id="nv-amber" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="#ffc95c"/><stop offset="1" stop-color="#ec8a14"/></linearGradient>
                 <linearGradient id="nv-green" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="#6bdc94"/><stop offset="1" stop-color="#1fa463"/></linearGradient>
+                <linearGradient id="nv-teal" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="#5fdcd6"/><stop offset="1" stop-color="#0f8f98"/></linearGradient>
+                <linearGradient id="nv-slate" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="#a9b4c6"/><stop offset="1" stop-color="#6d788c"/></linearGradient>
             </defs></svg>
             @php $inBar = false; @endphp
             @foreach ($bottomNav as $item)
@@ -554,11 +621,65 @@
                     <span class="app-tab-label">{{ $item['label'] }}</span>
                 </a>
             @endforeach
-            <button type="button" class="app-tab {{ $inBar ? '' : 'is-active' }}" data-open-sidebar aria-controls="sidebar">
+            <button type="button" class="app-tab {{ $inBar ? '' : 'is-active' }}" data-open-sidebar aria-controls="more-sheet" aria-haspopup="dialog" aria-expanded="false">
                 <span class="app-tab-ico" aria-hidden="true"><svg viewBox="0 0 32 32">{!! $art['more'] !!}</svg></span>
                 <span class="app-tab-label">{{ __('More') }}</span>
             </button>
         </nav>
+    </div>
+</div>
+
+{{-- ═══════════ More sheet (phones) ═══════════ --}}
+<div id="more-sheet" class="app-sheet" role="dialog" aria-modal="true" aria-labelledby="more-title" tabindex="-1">
+    <div class="app-sheet-head" data-sheet-drag>
+        <div class="app-sheet-grab" aria-hidden="true"></div>
+        <div class="app-sheet-title">
+            <h2 id="more-title">{{ __('More') }}</h2>
+            <button type="button" class="app-round app-ripple" data-close-sidebar aria-label="{{ __('Close') }}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+            </button>
+        </div>
+    </div>
+    <div class="app-sheet-body">
+        <div class="app-sheet-wallet">
+            <div>
+                <small>{{ __('Wallet balance') }}</small>
+                <div class="app-sheet-bal">
+                    <span data-wallet-balance>{{ $balanceText }}</span>
+                    <button type="button" class="app-eye" data-balance-eye aria-pressed="false" aria-label="{{ __('Hide balance') }}">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3.5 3.5l17 17"/></svg>
+                    </button>
+                </div>
+            </div>
+            <a href="{{ $walletUrl }}" class="app-fund"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>{{ __('Fund') }}</a>
+        </div>
+
+        @php $n = 0; @endphp
+        @foreach ($moreGroups as $heading => $items)
+            <section class="app-sheet-group">
+                <h3>{{ $heading }}</h3>
+                <div class="app-sheet-grid">
+                    @foreach ($items as $item)
+                        @php
+                            $outside = ! isset($item['route']);
+                            $active  = ! $outside && $isOn($item['route']);
+                        @endphp
+                        <a href="{{ $outside ? $groupUrl : $link($item['route']) }}" class="app-item {{ $active ? 'is-active' : '' }}" style="--i: {{ $n++ }}; --c: {{ $item['c'] }}"
+                           @if ($outside) target="_blank" rel="noopener" @else data-nav @endif
+                           @if ($active) aria-current="page" @endif>
+                            <span class="app-item-ico"><svg viewBox="0 0 32 32" aria-hidden="true">{!! $art[$item['art']] !!}</svg></span>
+                            <span class="app-item-text">{{ $item['label'] }}</span>
+                            <svg class="app-item-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+                        </a>
+                    @endforeach
+                </div>
+            </section>
+        @endforeach
+
+        <form method="POST" action="{{ $link('logout') }}">
+            @csrf
+            <button type="submit" class="app-sheet-out">{!! $svg('logout') !!} {{ __('Log out') }}</button>
+        </form>
     </div>
 </div>
 
@@ -567,22 +688,66 @@
 (function () {
     var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    /* Sidebar drawer (mobile) */
-    var sidebar = document.getElementById('sidebar');
+    /* More sheet (phones) */
+    var sheet   = document.getElementById('more-sheet');
     var scrim   = document.getElementById('scrim');
-    function openSidebar()  { sidebar.classList.add('is-open');    scrim.classList.add('is-open'); }
-    function closeSidebar() { sidebar.classList.remove('is-open'); scrim.classList.remove('is-open'); }
-    document.querySelectorAll('[data-open-sidebar]').forEach(function (el) { el.addEventListener('click', openSidebar); });
+    var openers = document.querySelectorAll('[data-open-sidebar]');
+    var opener  = null;
+    function setSheet(open) {
+        sheet.classList.toggle('is-open', open);
+        scrim.classList.toggle('is-open', open);
+        openers.forEach(function (el) { if (el.hasAttribute('aria-expanded')) el.setAttribute('aria-expanded', open ? 'true' : 'false'); });
+    }
+    function openSidebar(e) { opener = e.currentTarget; setSheet(true); sheet.focus({ preventScroll: true }); }
+    function closeSidebar() {
+        if (!sheet.classList.contains('is-open')) return;
+        setSheet(false);
+        if (opener) { opener.focus({ preventScroll: true }); opener = null; }
+    }
+    openers.forEach(function (el) { el.addEventListener('click', openSidebar); });
     document.querySelectorAll('[data-close-sidebar]').forEach(function (el) { el.addEventListener('click', closeSidebar); });
     scrim.addEventListener('click', closeSidebar);
 
-    // Swipe left on the drawer to close it.
-    var sx = null;
-    sidebar.addEventListener('touchstart', function (e) { sx = e.touches[0].clientX; }, { passive: true });
-    sidebar.addEventListener('touchend', function (e) {
-        if (sx !== null && sx - e.changedTouches[0].clientX > 60) closeSidebar();
-        sx = null;
+    // Keep Tab inside the sheet while it is open.
+    sheet.addEventListener('keydown', function (e) {
+        if (e.key !== 'Tab') return;
+        var items = sheet.querySelectorAll('a[href], button');
+        var first = items[0], end = items[items.length - 1];
+        if (e.shiftKey && (document.activeElement === first || document.activeElement === sheet)) { e.preventDefault(); end.focus(); }
+        else if (!e.shiftKey && document.activeElement === end) { e.preventDefault(); first.focus(); }
     });
+
+    // Drag the top of the sheet down to close it.
+    var grip = sheet.querySelector('[data-sheet-drag]');
+    var startY = null, moved = 0;
+    grip.addEventListener('touchstart', function (e) { startY = e.touches[0].clientY; moved = 0; sheet.classList.add('is-dragging'); }, { passive: true });
+    grip.addEventListener('touchmove', function (e) {
+        if (startY === null) return;
+        moved = Math.max(0, e.touches[0].clientY - startY);
+        sheet.style.transform = 'translateY(' + moved + 'px)';
+    }, { passive: true });
+    function drop() {
+        if (startY === null) return;
+        startY = null;
+        sheet.classList.remove('is-dragging');
+        sheet.style.transform = '';
+        if (moved > 90) closeSidebar();
+    }
+    grip.addEventListener('touchend', drop);
+    grip.addEventListener('touchcancel', drop);
+
+    /* Hide balance: remembered, and shared with the dashboard */
+    var root = document.documentElement;
+    var eyes = document.querySelectorAll('[data-balance-eye], #dash-eye');
+    function syncEyes() { eyes.forEach(function (el) { el.setAttribute('aria-pressed', root.classList.contains('hide-balance') ? 'true' : 'false'); }); }
+    document.querySelectorAll('[data-balance-eye]').forEach(function (el) {
+        el.addEventListener('click', function () {
+            var hidden = root.classList.toggle('hide-balance');
+            try { localStorage.setItem('hide-balance', hidden ? '1' : '0'); } catch (e) {}
+            syncEyes();
+        });
+    });
+    syncEyes();
 
     /* Theme */
     document.querySelectorAll('[data-theme-toggle]').forEach(function (btn) {
