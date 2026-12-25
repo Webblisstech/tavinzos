@@ -6,8 +6,9 @@
 @php
     $stars   = $catalog['stars'];
     $premium = $catalog['premium'];
-    $packs   = $stars ? array_values(array_filter([50, 100, 250, 500, 1000, 2500, 5000, 10000], fn ($q) => $q >= $stars['min'] && $q <= $stars['max'])) : [];
+    $packs   = $stars ? array_values(array_filter([50, 100, 250, 500, 1000, 2500, 5000, 10000, 25000], fn ($q) => $q >= $stars['min'] && $q <= $stars['max'])) : [];
     $tab     = $stars ? 'stars' : 'premium';
+    $recent  = $orders->pluck('recipient')->unique()->take(3)->values();   // one tap to send again
 
     // Sizes are set inline so site-wide icon rules cannot shrink them.
     $lock  = fn (int $n) => 'width="' . $n . '" height="' . $n . '" style="display:block;flex-shrink:0;width:' . $n . 'px !important;height:' . $n . 'px !important;max-width:none !important"';
@@ -17,117 +18,159 @@
 @endphp
 
 <style>
-    /* ── Telegram: self-contained, colours come from the layout ──────────── */
-    .tg { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; max-width:760px; color:var(--ink); }
+    /* ── Telegram: phone first, self-contained, colours come from the layout ── */
+    .tg { --tone:#f0900f; --tone-t:rgba(240,144,15,.12); display:grid; grid-template-columns:minmax(0,1fr); gap:20px; color:var(--ink); }
+    .tg[data-on="premium"] { --tone:#8257e6; --tone-t:rgba(130,87,230,.12); }
+    .dark .tg[data-on="premium"] { --tone:#a98bf5; --tone-t:rgba(169,139,245,.16); }
     .tg, .tg *, .tgd, .tgd * { box-sizing:border-box; }
     .tg [hidden], .tgd [hidden] { display:none !important; }
     .tg p, .tg h2, .tgd p, .tgd h2 { margin:0; }
     .tg a { text-decoration:none; }
-    .tg > * { min-width:0; animation:tg-rise .45s var(--ease) backwards; }
-    .tg > *:nth-child(2) { animation-delay:.06s; }
-    .tg > *:nth-child(3) { animation-delay:.12s; }
-    @media (max-width:1023px) { .app-wa { display:none; } }   /* would cover the pay button; still in More */
+    .tg button { font-family:inherit; -webkit-tap-highlight-color:transparent; touch-action:manipulation; }
     .tg-num { font-variant-numeric:tabular-nums; letter-spacing:-.02em; }
+    .tg-form { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; min-width:0; }
+    .tg-form > *, .tg-side { animation:tg-rise .45s var(--ease) backwards; }
+    .tg-form > *:nth-child(2) { animation-delay:.05s; }
+    .tg-form > *:nth-child(3), .tg-side { animation-delay:.1s; }
+    @media (max-width:1023px) { .app-wa { display:none; } }   /* would cover the pay bar; still in More */
 
-    .tg-top { display:flex; align-items:center; justify-content:space-between; gap:14px; margin-top:-8px; }
-    @media (min-width:1024px) { .tg-top { margin-top:0; } }
-    .tg-top p { font-size:12.5px; line-height:1.45; color:var(--muted); }
-    .tg-top a { display:inline-flex; align-items:center; gap:5px; flex-shrink:0; padding:6px 0; font-size:12.5px; font-weight:600; color:var(--accent); }
+    /* History sits on the page title's line on phones */
+    .tg-hist { justify-self:end; display:inline-flex; align-items:center; gap:5px; height:32px; margin:-41px 0 -17px; font-size:12.5px; font-weight:600; color:var(--accent); animation:none !important; }
 
-    .tg-card { padding:12px; border:1px solid var(--line); border-radius:20px; background:var(--surface); }
-    @media (min-width:640px) { .tg-card { padding:16px; } }
+    @media (min-width:640px) { .tg { max-width:600px; margin:0 auto; } }
+    @media (min-width:1024px) {
+        .tg { grid-template-columns:minmax(0,1fr) 340px; gap:28px; align-items:start; max-width:1000px; margin:0; }
+        .tg-hist { display:none; }
+    }
 
-    /* Tabs */
-    .tg-tabs { position:relative; display:grid; grid-template-columns:1fr 1fr; padding:4px; border-radius:14px; background:var(--bg); }
-    .tg-tabs::before { content:""; position:absolute; top:4px; bottom:4px; left:4px; width:calc(50% - 4px); border-radius:11px; background:var(--blue); transition:transform .32s var(--ease); }
-    .tg-tabs[data-on="premium"]::before { transform:translateX(100%); }
-    .tg-tabs button { position:relative; display:flex; align-items:center; justify-content:center; gap:7px; height:38px; padding:0; border:0; border-radius:11px; background:transparent; color:var(--muted); font-size:13px; font-weight:700; cursor:pointer; transition:color .25s; }
-    .tg-tabs button[aria-selected="true"] { color:#fff; }
+    /* Stars or Premium */
+    .tg-kinds { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:9px; }
+    .tg-kind { position:relative; display:flex; align-items:center; gap:10px; min-width:0; padding:11px 12px; border:1.5px solid var(--line); border-radius:18px; background:var(--surface); color:var(--ink); text-align:left; cursor:pointer;
+        transition:border-color .25s, background .25s, transform .15s; }
+    .tg-kind:active { transform:scale(.97); }
+    .tg-kind-ico { display:grid; place-items:center; width:42px; height:42px; flex-shrink:0; border-radius:14px; background:var(--bg); transition:background .25s, transform .35s var(--ease); }
+    .tg-kind > span:last-child { min-width:0; }
+    .tg-kind b { display:block; font-size:14px; font-weight:700; letter-spacing:-.02em; line-height:1.3; }
+    .tg-kind small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11.5px; color:var(--muted); }
+    .tg-kind[aria-selected="true"] { border-color:var(--tone); background:linear-gradient(135deg, var(--tone-t), transparent 85%), var(--surface); }
+    .tg-kind[aria-selected="true"] .tg-kind-ico { background:var(--tone-t); transform:rotate(-7deg) scale(1.05); }
 
-    .tg .tg-label { display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin:14px 0 7px; font-size:12.5px; font-weight:600; color:var(--ink); }
-    .tg-label small { font-size:11px; font-weight:500; color:var(--muted); }
+    .tg .tg-label { display:flex; align-items:baseline; justify-content:space-between; gap:10px; margin:0 0 8px; font-size:13px; font-weight:700; letter-spacing:-.01em; color:var(--ink); }
+    .tg-label small { font-size:11.5px; font-weight:500; letter-spacing:0; color:var(--muted); }
 
-    /* Packages */
-    .tg-grid { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:7px; }
-    @media (min-width:640px) { .tg-grid { grid-template-columns:repeat(4, minmax(0,1fr)); } .tg-grid.is-plans { grid-template-columns:repeat(3, minmax(0,1fr)); } }
-    .tg-grid.is-plans { grid-template-columns:minmax(0,1fr); }
-    .tg-pack { position:relative; display:flex; align-items:center; gap:9px; min-width:0; min-height:54px; padding:8px 10px; border:1.5px solid var(--line); border-radius:15px; background:var(--surface); color:var(--ink); text-align:left; cursor:pointer;
-        transition:border-color .2s, background .2s, transform .15s; -webkit-tap-highlight-color:transparent; }
-    .tg-pack:hover { border-color:color-mix(in srgb, var(--accent) 45%, var(--line)); }
-    .tg-pack:active { transform:scale(.97); }
-    .tg-pack[aria-checked="true"] { border-color:var(--blue); background:var(--blue-t); }
-    .tg-pack[aria-checked="true"] svg { animation:tg-pop .4s var(--ease); }
-    .tg-pack > span { flex:1; min-width:0; }
-    .tg-pack b { display:block; font-size:13px; font-weight:700; line-height:1.3; }
-    .tg-pack em { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12.5px; font-style:normal; font-weight:700; color:var(--mint); }
-    .tg-pack small { font-size:11px; font-weight:500; color:var(--muted); }
-    .tg-save { flex-shrink:0; padding:2px 8px; border-radius:999px; background:var(--mint-t); color:var(--mint); font-size:10.5px; font-weight:700; }
-    @media (min-width:640px) { .is-plans .tg-save { position:absolute; top:8px; right:8px; } }
-
-    /* Inputs: 16px on phones so iPhones do not zoom */
-    .tg-in { position:relative; display:flex; align-items:center; height:46px; border:1.5px solid var(--line); border-radius:14px; background:var(--bg); color:var(--muted); transition:border-color .2s, box-shadow .2s, background .2s; }
-    .tg-in:focus-within { border-color:var(--blue); background:var(--surface); box-shadow:0 0 0 4px var(--blue-t); }
+    /* Inputs: 16px typed text, so iPhones do not zoom */
+    .tg-in { display:flex; align-items:center; height:50px; padding:0 6px 0 14px; border:1.5px solid var(--line); border-radius:16px; background:var(--surface); color:var(--muted); transition:border-color .2s, box-shadow .2s; }
+    .tg-in:focus-within { border-color:var(--tone); box-shadow:0 0 0 4px var(--tone-t); }
     .tg-in.is-bad { border-color:var(--blue); animation:tg-shake .4s ease; }
-    .tg-in > span { padding-left:13px; font-size:15px; font-weight:700; }
-    .tg .tg-in input { flex:1; min-width:0; height:100%; margin:0; padding:0 13px 0 8px; border:0; outline:0; background:transparent; box-shadow:none; color:var(--ink); font-size:16px; font-weight:600; }
-    .tg .tg-in input::placeholder { color:var(--muted); opacity:.75; font-size:13.5px; font-weight:400; }
-    .tg-hint { margin-top:6px !important; font-size:11.5px; line-height:1.4; color:var(--muted); }
-    .tg-bad { margin-top:6px !important; font-size:12px; font-weight:600; line-height:1.4; color:var(--accent); }
-    .tg-bad a { color:inherit; text-decoration:underline; text-underline-offset:2px; }
+    .tg-at { font-size:16px; font-weight:700; }
+    .tg .tg-in input { flex:1; min-width:0; height:100%; margin:0; padding:0 8px 0 7px; border:0; outline:0; background:transparent; box-shadow:none; color:var(--ink); font-size:16px; font-weight:600; }
+    .tg .tg-in input::placeholder { color:var(--muted); opacity:.8; font-size:14px; font-weight:400; }
+    .tg-paste { flex-shrink:0; height:36px; padding:0 14px; border:0; border-radius:11px; background:var(--bg); color:var(--ink); font-size:12px; font-weight:700; cursor:pointer; }
+    .tg-paste:active { transform:scale(.95); }
+    .tg-worth { flex-shrink:0; padding-right:9px; font-size:13px; font-weight:700; color:var(--mint); }
+    .tg-hint { margin-top:7px !important; font-size:11.5px; line-height:1.45; color:var(--muted); }
+    .tg-bad { margin-top:7px !important; font-size:12px; font-weight:600; line-height:1.4; color:var(--accent); }
+    .tg-again { display:flex; gap:7px; margin-top:8px; overflow-x:auto; scrollbar-width:none; }
+    .tg-again::-webkit-scrollbar { display:none; }
+    .tg-again button { flex-shrink:0; height:34px; padding:0 13px; border:1px solid var(--line); border-radius:999px; background:var(--surface); color:var(--ink); font-size:12px; font-weight:600; cursor:pointer; }
+    .tg-again button:active { transform:scale(.95); }
 
-    .tg-pay { display:flex; align-items:center; justify-content:space-between; gap:14px; margin-top:14px; padding-top:12px; border-top:1px solid var(--line); }
-    .tg-pay small { display:block; font-size:11.5px; color:var(--muted); }
-    .tg-pay b { display:block; font-size:19px; font-weight:800; line-height:1.25; }
-    .tg-btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; height:46px; padding:0 24px; border:0; border-radius:999px; background:var(--blue); color:#fff; font-size:13.5px; font-weight:700; cursor:pointer; transition:background .2s, transform .15s, opacity .2s; }
+    /* Amounts and plans */
+    .tg-grid { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:8px; }
+    .tg-pack { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; min-width:0; min-height:62px; padding:9px 4px; border:1.5px solid var(--line); border-radius:16px; background:var(--surface); color:var(--ink); text-align:center; cursor:pointer;
+        transition:border-color .2s, background .2s, transform .15s; }
+    .tg-pack:active { transform:scale(.95); }
+    @media (hover:hover) { .tg-pack:hover, .tg-kind:hover { border-color:color-mix(in srgb, var(--tone) 55%, var(--line)); } }
+    .tg-pack b { display:flex; align-items:center; gap:4px; font-size:14.5px; font-weight:800; line-height:1.25; }
+    .tg-pack em { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; font-style:normal; font-weight:600; color:var(--muted); }
+    .tg-pack[aria-checked="true"] { border-color:var(--tone); background:linear-gradient(var(--tone-t), var(--tone-t)), var(--surface); }
+    .tg-pack[aria-checked="true"] em { color:var(--ink); }
+    .tg-pack[aria-checked="true"] svg { animation:tg-pop .45s var(--ease); }
+    /* small tick on the chosen one */
+    .tg-pack::after { content:""; position:absolute; top:-6px; right:-5px; width:18px; height:18px; border-radius:50%; border:2px solid var(--bg); transform:scale(0); transition:transform .25s var(--ease);
+        background:var(--tone) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.500L19 7.500'/%3E%3C/svg%3E") center / 11px no-repeat; }
+    .tg-pack[aria-checked="true"]::after { transform:none; }
+    .tg-or { margin-top:10px; }
+    .is-plans .tg-pack { min-height:132px; gap:4px; padding:14px 4px 11px; border-radius:18px; }
+    .is-plans .tg-pack b { flex-direction:column; gap:0; margin-top:4px; font-size:20px; line-height:1.1; }
+    .is-plans .tg-pack b small { font-size:11.5px; font-weight:600; color:var(--muted); letter-spacing:0; }
+    .is-plans .tg-pack em { font-size:13px; font-weight:700; color:var(--ink); }
+    .is-plans .tg-pack > small { font-size:10.5px; color:var(--muted); }
+    .tg-save { padding:2px 7px; border-radius:999px; background:var(--mint-t); color:var(--mint); font-size:10.5px; font-weight:700; font-style:normal; white-space:nowrap; }
+
+    /* Pay bar: stays above the bottom nav on phones */
+    .tg-bar { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:9px 9px 9px 16px; border:1px solid var(--line); border-radius:20px; background:var(--surface);
+        box-shadow:0 14px 30px -14px rgba(15,23,42,.35); }
+    .dark .tg-bar { box-shadow:0 14px 30px -10px rgba(0,0,0,.8); }
+    /* It only floats once something is chosen, so it never hides the choices */
+    .tg-bar.is-on { position:sticky; z-index:5; bottom:calc(var(--tabbar) + env(safe-area-inset-bottom, 0px) + 9px); }
+    @media (min-width:1024px) { .tg-bar, .tg-bar.is-on { position:static; box-shadow:none; } }
+    .tg-bar > div { min-width:0; }
+    .tg-bar b { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:18px; font-weight:800; line-height:1.25; }
+    .tg-bar small { display:block; font-size:11.5px; line-height:1.35; color:var(--muted); }
+    .tg-bar small.is-bad { font-weight:600; color:var(--accent); }
+    .tg-btn { display:inline-flex; align-items:center; justify-content:center; gap:7px; flex-shrink:0; height:48px; padding:0 24px; border:0; border-radius:15px; background:var(--blue); color:#fff !important; font-size:14px; font-weight:700; cursor:pointer; transition:background .2s, transform .15s, opacity .2s; }
     .tg-btn:hover { background:var(--blue-2); }
-    .tg-btn:active { transform:scale(.97); }
-    .tg-btn:disabled { opacity:.45; cursor:not-allowed; transform:none; }
+    .tg-btn:active { transform:scale(.96); }
+    .tg-btn:disabled { opacity:.4; cursor:not-allowed; transform:none; }
 
     /* Orders */
-    .tg-h { margin:4px 0 7px !important; font-size:14px; font-weight:700; letter-spacing:-.02em; }
-    .tg-list { padding:0; overflow:hidden; }
-    .tg-row { display:flex; align-items:center; gap:10px; padding:9px 12px; }
+    .tg-side { min-width:0; scroll-margin-top:12px; }
+    .tg-list { overflow:hidden; border:1px solid var(--line); border-radius:18px; background:var(--surface); }
+    .tg-row { display:flex; align-items:center; gap:11px; padding:10px 13px; }
     .tg-row + .tg-row { border-top:1px solid var(--line); }
-    .tg-row-ico { display:grid; place-items:center; width:34px; height:34px; flex-shrink:0; border-radius:11px; background:var(--bg); }
+    .tg-row-ico { display:grid; place-items:center; width:36px; height:36px; flex-shrink:0; border-radius:12px; background:var(--bg); }
     .tg-row-main { flex:1; min-width:0; }
     .tg-row-main b, .tg-row-main small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-    .tg-row-main b { font-size:12.5px; font-weight:600; }
-    .tg-row-main small { margin-top:1px; font-size:11px; color:var(--muted); }
-    .tg-row-end { flex-shrink:0; text-align:right; font-size:12.5px; font-weight:700; }
-    .tg-state { display:block; margin-top:1px; font-size:11px; font-weight:600; color:var(--muted); }
+    .tg-row-main b { font-size:13px; font-weight:600; }
+    .tg-row-main small { margin-top:1px; font-size:11.5px; color:var(--muted); }
+    .tg-row-end { flex-shrink:0; text-align:right; font-size:13px; font-weight:700; }
+    .tg-state { display:block; margin-top:1px; font-size:11.5px; font-weight:600; color:var(--muted); }
     .tg-state[data-s="delivered"] { color:var(--mint); }
     .tg-state[data-s="pending"], .tg-state[data-s="processing"], .tg-state[data-s="review"] { color:#a4650b; }
     .dark .tg-state[data-s="pending"], .dark .tg-state[data-s="processing"], .dark .tg-state[data-s="review"] { color:#fbbf24; }
-    .tg-none { padding:22px 16px; text-align:center; font-size:12.5px; line-height:1.5; color:var(--muted); }
-    .tg-none b { display:block; margin-bottom:2px; font-size:13.5px; color:var(--ink); }
+    .tg-none { padding:24px 18px; text-align:center; font-size:12.5px; line-height:1.5; color:var(--muted); }
+    .tg-none b { display:block; margin-bottom:2px; font-size:14px; color:var(--ink); }
 
     /* Confirm sheet */
-    .tgd { position:fixed; inset:auto 0 0; width:100%; max-width:none; max-height:88vh; max-height:88dvh; margin:0; padding:20px 18px calc(18px + env(safe-area-inset-bottom, 0px)); border:0; border-radius:26px 26px 0 0; overflow-y:auto; background:var(--surface); color:var(--ink); }
-    .tgd[open] { animation:tg-up .34s var(--ease); }
+    .tgd { position:fixed; inset:auto 0 0; width:100%; max-width:none; max-height:90vh; max-height:90dvh; margin:0; padding:10px 18px calc(16px + env(safe-area-inset-bottom, 0px)); border:0; border-radius:26px 26px 0 0; overflow-y:auto; overscroll-behavior:contain; background:var(--surface); color:var(--ink); }
+    .tgd::before { content:""; display:block; width:44px; height:5px; margin:0 auto 14px; border-radius:5px; background:var(--line); }
+    .tgd[open] { animation:tg-up .36s var(--ease); }
     .tgd::backdrop { background:rgba(8,12,28,.55); }
-    @media (min-width:640px) { .tgd { inset:0; width:380px; height:max-content; margin:auto; padding:22px 20px 18px; border-radius:24px; } .tgd[open] { animation-name:tg-rise; } }
-    .tgd-ico { display:grid; place-items:center; width:60px; height:60px; margin:0 auto 10px; border-radius:20px; background:var(--bg); }
-    .tgd-ico.is-ok { background:var(--mint); color:#fff; border-radius:50%; animation:tg-pop .45s var(--ease); }
+    @media (min-width:640px) { .tgd { inset:0; width:380px; height:max-content; margin:auto; padding:22px 20px 16px; border-radius:24px; } .tgd::before { display:none; } .tgd[open] { animation-name:tg-rise; } }
+    .tgd-ico { display:grid; place-items:center; width:62px; height:62px; margin:0 auto 11px; border-radius:21px; background:var(--bg); }
+    .tgd-ico.is-ok { background:var(--mint); color:#fff; border-radius:50%; animation:tg-pop .45s var(--ease), tg-ring 1s ease-out .25s; }
     .tgd-ico.is-no { background:var(--blue-t); color:var(--accent); border-radius:50%; }
-    .tgd-spin { width:30px; height:30px; border-radius:50%; border:3.500px solid var(--blue-t); border-top-color:var(--blue); animation:tg-spin .75s linear infinite; }
+    .tgd-spin { width:30px; height:30px; border-radius:50%; border:3.5px solid var(--blue-t); border-top-color:var(--blue); animation:tg-spin .75s linear infinite; }
     .tgd h2 { text-align:center; font-size:17px; font-weight:800; letter-spacing:-.025em; }
     .tgd-text { margin-top:5px !important; text-align:center; font-size:13px; line-height:1.5; color:var(--muted); }
-    .tgd dl { margin:14px 0 0; padding:3px 13px; border-radius:15px; background:var(--bg); font-size:13px; }
-    .tgd dl div { display:flex; justify-content:space-between; gap:14px; padding:9px 0; }
+    .tgd dl { margin:14px 0 0; padding:3px 14px; border-radius:16px; background:var(--bg); font-size:13px; }
+    .tgd dl div { display:flex; justify-content:space-between; gap:14px; padding:10px 0; }
     .tgd dl div + div { border-top:1px solid var(--line); }
     .tgd dt { color:var(--muted); }
     .tgd dd { min-width:0; margin:0; font-weight:700; text-align:right; overflow-wrap:anywhere; }
-    .tgd .tg-btn { width:100%; margin-top:14px; }
-    .tgd-alt { display:block; width:100%; height:42px; margin-top:4px; border:0; border-radius:999px; background:transparent; color:var(--muted); font-size:13px; font-weight:700; cursor:pointer; }
+    .tgd .tg-btn { width:100%; height:50px; margin-top:14px; }
+    .tgd-alt { display:block; width:100%; height:44px; margin-top:4px; border:0; border-radius:15px; background:transparent; color:var(--muted); font-size:13px; font-weight:700; cursor:pointer; }
 
     .tg button:focus-visible, .tg a:focus-visible, .tgd button:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
 
+    /* Very small phones */
+    @media (max-width:359px) {
+        .tg-kind { gap:8px; padding:9px; } .tg-kind-ico { width:36px; height:36px; border-radius:12px; }
+        .tg-pack b { font-size:13px; } .tg-pack em { font-size:11px; }
+        .is-plans .tg-pack em { font-size:12px; }
+        .tg-bar { padding-left:13px; } .tg-bar b { font-size:16px; } .tg-btn { padding:0 18px; }
+    }
+    /* Phones on their side: give the bar's space back */
+    @media (max-height:500px) and (max-width:1023px) { .tg-bar.is-on { position:static; } }
+
     @keyframes tg-rise  { from { opacity:0; transform:translateY(12px); } }
     @keyframes tg-up    { from { transform:translateY(100%); } }
-    @keyframes tg-pop   { from { transform:scale(.6); } 60% { transform:scale(1.15); } }
+    @keyframes tg-pop   { from { transform:scale(.6); } 60% { transform:scale(1.18); } }
+    @keyframes tg-ring  { from { box-shadow:0 0 0 0 var(--mint); } to { box-shadow:0 0 0 22px transparent; } }
     @keyframes tg-spin  { to { transform:rotate(360deg); } }
     @keyframes tg-shake { 25% { transform:translateX(-6px); } 50% { transform:translateX(5px); } 75% { transform:translateX(-3px); } }
-    @media (prefers-reduced-motion: reduce) { .tg *, .tg > *, .tgd, .tgd * { animation:none !important; transition:none !important; } .tgd .tgd-spin { animation:tg-spin 1.6s linear infinite !important; } }
+    @media (prefers-reduced-motion: reduce) { .tg *, .tgd, .tgd * { animation:none !important; transition:none !important; } .tgd .tgd-spin { animation:tg-spin 1.6s linear infinite !important; } }
 </style>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -135,69 +178,95 @@
     <linearGradient id="tg-plum" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="#b493ff"/><stop offset="1" stop-color="#7443e0"/></linearGradient>
 </defs></svg>
 
-<div class="tg">
-    <div class="tg-top">
-        <p>{{ __('Sent straight to any Telegram username. No login or password needed.') }}</p>
-        <a href="#tg-history">{!! $line('<circle cx="12" cy="12" r="9"/><path d="M12 7.500V12l3 2"/>') !!}{{ __('History') }}</a>
-    </div>
+<div class="tg" id="tg" data-on="{{ $tab }}">
+    <a href="#tg-history" class="tg-hist">{!! $line('<circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/>', 15) !!}{{ __('History') }}</a>
 
     @if (! $stars && ! $premium)
-        <div class="tg-card tg-none">
+        <div class="tg-list tg-none">
             <b>{{ __('Not available right now') }}</b>
             {{ __('Stars and Premium will be back soon. Please check again in a few minutes.') }}
         </div>
     @else
-        <form class="tg-card" id="tg-form" novalidate>
-            <div class="tg-tabs" role="tablist" data-on="{{ $tab }}" id="tg-tabs">
-                <button type="button" role="tab" id="tg-tab-stars" aria-controls="tg-stars" data-tab="stars" aria-selected="{{ $tab === 'stars' ? 'true' : 'false' }}">{!! $line('<path d="M12 3.200l2.700 5.600 6.100.8-4.500 4.300 1.100 6.100L12 17l-5.400 3 1.100-6.100-4.500-4.300 6.100-.8z"/>') !!}{{ __('Stars') }}</button>
-                <button type="button" role="tab" id="tg-tab-premium" aria-controls="tg-premium" data-tab="premium" aria-selected="{{ $tab === 'premium' ? 'true' : 'false' }}">{!! $line('<path d="M3.500 7.500l4.300 3.800L12 5l4.200 6.300 4.300-3.800-1.700 9.700H5.200zM6 20.500h12"/>') !!}{{ __('Premium') }}</button>
+        <form class="tg-form" id="tg-form" novalidate>
+            {{-- 1. What --}}
+            <div class="tg-kinds" role="tablist" aria-label="{{ __('What to send') }}">
+                <button type="button" class="tg-kind" role="tab" id="tg-tab-stars" aria-controls="tg-stars" data-tab="stars" aria-selected="{{ $tab === 'stars' ? 'true' : 'false' }}">
+                    <span class="tg-kind-ico">{!! $star(26) !!}</span>
+                    <span><b>{{ __('Stars') }}</b><small class="tg-num" id="tg-from-stars">{{ __('Sold out') }}</small></span>
+                </button>
+                <button type="button" class="tg-kind" role="tab" id="tg-tab-premium" aria-controls="tg-premium" data-tab="premium" aria-selected="{{ $tab === 'premium' ? 'true' : 'false' }}">
+                    <span class="tg-kind-ico">{!! $crown(26) !!}</span>
+                    <span><b>{{ __('Premium') }}</b><small class="tg-num" id="tg-from-premium">{{ __('Sold out') }}</small></span>
+                </button>
             </div>
 
-            <div id="tg-stars" role="tabpanel" aria-labelledby="tg-tab-stars" @if ($tab !== 'stars') hidden @endif>
-                @if ($stars)
-                    <p class="tg-label" id="tg-l1">{{ __('Choose a package') }}</p>
-                    <div class="tg-grid" role="radiogroup" aria-labelledby="tg-l1">
-                        @foreach ($packs as $q)
-                            <button type="button" class="tg-pack" role="radio" aria-checked="false" data-qty="{{ $q }}">
-                                {!! $star(24) !!}
-                                <span><b class="tg-num">{{ number_format($q) }}</b><em class="tg-num" data-price></em></span>
-                            </button>
+            {{-- 2. Who --}}
+            <div>
+                <label class="tg-label" for="tg-to">{{ __('Send to') }} <small>{{ __('No login needed') }}</small></label>
+                <div class="tg-in" id="tg-to-box">
+                    <span class="tg-at" aria-hidden="true">@</span>
+                    <input id="tg-to" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done" maxlength="80" placeholder="{{ __('Telegram username') }}" aria-describedby="tg-hint tg-bad">
+                    <button type="button" class="tg-paste" id="tg-paste" hidden>{{ __('Paste') }}</button>
+                </div>
+                <p class="tg-bad" id="tg-bad" role="alert" hidden></p>
+                <p class="tg-hint" id="tg-hint"></p>
+                @if ($recent->isNotEmpty())
+                    <div class="tg-again" aria-label="{{ __('Sent before') }}">
+                        @foreach ($recent as $name)
+                            <button type="button" data-name="{{ $name }}">{{ $name }}</button>
                         @endforeach
                     </div>
-                    <label class="tg-label" for="tg-qty">{{ __('Or type an amount') }} <small>{{ __(':min to :max', ['min' => number_format($stars['min']), 'max' => number_format($stars['max'])]) }}</small></label>
-                    <div class="tg-in"><input id="tg-qty" type="text" inputmode="numeric" autocomplete="off" maxlength="9" placeholder="{{ __('Number of Stars') }}"></div>
-                @else
-                    <p class="tg-none">{{ __('Stars are not available right now.') }}</p>
                 @endif
             </div>
 
-            <div id="tg-premium" role="tabpanel" aria-labelledby="tg-tab-premium" @if ($tab !== 'premium') hidden @endif>
-                @if ($premium)
-                    <p class="tg-label" id="tg-l2">{{ __('Choose a plan') }}</p>
-                    <div class="tg-grid is-plans" role="radiogroup" aria-labelledby="tg-l2" id="tg-plans"></div>
-                @else
-                    <p class="tg-none">{{ __('Premium is not available right now.') }}</p>
-                @endif
+            {{-- 3. How much --}}
+            <div>
+                <div id="tg-stars" role="tabpanel" aria-labelledby="tg-tab-stars" @if ($tab !== 'stars') hidden @endif>
+                    @if ($stars)
+                        <p class="tg-label" id="tg-l1">{{ __('How many Stars?') }}</p>
+                        <div class="tg-grid" role="radiogroup" aria-labelledby="tg-l1">
+                            @foreach ($packs as $q)
+                                <button type="button" class="tg-pack" role="radio" aria-checked="false" data-qty="{{ $q }}">
+                                    <b class="tg-num">{!! $star(15) !!}{{ number_format($q) }}</b><em class="tg-num" data-price></em>
+                                </button>
+                            @endforeach
+                        </div>
+                        <div class="tg-in tg-or">
+                            {!! $star(18) !!}
+                            <input id="tg-qty" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" maxlength="9" placeholder="{{ __('Or type an amount') }}" aria-label="{{ __('Number of Stars') }}" aria-describedby="tg-range">
+                            <span class="tg-worth tg-num" id="tg-worth"></span>
+                        </div>
+                        <p class="tg-hint" id="tg-range">{{ __('From :min to :max Stars', ['min' => number_format($stars['min']), 'max' => number_format($stars['max'])]) }}</p>
+                    @else
+                        <p class="tg-list tg-none">{{ __('Stars are not available right now.') }}</p>
+                    @endif
+                </div>
+
+                <div id="tg-premium" role="tabpanel" aria-labelledby="tg-tab-premium" @if ($tab !== 'premium') hidden @endif>
+                    @if ($premium)
+                        <p class="tg-label" id="tg-l2">{{ __('How long?') }}</p>
+                        <div class="tg-grid is-plans" role="radiogroup" aria-labelledby="tg-l2" id="tg-plans"></div>
+                    @else
+                        <p class="tg-list tg-none">{{ __('Premium is not available right now.') }}</p>
+                    @endif
+                </div>
             </div>
 
-            <label class="tg-label" for="tg-to">{{ __('Telegram username') }}</label>
-            <div class="tg-in" id="tg-to-box"><span aria-hidden="true">@</span><input id="tg-to" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="80" placeholder="{{ __('username') }}" aria-describedby="tg-hint"></div>
-            <p class="tg-hint" id="tg-hint"></p>
-            <p class="tg-bad" id="tg-bad" role="alert" hidden></p>
-
-            <div class="tg-pay">
-                <div><small>{{ __('Total') }}</small><b class="tg-num" id="tg-total">—</b></div>
+            {{-- 4. Pay --}}
+            <div class="tg-bar" id="tg-bar">
+                <div><b class="tg-num" id="tg-total"></b><small id="tg-note" aria-live="polite"></small></div>
                 <button type="submit" class="tg-btn" id="tg-next" disabled>{{ __('Continue') }}</button>
+                <a href="{{ route('wallet.index') }}" class="tg-btn" id="tg-fund" hidden>{{ __('Add funds') }}</a>
             </div>
         </form>
     @endif
 
-    <section id="tg-history" style="scroll-margin-top:12px">
-        <h2 class="tg-h">{{ __('Your Telegram orders') }}</h2>
-        <div class="tg-card tg-list">
+    <section class="tg-side" id="tg-history">
+        <h2 class="tg-label">{{ __('Your orders') }}</h2>
+        <div class="tg-list">
             @forelse ($orders as $o)
                 <div class="tg-row" @if ($o['open']) data-open="{{ $o['ref'] }}" @endif>
-                    <span class="tg-row-ico">{!! $o['stars'] ? $star(19) : $crown(19) !!}</span>
+                    <span class="tg-row-ico">{!! $o['stars'] ? $star(20) : $crown(20) !!}</span>
                     <span class="tg-row-main"><b>{{ $o['name'] }}</b><small>{{ $o['recipient'] }} · {{ $o['at'] }}</small></span>
                     <span class="tg-row-end tg-num">{{ $o['total'] }}<span class="tg-state" data-s="{{ $o['status'] }}"></span></span>
                 </div>
@@ -234,9 +303,9 @@
         'catalog' => $catalog, 'balance' => $balance, 'symbol' => $symbol,
         'urls' => ['buy' => route('telegram.purchase'), 'status' => url('/telegram/orders'), 'wallet' => route('wallet.index')],
         't' => [
-            'months' => __(':n months'), 'perMonth' => __(':p a month'), 'save' => __('Save :n%'),
+            'months' => __(':n months'), 'mo' => __('months'), 'from' => __('From :p'), 'wallet' => __('Wallet: :p'), 'pickStars' => __('Choose how many Stars'), 'pickPlan' => __('Choose a plan'), 'perMonth' => __(':p/month'), 'save' => __('Save :n%'),
             'hintStars' => __('A person or a channel. Example: @name'), 'hintPremium' => __('A person only, not a channel or bot. Example: @name'),
-            'badUser' => __('Enter a valid Telegram username, like @name.'), 'short' => __('You need :gap more in your wallet.'), 'fund' => __('Add funds'),
+            'badUser' => __('Enter a valid Telegram username, like @name.'), 'short' => __('You need :gap more in your wallet.'),
             'confirm' => __('Check before you pay'), 'confirmText' => __('Make sure the username is right. Telegram gifts cannot be taken back once sent.'),
             'pay' => __('Pay :p'), 'edit' => __('Go back'), 'busy' => __('Sending your order'), 'busyText' => __('Please keep this page open.'),
             'sent' => __('Order received'), 'sentText' => __('It is on its way and usually takes a few minutes. You can close this; we will keep working on it.'),
@@ -300,8 +369,8 @@
     if (!form) return;
 
     /* ── Choosing ── */
-    var tab = $('tg-tabs').dataset.on, qty = null, plan = null;
-    var packs = document.querySelectorAll('.tg-pack[data-qty]'), input = $('tg-qty'), to = $('tg-to'), bad = $('tg-bad');
+    var tab = $('tg').dataset.on, qty = null, plan = null;
+    var packs = document.querySelectorAll('.tg-pack[data-qty]'), input = $('tg-qty'), to = $('tg-to'), bad = $('tg-bad'), note = $('tg-note');
 
     function starPrice(q) {   // same whole-number sum as the server
         if (!cat.stars || !q || q < cat.stars.min || q > cat.stars.max) return null;
@@ -316,25 +385,23 @@
         var x = cat.premium.filter(function (c) { return c.service === plan; })[0];
         return x ? { service: x.service, quantity: 1, total: x.total, name: 'Premium, ' + fill(t.months, { n: x.months }), stars: false } : null;
     }
-    function error(msg, link) {
-        bad.textContent = msg || '';
-        if (link) { var a = document.createElement('a'); a.href = cfg.urls.wallet; a.textContent = t.fund; bad.append(' ', a); }
-        bad.hidden = !msg;
-    }
+    function userError(msg) { bad.textContent = msg || ''; bad.hidden = !msg; $('tg-hint').hidden = !!msg; }
+    function say(msg, isBad) { note.textContent = msg || ''; note.classList.toggle('is-bad', !!isBad); }
     function drawPlans() {
         var box = $('tg-plans');
         if (!box) return;
         var base = cat.premium[0];
         box.replaceChildren.apply(box, cat.premium.map(function (c) {
-            var b = document.createElement('button'), s = document.createElement('span');
+            var b = document.createElement('button');
             b.type = 'button'; b.className = 'tg-pack'; b.dataset.plan = c.service;
             b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', c.service === plan ? 'true' : 'false');
-            var n = document.createElement('b'); n.textContent = fill(t.months, { n: c.months });
+            b.setAttribute('aria-label', fill(t.months, { n: c.months }) + ', ' + cash(c.total));
+            var n = document.createElement('b'), u = document.createElement('small'); u.textContent = t.mo; n.append(String(c.months), u);
             var p = document.createElement('em'); p.className = 'tg-num'; p.textContent = cash(c.total);
-            var m = document.createElement('small'); m.textContent = fill(t.perMonth, { p: cash(Math.round(c.total / c.months)) });
-            s.append(n, p, m); b.append(icon('tg-i-crown-s'), s);
-            var save = Math.floor((1 - (c.total / c.months) / (base.total / base.months)) * 100);
-            if (save > 0) { var tag = document.createElement('i'); tag.className = 'tg-save'; tag.style.fontStyle = 'normal'; tag.textContent = fill(t.save, { n: save }); b.append(tag); }
+            var save = Math.floor((1 - (c.total / c.months) / (base.total / base.months)) * 100), last;
+            if (save > 0) { last = document.createElement('i'); last.className = 'tg-save'; last.textContent = fill(t.save, { n: save }); }
+            else { last = document.createElement('small'); last.className = 'tg-num'; last.textContent = fill(t.perMonth, { p: cash(Math.round(c.total / c.months)) }); }
+            b.append(icon('tg-i-crown-s'), n, p, last);
             b.addEventListener('click', function () { plan = c.service; draw(); });
             return b;
         }));
@@ -347,17 +414,33 @@
         });
         document.querySelectorAll('[data-plan]').forEach(function (b) { b.setAttribute('aria-checked', Number(b.dataset.plan) === plan ? 'true' : 'false'); });
         $('tg-hint').textContent = tab === 'stars' ? t.hintStars : t.hintPremium;
-        var x = pick();
-        $('tg-total').textContent = x ? cash(x.total) : '—';
-        $('tg-next').disabled = !x;
-        error(x && x.total > balance ? fill(t.short, { gap: cash(Math.ceil(x.total - balance)) }) : '', true);
+        if (cat.stars) $('tg-from-stars').textContent = fill(t.from, { p: cash(starPrice(cat.stars.min)) });
+        if (cat.premium.length) $('tg-from-premium').textContent = fill(t.from, { p: cash(cat.premium[0].total) });
+        if ($('tg-worth')) $('tg-worth').textContent = input.value && starPrice(qty) ? cash(starPrice(qty)) : '';
+        var x = pick(), short = !!x && x.total > balance;
+        $('tg-total').textContent = cash(x ? x.total : 0);
+        $('tg-bar').classList.toggle('is-on', !!x);
+        $('tg-next').disabled = !x; $('tg-next').hidden = short; $('tg-fund').hidden = !short;
+        if (short) say(fill(t.short, { gap: cash(Math.ceil(x.total - balance)) }), true);
+        else say(x ? fill(t.wallet, { p: cash(Math.floor(balance)) }) : tab === 'stars' ? t.pickStars : t.pickPlan);
     }
     packs.forEach(function (b) { b.addEventListener('click', function () { qty = Number(b.dataset.qty); input.value = ''; draw(); }); });
     if (input) input.addEventListener('input', function () { input.value = input.value.replace(/\D/g, ''); qty = input.value ? Number(input.value) : null; draw(); });
-    to.addEventListener('input', function () { $('tg-to-box').classList.remove('is-bad'); });
+    to.addEventListener('input', function () { $('tg-to-box').classList.remove('is-bad'); userError(''); });
+    document.querySelectorAll('[data-name]').forEach(function (b) {
+        b.addEventListener('click', function () { to.value = b.dataset.name.replace('@', ''); to.dispatchEvent(new Event('input')); });
+    });
+    if (navigator.clipboard && navigator.clipboard.readText) {
+        $('tg-paste').hidden = false;
+        $('tg-paste').addEventListener('click', function () {
+            navigator.clipboard.readText().then(function (v) { to.value = v.trim().slice(0, 80); to.dispatchEvent(new Event('input')); }).catch(function () { to.focus(); });
+        });
+    }
+    // Enter only closes the keyboard; paying always takes a tap on Continue.
+    [to, input].forEach(function (n) { if (n) n.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); n.blur(); } }); });
     document.querySelectorAll('[data-tab]').forEach(function (b) {
         b.addEventListener('click', function () {
-            tab = b.dataset.tab; $('tg-tabs').dataset.on = tab;
+            tab = b.dataset.tab; $('tg').dataset.on = tab;
             document.querySelectorAll('[data-tab]').forEach(function (o) { o.setAttribute('aria-selected', o === b ? 'true' : 'false'); });
             $('tg-stars').hidden = tab !== 'stars'; $('tg-premium').hidden = tab !== 'premium';
             draw();
@@ -372,7 +455,8 @@
         return Array.prototype.map.call(a, function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
     }
     function badUser(msg) {
-        error(msg); $('tg-to-box').classList.remove('is-bad'); void $('tg-to-box').offsetWidth; $('tg-to-box').classList.add('is-bad'); to.focus();
+        userError(msg); $('tg-to-box').classList.remove('is-bad'); void $('tg-to-box').offsetWidth; $('tg-to-box').classList.add('is-bad');
+        to.focus({ preventScroll: true }); $('tg-to-box').scrollIntoView({ block: 'center', behavior: 'smooth' });
     }
     function show(o) {
         var i = $('tgd-ico');
@@ -389,7 +473,7 @@
         if (!x || busy) return;
         if (!name) return badUser(t.badUser);
         if (x.total > balance) return draw();
-        error('');
+        userError('');
         x.to = name; x.id = id(); order = x; finished = false;   // one id per order: a repeat never charges twice
         $('tgd-item').textContent = x.name; $('tgd-to').textContent = name; $('tgd-total').textContent = cash(x.total);
         show({ icon: x.stars ? 'tg-i-star' : 'tg-i-crown', title: t.confirm, text: t.confirmText, list: true, go: fill(t.pay, { p: cash(x.total) }), onGo: pay, alt: t.edit });
@@ -406,7 +490,7 @@
             dlg.close();
             var j = r.json, msg = r.http === 419 || r.http === 401 ? t.expired : r.http === 429 && !j.code ? t.slow : j.message || t.oops;
             if (j.code === 'PRICE_CHANGED' && j.data && j.data.catalog) { cat = j.data.catalog; drawPlans(); draw(); }
-            if (j.code === 'BAD_USERNAME') badUser(msg); else error(msg, j.code === 'INSUFFICIENT_FUNDS');
+            if (j.code === 'BAD_USERNAME') badUser(msg); else say(msg, true);
         }).catch(function () {
             busy = false;
             show({ icon: 'tg-i-no', cls: 'is-no', title: t.oops, text: t.net, list: true, go: t.retry, onGo: pay });
