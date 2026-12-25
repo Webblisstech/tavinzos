@@ -328,6 +328,7 @@
             'badUser' => __('Enter a valid Telegram username, like @name.'), 'short' => __('You need :gap more in your wallet.'),
             'checking' => __('Checking the username…'), 'okUser' => __(':n found on Telegram'), 'okChat' => __(':n found. This is a channel or group.'), 'okBot' => __(':n found. This is a bot.'),
             'unsure' => __('We could not confirm this username. Check the spelling before you pay.'), 'unsurePay' => __('We could not confirm this username, so check it letter by letter. Telegram gifts cannot be taken back once sent.'),
+            'twice' => __('Send it again?'), 'twiceGo' => __('Yes, pay :p again'), 'twiceNo' => __('No, go back'),
             'confirm' => __('Check before you pay'), 'confirmText' => __('Make sure the username is right. Telegram gifts cannot be taken back once sent.'),
             'pay' => __('Pay :p'), 'edit' => __('Go back'), 'busy' => __('Sending your order'), 'busyText' => __('Please keep this page open.'),
             'sent' => __('Order received'), 'sentText' => __('It is on its way and usually takes a few minutes. You can close this; we will keep working on it.'),
@@ -507,7 +508,7 @@
     drawPlans(); draw(); lookup(0);
 
     /* ── Paying ── */
-    var order = null, busy = false, finished = false;
+    var order = null, busy = false, finished = false, unsure = null;
     function id() {
         var a = new Uint8Array(16); crypto.getRandomValues(a);
         return Array.prototype.map.call(a, function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
@@ -539,7 +540,10 @@
     function confirmOrder() {
         var x = pick(), name = user();
         if (!x || !name || busy || dlg.open || x.total > balance) return;
-        x.to = name; x.id = id(); order = x; finished = false;   // one id per order: a repeat never charges twice
+        x.to = name;
+        // The last try had no answer and this is the same gift: use its id, so it can never be paid twice.
+        x.id = unsure && unsure.service === x.service && unsure.quantity === x.quantity && unsure.to === name ? unsure.id : id();
+        order = x; finished = false;   // one id per order: a repeat never charges twice
         $('tgd-item').textContent = x.name; $('tgd-to').textContent = name; $('tgd-total').textContent = cash(x.total);
         show({ icon: x.stars ? 'tg-i-star' : 'tg-i-crown', title: t.confirm, text: seen.state === 'unsure' ? t.unsurePay : t.confirmText, list: true, go: fill(t.pay, { p: cash(x.total) }), onGo: pay, alt: t.edit });
         dlg.showModal();
@@ -548,16 +552,22 @@
         if (busy) return;
         busy = true;
         show({ spin: true, title: t.busy, text: t.busyText });
-        call(cfg.urls.buy, { service: order.service, quantity: order.quantity, recipient: order.to, expected: order.total, request_id: order.id }).then(function (r) {
+        call(cfg.urls.buy, { service: order.service, quantity: order.quantity, recipient: order.to, expected: order.total, request_id: order.id, again: !!order.again }).then(function (r) {
             busy = false;
-            if (r.ok) { result(r.json.data); return; }
             if (r.http >= 500) throw new Error('server');   // unknown outcome: offer a safe retry
+            unsure = r.json.code === 'IN_PROGRESS' ? order : null;   // the first tap is still running: keep its id
+            if (r.ok) { result(r.json.data); return; }
+            if (r.json.code === 'DUPLICATE') {
+                order.again = true; order.id = id();
+                show({ icon: 'tg-i-no', cls: 'is-no', title: t.twice, text: r.json.message, list: true, go: fill(t.twiceGo, { p: cash(order.total) }), onGo: pay, alt: t.twiceNo });
+                return;
+            }
             dlg.close();
             var j = r.json, msg = r.http === 419 || r.http === 401 ? t.expired : r.http === 429 && !j.code ? t.slow : j.message || t.oops;
             if (j.code === 'PRICE_CHANGED' && j.data && j.data.catalog) { cat = j.data.catalog; drawPlans(); draw(); }
             if (j.code === 'BAD_USERNAME') badUser(msg); else say(msg, true);
         }).catch(function () {
-            busy = false;
+            busy = false; unsure = order;
             show({ icon: 'tg-i-no', cls: 'is-no', title: t.oops, text: t.net, list: true, go: t.retry, onGo: pay });
         });
     }

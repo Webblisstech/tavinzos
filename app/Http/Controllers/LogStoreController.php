@@ -36,13 +36,18 @@ use Illuminate\Support\Str;
  *
  *   NO FREE ITEMS       a zero or negative total is refused everywhere.
  *
+ *   SAME TAP, ONE ORDER  the page sends one request_id per order. Its reference
+ *                       is built from that id, so a double click, a retry after
+ *                       a lost connection or a replay returns the first order.
+ *
  *   LEDGER              every balance change goes through walletMove().
  */
 class LogStoreController extends Controller
 {
-    private const BUY_LOCK_SECONDS     = 60;
+    private const BUY_LOCK_SECONDS     = 120;
     private const EXTERNAL_MAX_QTY     = 100;
     private const EXTERNAL_FAIL_COOL   = 30;   // seconds a product rests after a failed buy
+    private const REPEAT_SECONDS       = 60;   // ask before the same order is bought again
     private const PREVIEW_LIST_LIMIT   = 200;
 
     // ═════════════════════════ Pages ═════════════════════════
@@ -64,7 +69,7 @@ class LogStoreController extends Controller
             ->where('log_products.is_active', true)
             ->leftJoin('log_categories', 'log_categories.id', '=', 'log_products.log_category_id')
             ->where(function ($q) {
-                $q->whereNull('log_products.log_category_id')
+                $q->whereNull('log_categories.id')
                   ->orWhere('log_categories.is_active', true);
             })
             ->select('log_products.*')
@@ -87,7 +92,7 @@ class LogStoreController extends Controller
         $groups = [];
 
         foreach ($products as $product) {
-            $cid = $product['category_id'] ?? 0;
+            $cid = isset($catRows[$product['category_id']]) ? $product['category_id'] : 0;
             if (! isset($groups[$cid])) {
                 $cat = $catRows[$cid] ?? null;
                 $groups[$cid] = [
@@ -179,6 +184,9 @@ class LogStoreController extends Controller
             'tokens'   => ['nullable', 'array', 'max:500'],
             'tokens.*' => ['string', 'size:20'],
             'delivery' => ['nullable', 'in:screen,file'],
+            'request_id' => ['nullable', 'string', 'regex:/^[A-Za-z0-9-]{16,40}$/'],
+            'expected'   => ['nullable', 'numeric', 'min:0'],
+            'again'      => ['nullable', 'boolean'],
         ]);
 
         $userId = (int) $request->user()->id;
@@ -192,11 +200,106 @@ class LogStoreController extends Controller
         }
 
         try {
+            $data['key'] = $this->orderKey($userId, $data['request_id'] ?? null);
+
+            if (! empty($data['request_id']) && ($first = $this->firstResult($userId, $data['key']))) {
+                return $first;
+            }
+
             return $this->isExternalSlug($data['slug'])
-                ? $this->purchaseExternal($userId, substr($data['slug'], 2), (int) ($data['quantity'] ?? 1))
+                ? $this->purchaseExternal($userId, substr($data['slug'], 2), (int) ($data['quantity'] ?? 1), $data)
                 : $this->purchaseOwn($userId, $data);
         } finally {
             $lock->release();
+        }
+    }
+
+    // ─────────────────────── Buying once ─────────────────────
+
+    /** The same customer + request_id always gives the same 10-character key. */
+    private function orderKey(int $userId, ?string $requestId): string
+    {
+        if (! $requestId) {
+            return strtoupper(Str::random(10));
+        }
+
+        $hash = substr(hash('sha256', $userId . '|' . $requestId), 0, 12);
+
+        return strtoupper(str_pad(base_convert($hash, 16, 36), 10, '0', STR_PAD_LEFT));
+    }
+
+    /** What already happened to this request, or null when it is new. */
+    private function firstResult(int $userId, string $key): ?JsonResponse
+    {
+        $order = DB::table('log_orders')->where('user_id', $userId)->whereIn('reference', [$key, 'AC' . $key])->first();
+
+        if ($order) {
+            $items = DB::table('log_items')->where('log_order_id', $order->id)->orderBy('id')->pluck('content')->all();
+
+            if (! $items && ! empty($order->meta)) {
+                $items = json_decode($order->meta, true)['accounts'] ?? [];
+            }
+
+            return $this->ok([
+                'ref'      => $order->reference,
+                'product'  => $order->product_name,
+                'quantity' => (int) $order->quantity,
+                'total'    => $this->money((float) $order->total),
+                'balance'  => $this->money((float) DB::table('users')->where('id', $userId)->value('wallet_balance')),
+                'items'    => $items,
+            ]);
+        }
+
+        $moves = DB::table('wallet_transactions')->where('user_id', $userId)
+            ->whereIn('reference', ['ACH' . $key, 'ACR' . $key])->pluck('reference')->all();
+
+        if (in_array('ACR' . $key, $moves, true)) {
+            return $this->notCharged();
+        }
+
+        // Paid, but the server stopped before the result was saved. Never buy it again.
+        if (in_array('ACH' . $key, $moves, true)) {
+            Log::critical('Store: paid order without a result, check it by hand', ['user_id' => $userId, 'key' => $key]);
+
+            return $this->fail(__('Your payment was received and we are checking this order. Please do not pay again; contact support with code :c.', ['c' => $key]), 409, 'CHECKING');
+        }
+
+        return null;
+    }
+
+    /** Stops a second identical order placed moments later, unless the customer says yes. */
+    private function justBought(int $userId, string $name, int $qty, array $data): bool
+    {
+        return empty($data['again']) && DB::table('log_orders')
+            ->where('user_id', $userId)->where('product_name', $name)->where('quantity', $qty)
+            ->where('created_at', '>=', now()->subSeconds(self::REPEAT_SECONDS))->exists();
+    }
+
+    private function askAgain(): JsonResponse
+    {
+        return $this->fail(__('You bought this a moment ago and it is in My orders. Tap Buy again only if you want another one.'), 409, 'DUPLICATE');
+    }
+
+    /** The customer only ever pays the price they saw. */
+    private function priceMoved(float $total, array $data): ?JsonResponse
+    {
+        return isset($data['expected']) && abs($total - (float) $data['expected']) > 0.01
+            ? $this->fail(__('The price is now :p. Reload the page to continue.', ['p' => $this->format($total)]), 409, 'PRICE_CHANGED')
+            : null;
+    }
+
+    private function notCharged(): JsonResponse
+    {
+        return $this->fail(__('This purchase could not be completed and you have not been charged. Please try again later or pick another item.'), 422, 'PROVIDER_FAILED');
+    }
+
+    /** A referral problem must never turn a paid order into an error page. */
+    private function recordSpend(int $userId, float $total): void
+    {
+        try {
+            \App\Support\Referral::recordSpend($userId, $total);
+        } catch (\Throwable $e) {
+            Log::error('Store: referral not recorded', ['user_id' => $userId, 'error' => $e->getMessage()]);
         }
     }
 
@@ -239,8 +342,18 @@ class LogStoreController extends Controller
             return $this->fail(__('That product is temporarily unavailable.'), 422);
         }
 
+        if ($moved = $this->priceMoved($total, $data)) {
+            return $moved;
+        }
+
+        if (! $chosen && $this->justBought($userId, $product->name, $qty, $data)) {
+            return $this->askAgain();
+        }
+
+        $ref = $data['key'];
+
         try {
-            $result = DB::transaction(function () use ($userId, $product, $qty, $total, $unit, $chosen) {
+            $result = DB::transaction(function () use ($userId, $product, $qty, $total, $unit, $chosen, $ref) {
 
                 // 1. Lock exactly the items being sold.
                 $query = DB::table('log_items')
@@ -259,8 +372,6 @@ class LogStoreController extends Controller
                 }
 
                 // 2. Take the money.
-                $ref = strtoupper(Str::random(10));
-
                 $balanceAfter = $this->walletMove(
                     $userId, -$total, 'purchase', 'LOG' . $ref, $product->name, 0.0
                 );
@@ -313,7 +424,7 @@ class LogStoreController extends Controller
             return $this->insufficient($total, $e->balance);
         }
 
-        \App\Support\Referral::recordSpend($userId, $total);
+        $this->recordSpend($userId, $total);
 
         return $this->ok([
             'ref'      => $result['ref'],
@@ -327,7 +438,7 @@ class LogStoreController extends Controller
 
     // ──────────────────────── External ───────────────────────
 
-    private function purchaseExternal(int $userId, string $extId, int $amount): JsonResponse
+    private function purchaseExternal(int $userId, string $extId, int $amount, array $data): JsonResponse
     {
         $amount = max(1, min(self::EXTERNAL_MAX_QTY, $amount));
 
@@ -356,8 +467,16 @@ class LogStoreController extends Controller
             return $this->fail(__('That product is temporarily unavailable.'), 422);
         }
 
+        if ($moved = $this->priceMoved($total, $data)) {
+            return $moved;
+        }
+
+        if ($this->justBought($userId, $product['name'], $amount, $data)) {
+            return $this->askAgain();
+        }
+
         // ── 1. Debit ─────────────────────────────────────────────────
-        $key = strtoupper(Str::random(10));      // ties debit, refund and order together
+        $key = $data['key'];      // ties debit, refund and order together
 
         try {
             $balanceAfter = DB::transaction(fn () => $this->walletMove(
@@ -388,10 +507,31 @@ class LogStoreController extends Controller
                 ]);
             }
 
-            $this->refundOnce($userId, $total, $key, $product['name']);
+            // "unavailable" is a clear no. Anything else may have gone through on their side.
+            if (empty($result['ok']) && ($result['message'] ?? '') !== 'unavailable') {
+                Log::critical('Store: no clear answer from the provider, customer refunded. Check their order list for a paid order.', [
+                    'user_id' => $userId, 'ext_id' => $extId, 'quantity' => $amount, 'key' => $key,
+                ]);
+            }
+
+            $this->refundOnce($userId, $total, 'ACR' . $key, $product['name']);
             Cache::put($coolKey, 1, self::EXTERNAL_FAIL_COOL);
 
-            return $this->fail(__('This purchase could not be completed and you have not been charged. Please try again later or pick another item.'), 422, 'PROVIDER_FAILED');
+            return $this->notCharged();
+        }
+
+        // Fewer accounts than paid for: give back the difference.
+        if (count($accounts) < $amount) {
+            $missing = $amount - count($accounts);
+            $back    = round($unit * $missing, 2);
+
+            try {
+                $balanceAfter = $this->refundOnce($userId, $back, 'ACP' . $key, $missing . ' × ' . $product['name']) ?? $balanceAfter;
+                $total        = round($total - $back, 2);
+                $amount       = count($accounts);
+            } catch (\Throwable $e) {
+                Log::critical('Store: could not refund missing accounts', ['user_id' => $userId, 'key' => $key, 'amount' => $back, 'error' => $e->getMessage()]);
+            }
         }
 
         // ── 3. Record ────────────────────────────────────────────────
@@ -432,7 +572,7 @@ class LogStoreController extends Controller
             ]);
         }
 
-        \App\Support\Referral::recordSpend($userId, $total);
+        $this->recordSpend($userId, $total);
         Cache::forget('shopvia:products');
 
         return $this->ok([
@@ -446,15 +586,15 @@ class LogStoreController extends Controller
     }
 
     /** Refunds a failed external buy. Safe to call twice — the second is a no-op. */
-    private function refundOnce(int $userId, float $total, string $key, string $name): ?float
+    private function refundOnce(int $userId, float $total, string $reference, string $name): ?float
     {
         try {
             return DB::transaction(fn () => $this->walletMove(
-                $userId, $total, 'refund', 'ACR' . $key, 'Refund: ' . $name
+                $userId, $total, 'refund', $reference, 'Refund: ' . $name
             ));
         } catch (QueryException $e) {
             if ($this->isDuplicateKey($e)) {
-                Log::warning('Store: blocked a duplicate refund', ['key' => $key]);
+                Log::warning('Store: blocked a duplicate refund', ['ref' => $reference]);
                 return null;
             }
             throw $e;
@@ -532,7 +672,7 @@ class LogStoreController extends Controller
             ->where('log_products.is_active', true)
             ->leftJoin('log_categories', 'log_categories.id', '=', 'log_products.log_category_id')
             ->where(function ($q) {
-                $q->whereNull('log_products.log_category_id')
+                $q->whereNull('log_categories.id')
                   ->orWhere('log_categories.is_active', true);
             })
             ->select('log_products.*')
@@ -542,7 +682,8 @@ class LogStoreController extends Controller
 
     private function isExternalSlug(string $slug): bool
     {
-        return Str::startsWith($slug, 'x-') && strlen($slug) > 2;
+        return Str::startsWith($slug, 'x-') && strlen($slug) > 2
+            && ! DB::table('log_products')->where('slug', $slug)->exists();   // our own "x-..." products
     }
 
     /**
@@ -643,7 +784,9 @@ class LogStoreController extends Controller
             'price'        => $this->money((float) $p->price),
             'max'          => (int) $p->max_per_order,
             'stock'        => $stock,
-            'pre_order'    => (bool) $p->pre_order,
+            // Pre-orders cannot be delivered yet: checkout always needs stock, so
+            // showing the button only led to an error. Shows "Sold out" instead.
+            'pre_order'    => false,
             'previewable'  => (bool) ($p->previewable ?? false),
             'has_previews' => (bool) ($p->has_previews ?? false),
         ];

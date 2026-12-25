@@ -870,6 +870,16 @@
         });
     }
 
+    /* Any normal form (add funds, log out, settings) is sent once, however fast the taps */
+    document.addEventListener('submit', function (e) {
+        var f = e.target;
+        if (e.defaultPrevented || (f.getAttribute('method') || 'get').toLowerCase() !== 'post') return;
+        if (f.dataset.sent) { e.preventDefault(); return; }
+        f.dataset.sent = '1';
+        setTimeout(function () { delete f.dataset.sent; }, 8000);
+    });
+    window.addEventListener('pageshow', function () { document.querySelectorAll('form[data-sent]').forEach(function (f) { delete f.dataset.sent; }); });
+
     /* Loading state between pages: dim + spinner + progress bar */
     function stopLoading() { document.body.classList.remove('app-leaving'); }
     document.querySelectorAll('a[data-nav]').forEach(function (a) {

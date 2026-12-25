@@ -524,6 +524,30 @@
         return { ok: res.ok && body.success !== false, status: res.status, body };
     }
 
+    /* One id per order. It is kept only while we do not know what happened
+       (no connection, server error), so trying again can never buy twice. */
+    let attempt = null;
+    async function buyOnce(payload) {
+        const same = JSON.stringify(payload);
+        if (!attempt || attempt.same !== same) {
+            const a = crypto.getRandomValues(new Uint8Array(16));
+            attempt = { same, id: Array.from(a, (x) => x.toString(16).padStart(2, '0')).join(''), again: false };
+        }
+        const mine = attempt;
+        const res = await api(cfg.routes.purchase, { method: 'POST', body: JSON.stringify({ ...payload, request_id: mine.id, again: mine.again }) });
+        if (res.status >= 500) { res.body.message = 'We could not confirm this order. Tap Buy to check again; you will not be charged twice.'; return res; }
+        if (res.body.code === 'IN_PROGRESS' || res.body.code === 'CHECKING') return res;   // the first tap is still running: keep its id
+        attempt = null;
+        // Bought the same thing a moment ago: the next tap means "yes, another one".
+        if (res.body.code === 'DUPLICATE') buyOnceAgain(same);
+        return res;
+    }
+    function buyOnceAgain(same) {
+        const a = crypto.getRandomValues(new Uint8Array(16));
+        attempt = { same, id: Array.from(a, (x) => x.toString(16).padStart(2, '0')).join(''), again: true };
+    }
+    const priceOf = (p, n) => Math.round(p.price.amount * n * 100) / 100;
+
     let toastTimer;
     function toast(msg, tone = 'ok') {
         const t = $('toast');
@@ -735,8 +759,8 @@
 
         const delivery = document.querySelector('input[name="m-delivery"]:checked').value;
         const payload = buyMode === 'select'
-            ? { slug: current.slug, tokens: [...modalTokens], delivery }
-            : { slug: current.slug, quantity: parseInt($('m-qty').value, 10) || 1, delivery };
+            ? { slug: current.slug, tokens: [...modalTokens], delivery, expected: priceOf(current, modalTokens.size) }
+            : { slug: current.slug, quantity: parseInt($('m-qty').value, 10) || 1, delivery, expected: priceOf(current, parseInt($('m-qty').value, 10) || 1) };
 
         buying = true;
         $('m-buy').classList.add('is-busy');
@@ -744,11 +768,11 @@
         recalc();
 
         let res = null;
-        try { res = await api(cfg.routes.purchase, { method: 'POST', body: JSON.stringify(payload) }); }
+        try { res = await buyOnce(payload); }
         catch (e) { /* handled below */ }
         finally { buying = false; $('m-buy').classList.remove('is-busy'); recalc(); }
 
-        if (!res) { $('m-error').textContent = 'Could not reach the server. Check your connection.'; return show($('m-error'), true); }
+        if (!res) { $('m-error').textContent = 'No connection. Tap Buy to try again; you will not be charged twice.'; return show($('m-error'), true); }
         if (!res.ok) { $('m-error').textContent = res.body.message || 'Purchase failed.'; return show($('m-error'), true); }
 
         setBalance(res.body.data.balance);
@@ -794,11 +818,11 @@
         refreshPicker();
 
         let res = null;
-        try { res = await api(cfg.routes.purchase, { method: 'POST', body: JSON.stringify({ slug: pkProduct.slug, tokens: [...pkSelected], delivery }) }); }
+        try { res = await buyOnce({ slug: pkProduct.slug, tokens: [...pkSelected], delivery, expected: priceOf(pkProduct, pkSelected.size) }); }
         catch (e) { /* handled below */ }
         finally { pkBuying = false; $('pk-buy').classList.remove('is-busy'); refreshPicker(); }
 
-        if (!res) { $('pk-error').textContent = 'Could not reach the server.'; return show($('pk-error'), true); }
+        if (!res) { $('pk-error').textContent = 'No connection. Tap Buy to try again; you will not be charged twice.'; return show($('pk-error'), true); }
         if (!res.ok) { $('pk-error').textContent = res.body.message || 'Purchase failed.'; return show($('pk-error'), true); }
 
         setBalance(res.body.data.balance);

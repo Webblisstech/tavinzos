@@ -52,6 +52,7 @@ class TelegramController extends Controller
             'recipient'  => ['required', 'string', 'max:80'],
             'expected'   => ['required', 'integer', 'min:1'],
             'request_id' => ['required', 'string', 'regex:/^[A-Za-z0-9-]{16,40}$/'],
+            'again'      => ['nullable', 'boolean'],
         ]);
 
         $userId    = (int) $request->user()->id;
@@ -63,7 +64,7 @@ class TelegramController extends Controller
             return $this->fail(__('Enter a valid Telegram username, like @name.'), 'BAD_USERNAME');
         }
 
-        $lock = Cache::lock('tg:buy:' . $userId, 60);
+        $lock = Cache::lock('tg:buy:' . $userId, 120);
         if (! $lock->get()) {
             return $this->fail(__('An order is already being placed. Please wait a moment.'), 'IN_PROGRESS', 429);
         }
@@ -73,6 +74,13 @@ class TelegramController extends Controller
             $existing = DB::table('telegram_orders')->where('user_id', $userId)->where('request_id', $data['request_id'])->first();
             if ($existing) {
                 return $this->answer($request, $existing);
+            }
+
+            // A new request for the very same gift moments later (page reloaded, two tabs): ask first.
+            if (empty($data['again']) && DB::table('telegram_orders')->where('user_id', $userId)
+                ->where('service', $service)->where('quantity', $quantity)->where('recipient', $recipient)
+                ->where('status', '!=', 'refunded')->where('created_at', '>=', now()->subMinutes(3))->exists()) {
+                return $this->fail(__('You sent this a moment ago. Do you want to send it again and pay again?'), 'DUPLICATE', 409);
             }
 
             $total = TelegramShop::price($service, $quantity);
