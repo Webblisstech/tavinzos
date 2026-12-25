@@ -18,16 +18,16 @@
 
     @if (view()->exists('partials.head'))
         @include('partials.head')
-    @else
-        <link rel="preconnect" href="https://fonts.googleapis.com">
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     @endif
 
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
     @php
-        // The Google button appears only when one of these routes exists.
-        $googleRoute = collect(['auth.google', 'google.redirect', 'google.login'])
-            ->first(fn ($name) => \Illuminate\Support\Facades\Route::has($name));
+        // The Google button appears only when its route and client ID are set up.
+        $googleRoute = config('services.google.client_id') && \Illuminate\Support\Facades\Route::has('google.redirect')
+            ? 'google.redirect' : null;
 
         // The Cloudflare check appears only when a site key is configured.
         $turnstileKey = config('services.turnstile.key');
@@ -42,9 +42,10 @@
                     --ink:#f6f1f1; --muted:#aaa0a1; --line:#383032; --glow:rgba(217,31,44,.24); }
 
         body.au { margin:0; background:var(--bg); color:var(--ink); -webkit-font-smoothing:antialiased;
-                  font-family:'Bricolage Grotesque', system-ui, -apple-system, sans-serif; }
+                  font-family:'Plus Jakarta Sans', system-ui, -apple-system, sans-serif; }
         .au *, .au *::before, .au *::after { box-sizing:border-box; }
         .au a { text-decoration:none; }
+        .au h1, .au b, .au p, .au a, .au label, .au span, .au input, .au button { font-family:inherit; }
 
         .au-page { position:relative; isolation:isolate; overflow:hidden; min-height:100vh; min-height:100dvh;
                    display:flex; flex-direction:column; align-items:center; justify-content:center;
@@ -71,7 +72,7 @@
         /* Card */
         .au-card { width:100%; max-width:440px; padding:38px 28px 32px; border:1px solid var(--line); border-radius:20px;
                    background:var(--card); box-shadow:0 30px 60px -36px rgba(23,24,28,.28); animation:au-card .7s var(--ease) .08s backwards; }
-        .au-card h1 { margin:0; text-align:center; font-size:34px; font-weight:800; letter-spacing:-.035em; line-height:1.1; color:var(--ink); }
+        .au-card h1 { margin:0; text-align:center; font-size:33px; font-weight:700; letter-spacing:-.025em; line-height:1.1; color:var(--ink); }
         .au-sub { margin:8px 0 26px; text-align:center; font-size:15.5px; color:var(--muted); }
 
         /* Staggered entrance */
@@ -82,7 +83,7 @@
         .dark .au-status { color:#86efac; }
 
         .au-google { display:flex; align-items:center; justify-content:center; gap:12px; height:54px; border:1px solid var(--line); border-radius:14px;
-                     background:var(--card); color:var(--ink); font-size:16px; font-weight:600; transition:border-color .2s, box-shadow .2s, transform .15s; }
+                     background:var(--card); color:var(--ink); font-size:16px; font-weight:500; transition:border-color .2s, box-shadow .2s, transform .15s; }
         .au-google:hover { border-color:#aeb5c4; box-shadow:0 10px 20px -14px rgba(23,24,28,.4); transform:translateY(-1px); }
         .au-google:active { transform:scale(.985); }
         .au-google svg { width:21px; height:21px; }
@@ -91,7 +92,7 @@
 
         /* Fields */
         .au-field { margin-bottom:18px; }
-        .au-field > label { display:block; margin-bottom:7px; font-size:15px; font-weight:600; color:var(--ink); }
+        .au-field > label { display:block; margin-bottom:7px; font-size:15px; font-weight:500; color:var(--ink); }
         .au-box { position:relative; display:block; }
         .au-lead { position:absolute; left:16px; top:50%; width:21px; height:21px; margin-top:-10.5px; color:var(--muted); pointer-events:none;
                    transition:color .2s, transform .35s cubic-bezier(.3,1.6,.5,1); }
@@ -125,7 +126,7 @@
 
         /* Button */
         .au-btn { position:relative; overflow:hidden; display:flex; align-items:center; justify-content:center; gap:10px; width:100%; height:56px; border:0; border-radius:999px;
-                  background:var(--brand); color:#fff; font-family:inherit; font-size:17px; font-weight:700; line-height:1; cursor:pointer;
+                  background:var(--brand); color:#fff; font-family:inherit; font-size:16.5px; font-weight:600; line-height:1; cursor:pointer;
                   box-shadow:0 18px 30px -16px rgba(217,31,44,.75); transition:background .2s, transform .15s, box-shadow .2s; }
         .au-btn::after { content:""; position:absolute; top:0; bottom:0; left:-45%; width:32%; transform:skewX(-20deg);
                          background:linear-gradient(90deg, transparent, rgba(255,255,255,.32), transparent); animation:au-shine .9s ease-out 1.1s; }
@@ -184,7 +185,7 @@
                 <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.7 1.2 9.2 3.6l6.9-6.9C35.9 2.4 30.5 0 24 0 14.6 0 6.5 5.4 2.6 13.2l8 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M47 24.6c0-1.6-.2-3.1-.4-4.6H24v9h12.9c-.6 3-2.2 5.5-4.8 7.2l7.7 6C44.4 38 47 31.8 47 24.6z"/><path fill="#FBBC05" d="M10.5 28.6a14.5 14.5 0 0 1 0-9.2l-8-6.2a24 24 0 0 0 0 21.6l8-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.2 1.4-4.9 2.3-8.2 2.3-6.3 0-11.6-4.2-13.5-9.9l-8 6.2C6.5 42.6 14.6 48 24 48z"/></svg>
                 {{ __('Continue with Google') }}
             </a>
-            <div class="au-or au-in" style="--i:3">{{ __('or use your password') }}</div>
+            <div class="au-or au-in" style="--i:3">{{ __('or continue with password') }}</div>
         @endif
 
         <form method="POST" action="{{ route('login') }}" id="login-form">

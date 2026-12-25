@@ -18,6 +18,7 @@ use App\Http\Controllers\LogStoreController;
 use App\Http\Controllers\AffiliateController;
 use App\Http\Controllers\WalletController;
 use App\Http\Controllers\Auth\EmailCodeController;
+use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\ImpersonationController;
 use App\Http\Controllers\MediaController;
 use App\Http\Controllers\OrderController;
@@ -244,6 +245,12 @@ Route::middleware('auth')->group(function () {
     Route::get('/verify-code', [EmailCodeController::class, 'show'])->name('verification.code');
     Route::post('/verify-code', [EmailCodeController::class, 'verify'])->name('verification.verify-code');
     Route::post('/verify-code/resend', [EmailCodeController::class, 'resend'])->name('verification.resend-code');
+});
+
+// Google sign-in (customers only, never admins)
+Route::middleware(['guest', 'throttle:20,1'])->group(function () {
+    Route::get('/auth/google', [GoogleController::class, 'redirect'])->name('google.redirect');
+    Route::get('/auth/google/callback', [GoogleController::class, 'callback'])->name('google.callback');
 });
 
 require __DIR__.'/auth.php';
