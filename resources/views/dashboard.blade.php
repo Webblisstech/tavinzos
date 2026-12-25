@@ -67,7 +67,7 @@
     /* ── Dashboard: self-contained, colours come from the layout ─────────── */
     .dash { --d-red:var(--blue, #d91f2c); --d-text:var(--accent, #c91b28); --d-tint:var(--blue-t, rgba(217,31,44,.09)); --d-mint:var(--mint, #12a870); --d-mint-t:var(--mint-t, rgba(18,168,112,.11));
             --d-ink:var(--ink, #0f172a); --d-muted:var(--muted, #646d82); --d-line:var(--line, #e6e9f1); --d-card:var(--surface, #fff); --d-soft:var(--bg, #f6f7fa);
-            --d-ease:cubic-bezier(.2,.8,.2,1); display:grid; grid-template-columns:minmax(0,1fr); gap:20px; min-width:0; color:var(--d-ink); }
+            --d-ease:cubic-bezier(.2,.8,.2,1); display:grid; grid-template-columns:minmax(0,1fr); gap:16px; min-width:0; color:var(--d-ink); }
     .dash, .dash * { box-sizing:border-box; }
     .dash a { text-decoration:none; color:inherit; }
     .dash h2, .dash h3, .dash p { margin:0; }
@@ -76,18 +76,14 @@
     .dash > * { min-width:0; animation:dash-rise .5s var(--d-ease) backwards; animation-delay:calc(var(--o, 0) * 60ms); }
 
     /* Greeting + wallet */
-    .dash-hello { margin:0 0 10px !important; font-size:17px; font-weight:700; letter-spacing:-.025em; color:var(--d-ink); }
+    .dash-hello { margin:0 0 8px !important; font-size:16px; font-weight:700; letter-spacing:-.025em; color:var(--d-ink); }
     @media (min-width:1024px) { .dash-hello { display:none; } }   /* already in the top bar */
-    .dash-hero { display:grid; grid-template-columns:minmax(0,1fr); gap:20px; }
-    @media (min-width:1024px) {
-        .dash-hero { grid-template-columns:minmax(0,380px) minmax(0,1fr); align-items:center; gap:28px; }
-        .dash .dash-hero .dash-apps { grid-template-columns:repeat(4, minmax(0,1fr)); }
-    }
+    .dash-hero { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; }
 
     /* Shortcuts */
-    .dash-apps { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:16px 6px; }
+    .dash-apps { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:11px 6px; }
     @media (min-width:768px) { .dash-apps { grid-template-columns:repeat(8, minmax(0,1fr)); } }
-    .dash .dash-app { display:flex; flex-direction:column; align-items:center; gap:7px; min-width:0; padding:0; border:0; background:transparent; color:var(--d-ink); font-size:11.5px; font-weight:600; text-align:center; cursor:pointer;
+    .dash .dash-app { display:flex; flex-direction:column; align-items:center; gap:5px; min-width:0; padding:0; border:0; background:transparent; color:var(--d-ink); font-size:11.5px; font-weight:600; text-align:center; cursor:pointer;
         animation:dash-pop .5s var(--d-ease) backwards; animation-delay:calc(var(--i) * 40ms + 120ms); -webkit-tap-highlight-color:transparent; }
     .dash-app-ico { display:grid; place-items:center; width:52px; height:52px; border:1px solid color-mix(in srgb, var(--c) 28%, transparent); border-radius:17px; background:color-mix(in srgb, var(--c) 12%, var(--d-card)); transition:transform .25s var(--d-ease), box-shadow .25s; }
     .dash-app-ico svg { width:29px; height:29px; filter:drop-shadow(0 3px 3px rgba(15,23,42,.16)); transition:transform .3s var(--d-ease); }
@@ -99,19 +95,19 @@
     .dash-soon { position:absolute; top:-6px; left:calc(50% + 6px); padding:2px 7px; border-radius:999px; background:var(--d-red); color:#fff; font-size:9.5px; font-weight:700; }
 
     /* Section heads and cards */
-    .dash-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px; }
+    .dash-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:6px; }
     .dash-head h3 { font-size:14.5px; font-weight:700; letter-spacing:-.02em; color:var(--d-ink); }
     .dash .dash-head a { display:inline-flex; align-items:center; gap:3px; flex-shrink:0; padding:4px 0; font-size:12.5px; font-weight:600; color:var(--d-text); }
     .dash-head a svg { transition:transform .2s var(--d-ease); }
     .dash-head a:hover svg { transform:translateX(3px); }
     .dash-card { min-width:0; border:1px solid var(--d-line); border-radius:20px; background:var(--d-card); overflow:hidden; }
     .dash-pad { padding:16px; }
-    .dash-cols { display:grid; grid-template-columns:minmax(0,1fr); gap:20px; align-items:start; }
-    .dash-cols > div { display:grid; grid-template-columns:minmax(0,1fr); gap:20px; }
+    .dash-cols { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; align-items:start; }
+    .dash-cols > div { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; }
     @media (min-width:900px) { .dash-cols.is-two { grid-template-columns:repeat(2, minmax(0,1fr)); } }
 
     /* Rows */
-    .dash .dash-row { display:flex; align-items:center; gap:11px; padding:11px 14px; transition:background .2s; }
+    .dash .dash-row { display:flex; align-items:center; gap:10px; padding:8px 12px; transition:background .2s; }
     .dash-row + .dash-row { border-top:1px solid var(--d-line); }
     .dash a.dash-row:hover { background:var(--d-soft); }
     .dash-dot { display:grid; place-items:center; width:34px; height:34px; flex-shrink:0; border-radius:11px; color:var(--c); background:color-mix(in srgb, var(--c) 13%, transparent); }
@@ -132,11 +128,11 @@
     .dash-open { padding:11px 14px; border-top:1px solid var(--d-line); font-size:11.5px; color:var(--d-muted); }
     .dash-meter { height:5px; margin-top:7px; border-radius:9px; background:var(--d-soft); overflow:hidden; }
     .dash-meter i { display:block; height:100%; border-radius:inherit; background:var(--c, var(--d-red)); transform-origin:left; animation:dash-x .9s var(--d-ease) .4s backwards; }
-    .dash-none { padding:17px 16px; font-size:12.5px; color:var(--d-muted); }
+    .dash-none { padding:14px; font-size:12.5px; color:var(--d-muted); }
     .dash .dash-none a { font-weight:700; color:var(--d-text); }
 
     /* Quick picks */
-    .dash-picks { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:12px; }
+    .dash-picks { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:9px; }
     @media (min-width:900px) { .dash-picks { grid-template-columns:repeat(4, minmax(0,1fr)); } }
     .dash .dash-pick { display:flex; flex-direction:column; min-width:0; border:1px solid var(--d-line); border-radius:18px; background:var(--d-card); overflow:hidden; transition:transform .25s var(--d-ease), box-shadow .25s; }
     .dash-pick:hover { transform:translateY(-3px); box-shadow:0 20px 28px -22px rgba(15,23,42,.5); }
@@ -147,7 +143,7 @@
     .dash-pic-ico { display:grid; place-items:center; }
     .dash-pic-ico svg, .dash-pic-ico img { width:42px; height:42px; }
     .dash-stock { position:absolute; top:8px; right:8px; padding:3px 9px; border-radius:999px; background:var(--d-card); color:var(--d-ink); font-size:10.5px; font-weight:700; box-shadow:0 4px 10px -4px rgba(15,23,42,.35); }
-    .dash-pick-text { display:flex; flex-direction:column; flex:1; gap:8px; padding:11px 12px 12px; }
+    .dash-pick-text { display:flex; flex-direction:column; flex:1; gap:6px; padding:9px 11px 10px; }
     .dash-pick-text b { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; font-size:12.5px; font-weight:600; line-height:1.35; color:var(--d-ink); word-break:break-word; }
     .dash-pick-text span { display:flex; align-items:center; justify-content:space-between; gap:6px; margin-top:auto; font-size:13.5px; font-weight:800; color:var(--d-text); }
     .dash-pick-text i { display:grid; place-items:center; width:27px; height:27px; flex-shrink:0; border-radius:50%; background:var(--d-red); color:#fff; }
@@ -155,7 +151,7 @@
     /* Your week */
     .dash-week { display:grid; grid-template-columns:minmax(0,1fr); }
     .dash-stats { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:1px; background:var(--d-line); }
-    .dash-stat { min-width:0; padding:13px 14px; background:var(--d-card); }
+    .dash-stat { min-width:0; padding:10px 13px; background:var(--d-card); }
     .dash-stat small { font-size:11.5px; font-weight:500; color:var(--d-muted); }
     .dash-stat b { display:block; margin:2px 0 1px; font-size:clamp(15px, 4.6vw, 18px); font-weight:800; color:var(--d-ink); }
     .dash-stat em { display:block; font-size:11px; font-style:normal; color:var(--d-muted); }
@@ -203,17 +199,14 @@
         <div class="dash-hero">
             <div class="app-bank">
                 <svg class="app-bank-art" viewBox="0 0 200 160" width="225" height="180" style="width:225px !important;height:180px !important;max-width:none !important" fill="none" stroke="#fff" aria-hidden="true"><circle cx="160" cy="20" r="40"/><circle cx="160" cy="20" r="68"/><circle cx="160" cy="20" r="96"/><circle cx="160" cy="20" r="124"/></svg>
-                <div class="app-bank-top">
-                    <span>{{ __('Wallet balance') }}</span>
-                    <button type="button" class="app-eye" data-balance-eye aria-pressed="false" aria-label="{{ __('Hide balance') }}">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3.5 3.5l17 17"/></svg>
-                    </button>
+                <div class="app-bank-text">
+                    <small>{{ __('Wallet balance') }}</small>
+                    <div class="app-bank-row">
+                        <span class="app-bank-amt" data-wallet-balance data-count-up>{{ $balance['formatted'] }}</span>
+                        <button type="button" class="app-eye" data-balance-eye aria-pressed="false" aria-label="{{ __('Hide balance') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3.5 3.5l17 17"/></svg></button>
+                    </div>
                 </div>
-                <div class="app-bank-amt" data-wallet-balance data-count-up>{{ $balance['formatted'] }}</div>
-                <div class="app-bank-btns">
-                    <a href="{{ route('wallet.index') }}" class="is-main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>{{ __('Add funds') }}</a>
-                    <a href="{{ route('transactions.index') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.500 12a8.500 8.500 0 1 0 2.700-6.200L3.500 8.300M3.500 3.800v4.500H8M12 7.500V12l3 2"/></svg>{{ __('History') }}</a>
-                </div>
+                <a href="{{ route('wallet.index') }}" class="app-bank-add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>{{ __('Add funds') }}</a>
             </div>
 
     {{-- ═══════════ Shortcuts ═══════════ --}}

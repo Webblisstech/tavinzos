@@ -117,51 +117,49 @@
         .app-sheet.is-dragging { transition:none; }
         .app-sheet:focus { outline:none; }
         @media (min-width:1024px) { .app-sheet { display:none; } }
-        .app-sheet-head { flex-shrink:0; padding:10px 16px 10px; touch-action:none; }
-        .app-sheet-grab { width:64px; height:5px; margin:0 auto 10px; border-radius:5px; background:var(--line); }
+        .app-sheet-head { flex-shrink:0; padding:8px 15px 8px; touch-action:none; }
+        .app-sheet-grab { width:64px; height:5px; margin:0 auto 6px; border-radius:5px; background:var(--line); }
         .app-sheet-title { display:flex; align-items:center; justify-content:space-between; }
         .app-sheet-title h2 { margin:0; font-size:17px; font-weight:700; letter-spacing:-.025em; }
-        .app-sheet-body { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:4px 16px calc(22px + env(safe-area-inset-bottom, 0px)); }
+        .app-sheet-body { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:2px 15px calc(16px + env(safe-area-inset-bottom, 0px)); }
         /* wallet card, shared by the More sheet and the dashboard */
-        .app-bank { position:relative; isolation:isolate; overflow:hidden; padding:16px 18px 18px; border-radius:24px; color:#fff; background:linear-gradient(135deg, #dc2935 0%, #c01a26 48%, #8d101a 100%); }
-        .app-bank-art { position:absolute; z-index:-1; top:0; right:0; stroke-width:16; opacity:.07; }
-        .app-bank-top { display:flex; align-items:center; justify-content:space-between; font-size:12.5px; font-weight:500; }
-        .app-bank .app-eye { margin:-6px -8px -6px 0; color:#fff; }
-        .app-bank-amt { margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:clamp(23px, 7.4vw, 29px); font-weight:800; line-height:1.3; letter-spacing:-.03em; font-variant-numeric:tabular-nums; transition:filter .25s; }
-        .app-bank-btns { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:8px; margin-top:15px; }
-        .app-bank-btns a { display:flex; align-items:center; justify-content:center; gap:7px; height:42px; border-radius:999px; background:rgba(255,255,255,.16); color:#fff; font-size:13px; font-weight:700; text-decoration:none; transition:background .2s, transform .15s; }
-        .app-bank-btns a:hover { background:rgba(255,255,255,.24); }
-        .app-bank-btns a.is-main { background:#fff; color:#b41822; }
-        .app-bank-btns a.is-main:hover { background:#fff1f1; }
-        .app-bank-btns a:active { transform:scale(.97); }
-        .app-bank-btns a:focus-visible, .app-bank .app-eye:focus-visible { outline:3px solid #fff; outline-offset:-5px; }
-        .app-bank-btns a.is-main:focus-visible { outline-color:#b41822; }
-        .app-bank-btns svg { width:16px; height:16px; }
+        .app-bank { position:relative; isolation:isolate; overflow:hidden; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:13px 14px 13px 16px; border-radius:18px; color:#fff;
+            background:linear-gradient(120deg, #dc2935 0%, #c01a26 50%, #97131e 100%); }
+        .app-bank-art { position:absolute; z-index:-1; top:-24px; right:-20px; stroke-width:16; opacity:.07; }
+        .app-bank-text { min-width:0; }
+        .app-bank-text small { display:block; font-size:12px; font-weight:500; line-height:1.3; }
+        .app-bank-row { display:flex; align-items:center; gap:2px; }
+        .app-bank-amt { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:clamp(19px, 6vw, 23px); font-weight:800; line-height:1.3; letter-spacing:-.03em; font-variant-numeric:tabular-nums; transition:filter .25s; }
+        .app-bank .app-eye { margin:-4px 0; color:#fff; }
+        .app-bank a.app-bank-add { display:inline-flex; align-items:center; gap:6px; flex-shrink:0; height:38px; padding:0 15px 0 12px; border-radius:999px; background:#fff; color:#b41822; font-size:13px; font-weight:700; text-decoration:none; transition:transform .15s; }
+        .app-bank a.app-bank-add:active { transform:scale(.96); }
+        .app-bank-add svg { width:15px; height:15px; }
+        .app-bank-add:focus-visible, .app-bank .app-eye:focus-visible { outline:3px solid #fff; outline-offset:2px; }
 
         .app-eye { display:grid; place-items:center; width:36px; height:36px; flex-shrink:0; padding:0; border:0; border-radius:999px; background:transparent; color:var(--muted); cursor:pointer; }
         .app-eye svg { width:17px; height:17px; }
         .app-eye .slash { stroke-dasharray:26; stroke-dashoffset:26; transition:stroke-dashoffset .28s var(--ease); }
         .hide-balance .app-eye .slash { stroke-dashoffset:0; }
         .hide-balance [data-wallet-balance] { filter:blur(8px); user-select:none; }
-        .app-sheet-group { margin-top:16px; padding-top:14px; border-top:1px solid var(--line); }
-        .app-sheet-group h3 { margin:0 0 10px; font-size:12px; font-weight:700; color:var(--muted); }
-        .app-sheet-grid { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:10px; }
-        .app-item { display:flex; align-items:center; gap:8px; min-width:0; min-height:64px; padding:10px 10px 10px 11px; border:1px solid var(--line); border-radius:18px; background:var(--surface); color:var(--ink);
-            font-size:13px; font-weight:600; line-height:1.25; text-decoration:none; transition:border-color .2s, transform .15s, background .2s; -webkit-tap-highlight-color:transparent; }
+        .app-sheet-group { margin-top:12px; padding-top:10px; border-top:1px solid var(--line); }
+        .app-sheet-group h3 { margin:0 0 7px; font-size:11.5px; line-height:1.3; font-weight:700; color:var(--muted); }
+        .app-sheet-grid { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:7px; }
+        .app-item { display:flex; align-items:center; gap:8px; min-width:0; min-height:52px; padding:7px 10px 7px 9px; border:1px solid var(--line); border-radius:15px; background:var(--surface); color:var(--ink);
+            font-size:13px; font-weight:600; line-height:1.2; text-decoration:none; transition:border-color .2s, transform .15s, background .2s; -webkit-tap-highlight-color:transparent; }
         .app-item:active { transform:scale(.97); background:var(--bg); }
         .app-item.is-active { border-color:var(--accent); background:var(--blue-t); color:var(--accent); }
-        .app-item-ico { display:grid; place-items:center; width:42px; height:42px; flex-shrink:0; border:1px solid color-mix(in srgb, var(--c) 28%, transparent); border-radius:13px; background:color-mix(in srgb, var(--c) 12%, var(--surface)); }
-        .app-item-ico svg { width:27px; height:27px; filter:drop-shadow(0 3px 3px rgba(15,23,42,.16)); }
+        .app-item-ico { display:grid; place-items:center; width:34px; height:34px; flex-shrink:0; border:1px solid color-mix(in srgb, var(--c) 28%, transparent); border-radius:11px; background:color-mix(in srgb, var(--c) 12%, var(--surface)); }
+        .app-item-ico svg { filter:drop-shadow(0 3px 3px rgba(15,23,42,.16)); }
         .app-item-text { flex:1; min-width:0; }
         .app-item:last-child:nth-child(odd) { grid-column:1 / -1; }
-        .app-item-go { width:12px; height:12px; flex-shrink:0; color:var(--muted); }
+        .app-item-go { width:12px !important; height:12px !important; flex-shrink:0; color:var(--muted); }
         .app-sheet.is-open .app-item { animation:app-rise .42s var(--ease) backwards; animation-delay:calc(var(--i) * 30ms + 90ms); }
         .app-item.is-soon { color:var(--muted); }
-        .app-soon { display:block; width:max-content; margin-top:3px; padding:1px 7px; border-radius:999px; background:var(--blue-t); color:var(--accent); font-size:10px; font-weight:700; }
-        .app-sheet-out { display:flex; align-items:center; justify-content:center; gap:9px; width:100%; height:46px; margin-top:16px; border:0; border-radius:999px; background:var(--blue-t); color:var(--accent); font-size:13px; font-weight:700; cursor:pointer; }
+        .app-soon { display:block; width:max-content; margin-top:1px; padding:0 6px; line-height:1.45; border-radius:999px; background:var(--blue-t); color:var(--accent); font-size:10px; font-weight:700; }
+        .app-sheet-out { display:flex; align-items:center; justify-content:center; gap:9px; width:100%; height:42px; margin-top:12px; border:0; border-radius:999px; background:var(--blue-t); color:var(--accent); font-size:13px; font-weight:700; cursor:pointer; }
         .app-sheet-out svg { width:18px; height:18px; }
         @media (max-width:385px) { .app-item-go { display:none; } }
-        @media (max-width:359px) { .app-item { gap:8px; padding:8px; font-size:12px; } .app-item-ico { width:36px; height:36px; border-radius:11px; } .app-item-ico svg { width:23px; height:23px; } }
+        @media (max-width:359px) { .app-item { gap:8px; padding:8px; font-size:12px; } }
 
         /* ── main column ── */
         .app-main { display:flex; flex-direction:column; flex:1; min-width:0; overflow:hidden; }
@@ -229,7 +227,7 @@
         .app-menu .app-danger:hover { background:var(--blue-t); }
 
         .app-scroll { flex:1; overflow-y:auto; }
-        .app-content { max-width:1400px; margin:0 auto; padding:16px 14px calc(var(--tabbar) + 40px + env(safe-area-inset-bottom, 0px)); }
+        .app-content { max-width:1400px; margin:0 auto; padding:13px 14px calc(var(--tabbar) + 24px + env(safe-area-inset-bottom, 0px)); }
         @media (min-width:640px)  { .app-content { padding:20px 22px calc(var(--tabbar) + 44px + env(safe-area-inset-bottom, 0px)); } }
         @media (min-width:1024px) { .app-content { padding:26px 30px 40px; } }
         .app-page > * { animation:app-rise .5s var(--ease) backwards; }
@@ -247,7 +245,7 @@
         .app-flash { display:flex; align-items:flex-start; gap:10px; margin-bottom:16px; padding:12px 14px; border-radius:16px;
             background:rgba(63,174,74,.12); border:1px solid rgba(63,174,74,.3); color:#166534; font-size:13px; font-weight:600; }
         .dark .app-flash { color:#86efac; }
-        .app-foot { display:flex; flex-wrap:wrap; justify-content:space-between; gap:10px; margin-top:30px; padding-top:18px; border-top:1px solid var(--line); font-size:12px; color:var(--muted); }
+        .app-foot { display:flex; flex-wrap:wrap; justify-content:space-between; gap:10px; margin-top:20px; padding-top:14px; border-top:1px solid var(--line); font-size:12px; color:var(--muted); }
         .app-foot a { color:inherit; text-decoration:none; margin-left:16px; }
         .app-foot a:hover { color:var(--ink); }
 
@@ -401,7 +399,7 @@
     // The More sheet on phones. Add a page here and it appears as a card.
     $moreGroups = [
         __('Services') => [
-            ['label' => __('Virtual numbers'), 'route' => 'numbers.index',      'art' => 'phone',  'c' => '#3b82f6'],
+            ['label' => __('Numbers'),         'route' => 'numbers.index',      'art' => 'phone',  'c' => '#3b82f6'],
             ['label' => __('Logs store'),      'route' => 'logs.index',         'art' => 'bag',    'c' => '#8b5cf6'],
             // Opens the logs store for now. Change the route when it has its own page.
             ['label' => __('Buy socials'),     'route' => 'logs.index',         'art' => 'key',    'c' => '#f09a22', 'alias' => true],
@@ -656,17 +654,14 @@
     <div class="app-sheet-body">
         <div class="app-bank">
             <svg class="app-bank-art" viewBox="0 0 200 160" width="225" height="180" style="width:225px !important;height:180px !important;max-width:none !important" fill="none" stroke="#fff" aria-hidden="true"><circle cx="160" cy="20" r="40"/><circle cx="160" cy="20" r="68"/><circle cx="160" cy="20" r="96"/><circle cx="160" cy="20" r="124"/></svg>
-            <div class="app-bank-top">
-                <span>{{ __('Wallet balance') }}</span>
-                <button type="button" class="app-eye" data-balance-eye aria-pressed="false" aria-label="{{ __('Hide balance') }}">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3.5 3.5l17 17"/></svg>
-                </button>
+            <div class="app-bank-text">
+                <small>{{ __('Wallet balance') }}</small>
+                <div class="app-bank-row">
+                    <span class="app-bank-amt" data-wallet-balance>{{ $balanceText }}</span>
+                    <button type="button" class="app-eye" data-balance-eye aria-pressed="false" aria-label="{{ __('Hide balance') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3.5 3.5l17 17"/></svg></button>
+                </div>
             </div>
-            <div class="app-bank-amt" data-wallet-balance>{{ $balanceText }}</div>
-            <div class="app-bank-btns">
-                <a href="{{ route('wallet.index') }}" class="is-main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>{{ __('Add funds') }}</a>
-                <a href="{{ route('transactions.index') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.500 12a8.500 8.500 0 1 0 2.700-6.200L3.500 8.300M3.500 3.800v4.500H8M12 7.500V12l3 2"/></svg>{{ __('History') }}</a>
-            </div>
+            <a href="{{ route('wallet.index') }}" class="app-bank-add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>{{ __('Add funds') }}</a>
         </div>
 
         @php $n = 0; @endphp
@@ -681,7 +676,7 @@
                         @endphp
                         @if (! $outside && ! Route::has($item['route']))
                             <div class="app-item is-soon" style="--i: {{ $n++ }}; --c: {{ $item['c'] }}">
-                                <span class="app-item-ico"><svg viewBox="0 0 32 32" width="27" height="27" style="display:block;width:27px !important;height:27px !important;max-width:none !important" aria-hidden="true">{!! $art[$item['art']] !!}</svg></span>
+                                <span class="app-item-ico"><svg viewBox="0 0 32 32" width="23" height="23" style="display:block;width:23px !important;height:23px !important;max-width:none !important" aria-hidden="true">{!! $art[$item['art']] !!}</svg></span>
                                 <span class="app-item-text">{{ $item['label'] }}<span class="app-soon">{{ __('Soon') }}</span></span>
                             </div>
                             @continue
@@ -689,9 +684,9 @@
                         <a href="{{ $outside ? $groupUrl : $link($item['route']) }}" class="app-item {{ $active ? 'is-active' : '' }}" style="--i: {{ $n++ }}; --c: {{ $item['c'] }}"
                            @if ($outside) target="_blank" rel="noopener" @else data-nav @endif
                            @if ($active) aria-current="page" @endif>
-                            <span class="app-item-ico"><svg viewBox="0 0 32 32" width="27" height="27" style="display:block;width:27px !important;height:27px !important;max-width:none !important" aria-hidden="true">{!! $art[$item['art']] !!}</svg></span>
+                            <span class="app-item-ico"><svg viewBox="0 0 32 32" width="23" height="23" style="display:block;width:23px !important;height:23px !important;max-width:none !important" aria-hidden="true">{!! $art[$item['art']] !!}</svg></span>
                             <span class="app-item-text">{{ $item['label'] }}</span>
-                            <svg class="app-item-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+                            <svg class="app-item-go" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
                         </a>
                     @endforeach
                 </div>
