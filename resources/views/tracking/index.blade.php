@@ -1,47 +1,39 @@
 @extends('layouts.app')
 
-@section('title', 'Tracking')
+@section('title', 'Shipments')
 
 @section('content')
-<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:18px;">
-    <h1 class="app-heading" style="margin:0;">Shipments</h1>
-    <a href="{{ route('tracking.create') }}" class="app-bal" style="background:var(--blue); color:#fff; border-color:var(--blue);">
-        New shipment
-    </a>
-</div>
+@include('tracking._styles')
 
-@if(session('status'))
-    <div class="app-flash">{{ session('status') }}</div>
-@endif
+<div class="shp">
+    <div class="shp-head">
+        <h1>Shipments</h1>
+        @if(!empty($shipments))
+            <a href="{{ route('tracking.create') }}" class="shp-btn is-small">New shipment</a>
+        @endif
+    </div>
 
-<div style="overflow-x:auto; border:1px solid var(--line); border-radius:16px; background:var(--surface);">
-    <table style="width:100%; border-collapse:collapse; font-size:13.5px;">
-        <thead>
-            <tr style="background:var(--bg); text-align:left;">
-                <th style="padding:12px 16px;">Tracking ID</th>
-                <th style="padding:12px 16px;">Status</th>
-                <th style="padding:12px 16px;">Destination</th>
-                <th style="padding:12px 16px;">Carrier</th>
-                <th style="padding:12px 16px;"></th>
-            </tr>
-        </thead>
-        <tbody>
-            @forelse($shipments as $s)
-                <tr style="border-top:1px solid var(--line);">
-                    <td style="padding:12px 16px; font-weight:700;">{{ $s['tracking_id'] }}</td>
-                    <td style="padding:12px 16px;">{{ $s['status'] }}</td>
-                    <td style="padding:12px 16px;">{{ $s['destination'] }}</td>
-                    <td style="padding:12px 16px;">{{ $s['carrier']['name'] ?? $s['carrier']['key'] ?? '—' }}</td>
-                    <td style="padding:12px 16px;">
-                        <a href="{{ route('tracking.show', $s['tracking_id']) }}" style="color:var(--accent); font-weight:700; text-decoration:none;">View</a>
-                    </td>
-                </tr>
-            @empty
-                <tr>
-                    <td colspan="5" style="padding:32px; text-align:center; color:var(--muted);">No shipments yet</td>
-                </tr>
-            @endforelse
-        </tbody>
-    </table>
+    <div class="shp-list">
+        @forelse($shipments as $s)
+            <a href="{{ route('tracking.show', $s['tracking_id']) }}" class="shp-item">
+                <div class="shp-ico">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.500 12 3l9 4.500-9 4.500z" fill="#f3b864"/><path d="M3 7.500 12 12v9.500L3 17z" fill="#e0912f"/><path d="M21 7.500 12 12v9.500l9-4.500z" fill="#b86f1c"/></svg>
+                </div>
+                <div>
+                    <strong>{{ $s['tracking_id'] }}</strong>
+                    <small>To {{ $s['destination'] ?? '—' }} · {{ $s['carrier']['name'] ?? $s['carrier']['key'] ?? '—' }}</small>
+                </div>
+                <span class="shp-status">{{ $s['status'] }}</span>
+            </a>
+        @empty
+            <div class="shp-card shp-empty">
+                <div class="shp-ico">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.500 12 3l9 4.500-9 4.500z" fill="#f3b864"/><path d="M3 7.500 12 12v9.500L3 17z" fill="#e0912f"/><path d="M21 7.500 12 12v9.500l9-4.500z" fill="#b86f1c"/></svg>
+                </div>
+                <p>No shipments yet. Your first one will show up here.</p>
+                <a href="{{ route('tracking.create') }}" class="shp-btn">New shipment</a>
+            </div>
+        @endforelse
+    </div>
 </div>
 @endsection
