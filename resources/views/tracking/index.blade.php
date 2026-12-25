@@ -7,6 +7,7 @@
 @php
     $total = $shipments->count();
 
+    // Picks the status colour from words in the status text.
     $tone = function ($status) {
         $status = strtolower((string) $status);
 
@@ -27,13 +28,14 @@
 @endphp
 
 <style>
+    /* Hide layout heading on this page */
     .app-page > .app-heading { display: none; }
 
     .shx {
         --shx-gold: #e0912f;
         container: shx / inline-size;
         width: 100%;
-        max-width: 1040px;
+        max-width: 1080px;
         margin: 0 auto;
         color: var(--ink);
         font-size: 12.5px;
@@ -44,260 +46,202 @@
     .shx a { color: inherit; text-decoration: none; }
     .shx a:focus-visible { outline: 2px solid var(--shx-gold); outline-offset: 2px; }
 
-    .shx-head {
+    /* Header: title, then two equal buttons on phones */
+    .shx-head { display: grid; gap: 12px; margin-bottom: 16px; }
+    .shx-title { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+    .shx-title h1 { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.25; letter-spacing: -0.015em; }
+    .shx-title p { margin: 0; color: var(--muted); font-size: 12px; }
+    .shx-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .shx .shx-btn {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        min-width: 0;
+        min-height: 44px;
+        padding: 0 12px;
+        border: 1px solid var(--line);
+        border-radius: 13px;
+        background: var(--surface);
+        font-size: 12.5px;
+        font-weight: 600;
+        white-space: nowrap;
+        transition: border-color .15s, filter .15s;
+    }
+    .shx .shx-btn:hover { border-color: var(--shx-gold); }
+    .shx-btn svg { flex: none; width: 15px; height: 15px; color: var(--shx-gold); }
+    .shx .shx-btn.is-main { border-color: transparent; background: var(--blue); color: #fff; }
+    .shx .shx-btn.is-main:hover { filter: brightness(1.08); }
+    .shx-btn.is-main svg { color: inherit; }
+
+    /* Shipment cards */
+    .shx-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+    .shx-grid li { min-width: 0; }
+    .shx .shx-card {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        background: var(--surface);
+        transition: border-color .15s, transform .15s;
+    }
+    .shx .shx-card:hover { border-color: var(--shx-gold); transform: translateY(-2px); }
+
+    .shx-top { display: flex; align-items: center; gap: 11px; flex: 1; padding: 14px; }
+    .shx-icon {
+        display: grid;
+        flex: none;
+        place-items: center;
+        width: 40px;
+        height: 40px;
+        border-radius: 12px;
+        background: rgba(224, 145, 47, .14);
+    }
+    .shx-icon svg { width: 21px; height: 21px; }
+    .shx-name { flex: 1; min-width: 0; }
+    .shx-name strong {
+        display: block;
+        font-size: 13px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        overflow-wrap: anywhere;
+    }
+    .shx-name small { display: block; margin-top: 1px; color: var(--muted); font-size: 11.5px; overflow-wrap: anywhere; }
+
+    /* Bottom half, cut like a parcel ticket */
+    .shx-foot {
+        position: relative;
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 12px;
-        margin-bottom: 14px;
+        margin: 0 14px;
+        padding: 12px 0 14px;
+        border-top: 1.5px dashed var(--line);
     }
-    .shx-head h1 {
-        margin: 0;
-        font-size: 16px;
-        font-weight: 700;
-        line-height: 1.25;
-        letter-spacing: -0.015em;
+    .shx-foot::before, .shx-foot::after {
+        content: "";
+        position: absolute;
+        top: -8px;
+        width: 8px;
+        height: 14px;
+        border: 1px solid var(--line);
+        background: var(--bg);
     }
-    .shx-head p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+    .shx-foot::before { left: -15px; border-left: 0; border-radius: 0 8px 8px 0; }
+    .shx-foot::after { right: -15px; border-right: 0; border-radius: 8px 0 0 8px; }
+    .shx-to { min-width: 0; }
+    .shx-to small { display: block; color: var(--muted); font-size: 11px; }
+    .shx-to strong { display: block; font-size: 12.5px; font-weight: 600; overflow-wrap: anywhere; }
 
-    .shx .shx-btn {
+    .shx-status {
+        --tone: 224, 145, 47;
         display: inline-flex;
         flex: none;
         align-items: center;
-        justify-content: center;
         gap: 6px;
-        min-height: 40px;
-        padding: 0 14px;
-        border-radius: 12px;
-        background: var(--blue);
-        color: #fff;
-        font-size: 12.5px;
-        font-weight: 600;
-        white-space: nowrap;
-        transition: filter .15s;
-    }
-    .shx-btn:hover { filter: brightness(1.08); }
-    .shx-btn svg { width: 14px; height: 14px; }
-
-    .shx .shx-track {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        margin-bottom: 16px;
-        padding: 11px 14px;
-        border: 1px solid rgba(224, 145, 47, .45);
-        border-radius: 16px;
-        background: linear-gradient(120deg, rgba(224, 145, 47, .16), rgba(224, 145, 47, .04)), var(--surface);
-        transition: border-color .15s;
-    }
-    .shx .shx-track:hover { border-color: var(--shx-gold); }
-    .shx-track svg { flex: none; width: 18px; height: 18px; color: var(--shx-gold); }
-    .shx-track > span { flex: 1; min-width: 0; }
-    .shx-track strong { display: block; font-size: 13px; font-weight: 700; }
-    .shx-track small { display: block; color: var(--muted); font-size: 11.5px; overflow-wrap: anywhere; }
-
-    .shx-panel {
-        overflow: hidden;
-        border: 1px solid var(--line);
-        border-radius: 16px;
-        background: var(--surface);
-    }
-    .shx-list { margin: 0; padding: 0; list-style: none; }
-    .shx-list li + li { border-top: 1px solid var(--line); }
-    .shx-cols { display: none; }
-
-    .shx-row {
-        display: grid;
-        grid-template-columns: 36px minmax(0, 1fr) auto;
-        grid-template-areas:
-            "icon id   status"
-            "icon meta meta";
-        align-items: center;
-        column-gap: 12px;
-        row-gap: 3px;
-        padding: 13px 14px;
-        transition: background .15s;
-    }
-    .shx-row:hover { background: rgba(224, 145, 47, .07); }
-    .shx .shx-row:focus-visible { outline-offset: -2px; border-radius: 16px; }
-
-    .shx-icon {
-        grid-area: icon;
-        display: grid;
-        place-items: center;
-        width: 36px;
-        height: 36px;
-        border-radius: 11px;
-        background: rgba(224, 145, 47, .13);
-    }
-    .shx-icon svg { width: 19px; height: 19px; }
-
-    .shx-id {
-        grid-area: id;
-        min-width: 0;
-        font-size: 12.5px;
-        font-weight: 600;
-        font-variant-numeric: tabular-nums;
-        overflow-wrap: anywhere;
-    }
-    .shx-meta {
-        grid-area: meta;
-        display: flex;
-        min-width: 0;
-        color: var(--muted);
-        font-size: 11.5px;
-    }
-    .shx-dest, .shx-carrier {
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-    .shx-carrier { flex: none; max-width: 45%; }
-    .shx-carrier::before { content: "·"; margin: 0 6px; }
-
-    .shx-status {
-        grid-area: status;
-        justify-self: end;
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        max-width: 140px;
-        padding: 3px 9px;
+        max-width: 60%;
+        padding: 4px 10px;
         border-radius: 999px;
-        background: var(--bg);
+        background: rgba(var(--tone), .14);
         font-size: 11px;
         font-weight: 600;
     }
-    .shx-status::before {
-        content: "";
-        flex: none;
-        width: 6px;
-        height: 6px;
-        border-radius: 50%;
-        background: var(--shx-gold);
-    }
-    .shx-status.is-good::before { background: #22a06b; }
-    .shx-status.is-move::before { background: #3b82f6; }
-    .shx-status.is-bad::before  { background: #dc4c3e; }
-    .shx-go { display: none; }
+    .shx-status::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: rgb(var(--tone)); }
+    .shx-status.is-good { --tone: 34, 160, 107; }
+    .shx-status.is-move { --tone: 59, 130, 246; }
+    .shx-status.is-bad  { --tone: 220, 76, 62; }
+    .shx-go { flex: none; width: 16px; height: 16px; color: var(--muted); }
 
-    .shx-empty { padding: 44px 20px; text-align: center; }
-    .shx-empty .shx-icon { width: 52px; height: 52px; margin: 0 auto 14px; border-radius: 16px; }
-    .shx-empty .shx-icon svg { width: 27px; height: 27px; }
+    /* Empty state */
+    .shx-empty { padding: 48px 20px; border: 1.5px dashed var(--line); border-radius: 18px; background: var(--surface); text-align: center; }
+    .shx-empty .shx-icon { width: 54px; height: 54px; margin: 0 auto 14px; border-radius: 17px; }
+    .shx-empty .shx-icon svg { width: 28px; height: 28px; }
     .shx-empty h2 { margin: 0; font-size: 14px; font-weight: 700; }
-    .shx-empty p { max-width: 280px; margin: 4px auto 16px; color: var(--muted); font-size: 12px; }
+    .shx-empty p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
 
-    @container shx (max-width: 335px) {
-        .shx-row {
-            grid-template-columns: 36px minmax(0, 1fr);
-            grid-template-areas: "icon id" "icon meta" "icon status";
-        }
-        .shx-status { justify-self: start; margin-top: 3px; }
+    /* Tablet: two cards across, buttons beside the title */
+    @container shx (min-width: 600px) {
+        .shx-head { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+        .shx-title { display: block; }
+        .shx-title p { margin-top: 2px; }
+        .shx-actions { display: flex; }
+        .shx .shx-btn { min-height: 40px; padding: 0 15px; }
+        .shx-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
     }
-
-    @container shx (min-width: 640px) {
-        .shx-cols, .shx-row {
-            display: grid;
-            grid-template-columns: 36px minmax(0, 1.2fr) minmax(0, 1.4fr) minmax(0, 1fr) 140px 16px;
-            grid-template-areas: none;
-            align-items: center;
-            column-gap: 14px;
-            padding: 12px 18px;
-        }
-        .shx-cols {
-            padding-block: 9px;
-            border-bottom: 1px solid var(--line);
-            background: var(--bg);
-            color: var(--muted);
-            font-size: 11px;
-            font-weight: 600;
-        }
-        .shx-cols span:first-child { grid-column: 1 / 3; }
-
-        .shx-icon, .shx-id, .shx-status { grid-area: auto; }
-        .shx-meta { display: contents; }
-        .shx-dest { font-size: 12.5px; color: var(--ink); }
-        .shx-to { display: none; }
-        .shx-carrier { max-width: none; color: var(--muted); font-size: 12.5px; }
-        .shx-carrier::before { content: none; }
-        .shx-status { justify-self: start; }
-        .shx-go {
-            display: block;
-            width: 16px;
-            height: 16px;
-            color: var(--muted);
-            transition: transform .15s;
-        }
-        .shx-row:hover .shx-go { transform: translateX(2px); }
+    /* Desktop: three across */
+    @container shx (min-width: 900px) {
+        .shx-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     }
-
-    @media (min-width: 1024px) {
-        .shx-head h1 { display: none; }
-        .shx-head p { margin: 0; }
-    }
+    /* The desktop layout already shows the page title */
+    @media (min-width: 1024px) { .shx-title h1 { display: none; } }
     @media (prefers-reduced-motion: reduce) {
         .shx * { transition: none !important; }
+        .shx .shx-card:hover { transform: none; }
     }
 </style>
 
 <div class="shx">
-    <a href="https://expresslinecargo.com/track" target="_blank" rel="noopener" class="shx-track">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
-        <span>
-            <strong>Track a shipment</strong>
-            <small>expresslinecargo.com/track</small>
-        </span>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>
-    </a>
-
-    @if($total)
-        <header class="shx-head">
-            <div>
-                <h1>Shipments</h1>
+    <header class="shx-head">
+        <div class="shx-title">
+            <h1>Shipments</h1>
+            @if($total)
                 <p>{{ $total }} {{ $total === 1 ? 'shipment' : 'shipments' }}</p>
-            </div>
-            <a href="{{ route('tracking.create') }}" class="shx-btn">
+            @endif
+        </div>
+        <div class="shx-actions">
+            <a href="https://expresslinecargo.com/track" target="_blank" rel="noopener" class="shx-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+                Track shipment
+            </a>
+            <a href="{{ route('tracking.create') }}" class="shx-btn is-main">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
                 New shipment
             </a>
-        </header>
+        </div>
+    </header>
 
-        <div class="shx-panel">
-            <div class="shx-cols" aria-hidden="true">
-                <span>Tracking ID</span>
-                <span>Destination</span>
-                <span>Carrier</span>
-                <span>Status</span>
-            </div>
-
-            <ul class="shx-list">
-                @foreach($shipments as $s)
-                    <li>
-                        <a href="{{ route('tracking.show', $s->tracking_id) }}" class="shx-row">
+    @if($total)
+        <ul class="shx-grid">
+            @foreach($shipments as $s)
+                <li>
+                    <a href="{{ route('tracking.show', $s->tracking_id) }}" class="shx-card">
+                        <div class="shx-top">
                             <span class="shx-icon">
                                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5 12 3l9 4.5-9 4.5z" fill="#f3b864"/><path d="M3 7.5 12 12v9.5L3 17z" fill="#e0912f"/><path d="M21 7.5 12 12v9.5l9-4.5z" fill="#b86f1c"/></svg>
                             </span>
-                            <span class="shx-id">{{ $s->tracking_id }}</span>
-                            <span class="shx-meta">
-                                <span class="shx-dest"><span class="shx-to">To </span>{{ $s->destination ?? '—' }}</span>
-                                <span class="shx-carrier">{{ $s->carrier_name ?? $s->carrier_key ?? '—' }}</span>
+                            <span class="shx-name">
+                                <strong>{{ $s->tracking_id }}</strong>
+                                <small>{{ $s->carrier_name ?? $s->carrier_key ?? '—' }}</small>
                             </span>
-                            <span class="shx-status is-{{ $tone($s->status) }}">{{ ucfirst(str_replace('_', ' ', $s->status)) }}</span>
                             <svg class="shx-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
-                        </a>
-                    </li>
-                @endforeach
-            </ul>
-        </div>
+                        </div>
+                        <div class="shx-foot">
+                            <span class="shx-to">
+                                <small>Going to</small>
+                                <strong>{{ $s->destination ?? '—' }}</strong>
+                            </span>
+                            <span class="shx-status is-{{ $tone($s->status) }}">{{ ucfirst(str_replace('_', ' ', (string) $s->status)) }}</span>
+                        </div>
+                    </a>
+                </li>
+            @endforeach
+        </ul>
     @else
-        <div class="shx-panel shx-empty">
+        <div class="shx-empty">
             <div class="shx-icon">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5 12 3l9 4.5-9 4.5z" fill="#f3b864"/><path d="M3 7.5 12 12v9.5L3 17z" fill="#e0912f"/><path d="M21 7.5 12 12v9.5l9-4.5z" fill="#b86f1c"/></svg>
             </div>
             <h2>No shipments yet</h2>
             <p>Your first one will show up here.</p>
-            <a href="{{ route('tracking.create') }}" class="shx-btn">New shipment</a>
         </div>
     @endif
 </div>

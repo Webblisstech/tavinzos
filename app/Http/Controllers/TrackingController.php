@@ -127,7 +127,7 @@ class TrackingController extends Controller
             ->where('user_id', Auth::id())
             ->firstOrFail();
 
-        // Optionally refresh status from API
+        // Refresh latest status from API
         $apiResponse = $this->client()->get("/trackings/{$trackingId}");
         if ($apiResponse->successful()) {
             $apiData = $apiResponse->json('data', []);
@@ -135,14 +135,12 @@ class TrackingController extends Controller
                 'status' => $apiData['status'] ?? $shipment->status,
                 'api_response' => $apiData,
             ]);
+            $shipment->refresh();
         }
 
         return view('tracking.show', compact('shipment'));
     }
 
-    /**
-     * Get available statuses (for staff/admin use)
-     */
     public function statuses()
     {
         $response = $this->client()->get('/statuses');
@@ -154,11 +152,12 @@ class TrackingController extends Controller
         return response()->json($response->json());
     }
 
-    /**
-     * Post a status update (staff only - requires trackings:update permission)
-     */
     public function updateStatus(Request $request, string $trackingId)
     {
+        $shipment = Shipment::where('tracking_id', $trackingId)
+            ->where('user_id', Auth::id())
+            ->firstOrFail();
+
         $data = $request->validate([
             'status'                  => 'required|string',
             'location'                => 'nullable|string|max:120',
@@ -171,18 +170,23 @@ class TrackingController extends Controller
         $response = $this->client()->post("/trackings/{$trackingId}/updates", $data);
 
         if ($response->status() === 403) {
-            return back()->with('status', 'You do not have permission to update shipments. Staff key required.');
+            return back()->with('status', 'You do not have permission to update shipments.');
+        }
+
+        if ($response->status() === 404) {
+            return back()->with('status', 'Shipment not found on Expressline.');
         }
 
         if ($response->failed()) {
-            $msg = $response->json('message') ?? $response->json('error.message') ?? 'Failed to update status.';
+            $msg = $response->json('message')
+                ?? $response->json('error.message')
+                ?? 'Failed to update status.';
             return back()->with('status', $msg);
         }
 
         $apiData = $response->json('data', []);
 
-        // Update local record
-        Shipment::where('tracking_id', $trackingId)->update([
+        $shipment->update([
             'status' => $apiData['status'] ?? $data['status'],
             'api_response' => $apiData,
         ]);
