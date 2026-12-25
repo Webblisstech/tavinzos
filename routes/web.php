@@ -25,6 +25,7 @@ use App\Http\Controllers\OrderController;
 use App\Http\Controllers\NumberController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SettingsController;
+use App\Http\Controllers\TelegramController;
 use App\Http\Controllers\TransactionController;
 use App\Http\Controllers\SupportController;
 use Illuminate\Support\Facades\Route;
@@ -101,6 +102,13 @@ Route::middleware('auth')->group(function () {
         Route::get('/recheck/{reference}', [WalletController::class, 'recheck'])->name('recheck');
         Route::get('/status/{reference}', [WalletController::class, 'status'])->name('status');
     Route::match(['get', 'post'], 'virtual-account', [WalletController::class, 'virtualAccount'])->name('virtual-account');
+    });
+
+    // Telegram Stars and Premium
+    Route::prefix('telegram')->name('telegram.')->group(function () {
+        Route::get('/', [TelegramController::class, 'index'])->name('index');
+        Route::post('/purchase', [TelegramController::class, 'purchase'])->middleware('throttle:15,1')->name('purchase');
+        Route::get('/orders/{ref}', [TelegramController::class, 'status'])->name('status');
     });
 
     Route::prefix('orders')->name('orders.')->group(function () {

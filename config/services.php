@@ -42,6 +42,15 @@ return [
         'redirect'      => '/auth/google/callback',
     ],
 
+    // Telegram Stars and Premium
+    'telegram_shop' => [
+        'enabled'  => env('TELEGRAM_SHOP_ENABLED', true),
+        'base'     => env('TELEGRAM_SHOP_BASE'),
+        'key'      => env('TELEGRAM_SHOP_KEY'),
+        'markup'   => env('TELEGRAM_SHOP_MARKUP', 35),   // your profit, in %
+        'usd_rate' => env('TELEGRAM_SHOP_USD_RATE'),     // empty = the rate from admin settings
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Virtual numbers
