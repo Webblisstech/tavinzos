@@ -4,7 +4,6 @@
 
 @section('content')
 @include('tracking._styles')
-{{-- Messages sent to this page are always errors, so they show in red below instead of the layout's green tick --}}
 <style>.app-page > .app-flash { display: none; }</style>
 
 @php
@@ -25,7 +24,6 @@
         'pin'   => '<path d="M12 21.500s7-6.300 7-11.500a7 7 0 0 0-14 0c0 5.200 7 11.500 7 11.500z"/><circle cx="12" cy="10" r="2.500"/>',
     ];
 
-    // name, label, icon, type, required, default, autocomplete
     $people = [
         'Sender' => [
             ['sender_name', 'Full name', 'user', 'text', true, '', 'name'],
@@ -119,7 +117,6 @@
 
         <fieldset class="shp-sec">
             <legend class="shp-label">How heavy is it?</legend>
-            {{-- These tiles only fill the weight box below; they have no name, so they are not submitted --}}
             <div class="shp-tiles" id="shpWeights">
                 @foreach($weights as $w)
                     <label class="shp-tile">
@@ -230,7 +227,6 @@
         });
     });
 
-    // Delivery can't be earlier than dispatch
     function syncDates() {
         to.min = from.value;
         if (from.value && to.value && to.value < from.value) to.value = from.value;
@@ -238,7 +234,6 @@
     from.addEventListener('change', syncDates);
     syncDates();
 
-    // One tap, one charge
     form.addEventListener('submit', function (e) {
         if (submit.disabled) { e.preventDefault(); return; }
         submit.disabled = true;
