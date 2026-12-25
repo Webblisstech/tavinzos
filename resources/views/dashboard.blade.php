@@ -34,6 +34,10 @@
         'bag'    => '<path d="M11.2 13V9.8a4.8 4.8 0 0 1 9.6 0V13" fill="none" stroke="#6d3fd0" stroke-width="2.4" stroke-linecap="round"/><path d="M8.3 10.5h15.4a2.5 2.5 0 0 1 2.5 2.2l1.2 12a3.3 3.3 0 0 1-3.3 3.7H7.9a3.3 3.3 0 0 1-3.3-3.7l1.2-12a2.5 2.5 0 0 1 2.5-2.2z" fill="url(#dz-violet)"/><circle cx="11.2" cy="14.3" r="1.3" fill="#fff"/><circle cx="20.8" cy="14.3" r="1.3" fill="#fff"/><path d="M11.5 19.5a5 5 0 0 0 9 0" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>',
         'wallet' => '<path d="M7 9.500 20.500 4.300a2.200 2.200 0 0 1 3 2v4z" fill="#1c8f57"/><rect x="3.500" y="8.500" width="25" height="19" rx="5" fill="url(#dz-green)"/><path d="M28.500 14.500H22a3.700 3.700 0 0 0 0 7.400h6.500z" fill="#fff"/><circle cx="22.400" cy="18.200" r="1.700" fill="#1fa463"/>',
         'orders' => '<rect x="5.5" y="5" width="21" height="24" rx="5" fill="url(#dz-amber)"/><rect x="8.5" y="9" width="15" height="17" rx="2.5" fill="#fff"/><rect x="11" y="3" width="10" height="6" rx="3" fill="#a85a08"/><path d="m11.3 14.3 1.3 1.3 2.3-2.6M11.3 20.3l1.3 1.3 2.3-2.6" fill="none" stroke="#1fa463" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M17.5 14.8h3.3M17.5 20.8h3.3" stroke="#c9ced9" stroke-width="1.8" stroke-linecap="round"/>',
+        'grow'   => '<rect x="3.5" y="3.5" width="25" height="25" rx="7" fill="url(#dz-pink)"/><path d="M8.500 21.500l5-5.500 3.700 3.500 6.300-8" fill="none" stroke="#fff" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/><path d="M18.800 10.800l5-.3.200 5" fill="none" stroke="#fff" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/>',
+        'spark'  => '<path d="M18.500 6.500c1.200 6 3.500 8.300 9.500 9.500-6 1.200-8.300 3.500-9.500 9.500-1.200-6-3.500-8.300-9.500-9.500 6-1.200 8.300-3.500 9.500-9.500z" fill="url(#dz-amber)" stroke="url(#dz-amber)" stroke-width="1.500" stroke-linejoin="round"/><path d="M8.500 3.500c.6 2.900 1.600 3.900 4.500 4.500-2.900.6-3.900 1.600-4.500 4.500C7.900 9.600 6.900 8.600 4 8c2.900-.6 3.900-1.600 4.500-4.500zM8 20.500c.5 2.400 1.300 3.200 3.700 3.700-2.400.5-3.200 1.300-3.700 3.700-.5-2.400-1.300-3.200-3.700-3.700 2.400-.5 3.200-1.300 3.700-3.700z" fill="#ff9d6b"/>',
+        'ticket' => '<g transform="rotate(-18 16 16)"><path d="M5.500 8.500h21A2.500 2.500 0 0 1 29 11v2.300a2.800 2.800 0 0 0 0 5.400V21a2.500 2.500 0 0 1-2.500 2.500h-21A2.500 2.500 0 0 1 3 21v-2.300a2.800 2.800 0 0 0 0-5.400V11a2.500 2.500 0 0 1 2.500-2.500z" fill="url(#dz-teal)"/><path d="M20.500 11v10" stroke="#fff" stroke-width="1.800" stroke-linecap="round" stroke-dasharray=".1 3.300"/><path d="M8 13.800h8M8 18.200h5" stroke="#fff" stroke-width="2.200" stroke-linecap="round"/></g>',
+        'track'  => '<path d="M14.500 3.500 25.500 9v11.500L14.500 26 3.500 20.500V9z" fill="#d99a5b"/><path d="M14.500 14.500V26l-11-5.500V9z" fill="#c07f40"/><path d="M14.500 3.500 25.500 9l-11 5.500L3.500 9z" fill="#efbd84"/><path d="m9 6.250 11 5.500v4l-2.500 1.200v-4L6.500 7.500z" fill="#a5672c"/><path d="m25.500 25.500 3 3" stroke="#2456b8" stroke-width="3.600" stroke-linecap="round"/><circle cx="21.500" cy="21.500" r="5.700" fill="#d9ecff" stroke="url(#dz-blue)" stroke-width="2.600"/>',
         'plane'  => '<path d="M29 4 3.200 13.600a.7.7 0 0 0 0 1.300l7.600 2.900z" fill="#8cc6ff"/><path d="M29 4 10.800 17.800l1.700 8.700z" fill="#1d57c4"/><path d="M29 4 12.500 26.500l4.700-5z" fill="#3f86ee"/><path d="M29 4 15 19.700l8.300 6.500a.8.8 0 0 0 1.300-.5z" fill="url(#dz-blue)"/>',
         'key'    => '<path d="M17.500 14.500 5.800 26.200M9.300 22.700l3.300 3.300M13 19l2.600 2.600" fill="none" stroke="#e38b12" stroke-width="3.600" stroke-linecap="round" stroke-linejoin="round"/><circle cx="21" cy="11" r="8" fill="url(#dz-amber)"/><circle cx="22.700" cy="9.300" r="2.700" fill="#fff"/>',
         'gift'   => '<rect x="5.500" y="14" width="21" height="14.500" rx="3.500" fill="url(#dz-red)"/><rect x="3.500" y="9.500" width="25" height="7" rx="2.500" fill="#ff7d81"/><path d="M13.700 9.500h4.600v19h-4.600z" fill="url(#dz-amber)"/><path d="M16 9.500c-1.500-4-4-6-6.300-5.200-2.400 1-1.700 5.200 6.300 5.200zM16 9.500c1.500-4 4-6 6.300-5.200 2.400 1 1.700 5.200-6.300 5.200z" fill="none" stroke="#f09a22" stroke-width="2.200" stroke-linejoin="round"/>',
@@ -45,11 +49,15 @@
         ['label' => __('Buy logs'),     'route' => 'logs.index',         'art' => 'bag',    'c' => '#8b5cf6'],
         // Opens the logs store for now. Change the route when it has its own page.
         ['label' => __('Buy socials'),  'route' => 'logs.index',         'art' => 'key',    'c' => '#f09a22'],
-        // Shows "Soon" until a route named telegram.index exists.
-        ['label' => __('Telegram'),     'route' => 'telegram.index',     'art' => 'plane',  'c' => '#3b82f6'],
         ['label' => __('Add funds'),    'route' => 'wallet.index',       'art' => 'wallet', 'c' => '#22a565'],
         ['label' => __('Orders'),       'route' => 'orders.index',       'art' => 'orders', 'c' => '#f09a22'],
         ['label' => __('Refer & earn'), 'route' => 'affiliates.index',   'art' => 'gift',   'c' => '#e5484d'],
+        // These show "Soon" until a route with that name exists, then become links by themselves.
+        ['label' => __('Telegram'),       'route' => 'telegram.index',    'art' => 'plane',  'c' => '#3b82f6'],
+        ['label' => __('Grow followers'), 'route' => 'followers.index',   'art' => 'grow',   'c' => '#e0529c'],
+        ['label' => __('Playground'),     'route' => 'playground.index',  'art' => 'spark',  'c' => '#f09a22'],
+        ['label' => __('Tickets'),        'route' => 'tickets.index',     'art' => 'ticket', 'c' => '#14a3a8'],
+        ['label' => __('Tracking'),       'route' => 'tracking.index',    'art' => 'track',  'c' => '#c07f40'],
         ['label' => __('More'),         'route' => null,                 'art' => 'more',   'c' => '#7b8496'],
     ];
 
@@ -82,7 +90,7 @@
 
     /* Shortcuts */
     .dash-apps { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:11px 6px; }
-    @media (min-width:768px) { .dash-apps { grid-template-columns:repeat(8, minmax(0,1fr)); } }
+    @media (min-width:768px) { .dash-apps { grid-template-columns:repeat(6, minmax(0,1fr)); gap:14px 6px; } }
     .dash .dash-app { display:flex; flex-direction:column; align-items:center; gap:5px; min-width:0; padding:0; border:0; background:transparent; color:var(--d-ink); font-size:11.5px; font-weight:600; text-align:center; cursor:pointer;
         animation:dash-pop .5s var(--d-ease) backwards; animation-delay:calc(var(--i) * 40ms + 120ms); -webkit-tap-highlight-color:transparent; }
     .dash-app-ico { display:grid; place-items:center; width:52px; height:52px; border:1px solid color-mix(in srgb, var(--c) 28%, transparent); border-radius:17px; background:color-mix(in srgb, var(--c) 12%, var(--d-card)); transition:transform .25s var(--d-ease), box-shadow .25s; }
@@ -92,7 +100,7 @@
     .dash-app:active .dash-app-ico { transform:scale(.9); }
     .dash-app > span:last-child { max-width:100%; }
     .dash .dash-app.is-soon { position:relative; color:var(--d-muted); cursor:default; }
-    .dash-soon { position:absolute; top:-6px; left:calc(50% + 6px); padding:2px 7px; border-radius:999px; background:var(--d-red); color:#fff; font-size:9.5px; font-weight:700; }
+    .dash-soon { position:absolute; top:-6px; left:calc(50% + 7px); padding:1px 6px; border:1px solid var(--d-line); border-radius:999px; background:var(--d-card); color:var(--d-text); font-size:9.5px; font-weight:700; line-height:1.35; }
 
     /* Section heads and cards */
     .dash-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:6px; }
@@ -186,7 +194,7 @@
 </style>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
-    @foreach (['red' => ['#ff6b70', '#cf1a27'], 'blue' => ['#6db0ff', '#2563dc'], 'violet' => ['#b493ff', '#7443e0'], 'amber' => ['#ffc95c', '#ec8a14'], 'green' => ['#6bdc94', '#1fa463']] as $id => $g)
+    @foreach (['red' => ['#ff6b70', '#cf1a27'], 'blue' => ['#6db0ff', '#2563dc'], 'violet' => ['#b493ff', '#7443e0'], 'amber' => ['#ffc95c', '#ec8a14'], 'green' => ['#6bdc94', '#1fa463'], 'teal' => ['#5fdcd6', '#0f8f98'], 'pink' => ['#ff8fc4', '#d63384']] as $id => $g)
         <linearGradient id="dz-{{ $id }}" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="{{ $g[0] }}"/><stop offset="1" stop-color="{{ $g[1] }}"/></linearGradient>
     @endforeach
 </defs></svg>
@@ -216,7 +224,7 @@
                 <span class="dash-app is-soon" style="--i:{{ $i }}; --c:{{ $a['c'] }}">
                     <span class="dash-app-ico"><svg viewBox="0 0 32 32" width="30" height="30" style="display:block;width:30px !important;height:30px !important;max-width:none !important" aria-hidden="true">{!! $art[$a['art']] !!}</svg></span>
                     <i class="dash-soon" style="font-style:normal">{{ __('Soon') }}</i>
-                    <span class="dash-cut">{{ $a['label'] }}</span>
+                    <span>{{ $a['label'] }}</span>
                 </span>
             @elseif ($a['route'])
                 <a href="{{ route($a['route']) }}" class="dash-app" style="--i:{{ $i }}; --c:{{ $a['c'] }}">

@@ -390,6 +390,10 @@
         'swap'   => '<circle cx="16" cy="16" r="12.5" fill="url(#nv-teal)"/><path d="M10 13.2h11.5M18.5 10l3.2 3.2-3.2 3.2M22 19.4H10.5M13.5 16.2l-3.2 3.2 3.2 3.2" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>',
         'gift'   => '<rect x="5.5" y="14" width="21" height="14.5" rx="3.5" fill="url(#nv-red)"/><rect x="3.5" y="9.5" width="25" height="7" rx="2.5" fill="#ff7d81"/><path d="M13.7 9.5h4.6v19h-4.6z" fill="url(#nv-amber)"/><path d="M16 9.5c-1.5-4-4-6-6.3-5.2-2.4 1-1.7 5.2 6.3 5.2zM16 9.5c1.5-4 4-6 6.3-5.2 2.4 1 1.7 5.2-6.3 5.2z" fill="none" stroke="#f09a22" stroke-width="2.2" stroke-linejoin="round"/>',
         'chat'   => '<path d="M16 4.5c7.2 0 12.5 4.6 12.5 10.5S23.2 25.5 16 25.5c-1.3 0-2.6-.2-3.8-.5l-5.4 2.8a.8.8 0 0 1-1.1-.9l.9-4.5C4.6 20.5 3.5 17.900 3.500 15 3.500 9.100 8.800 4.500 16 4.500z" fill="url(#nv-blue)"/><circle cx="10.8" cy="15" r="1.8" fill="#fff"/><circle cx="16" cy="15" r="1.8" fill="#fff"/><circle cx="21.2" cy="15" r="1.8" fill="#fff"/>',
+        'grow'   => '<rect x="3.5" y="3.5" width="25" height="25" rx="7" fill="url(#nv-pink)"/><path d="M8.500 21.500l5-5.500 3.700 3.500 6.300-8" fill="none" stroke="#fff" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/><path d="M18.800 10.800l5-.3.200 5" fill="none" stroke="#fff" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/>',
+        'spark'  => '<path d="M18.500 6.500c1.200 6 3.500 8.300 9.500 9.500-6 1.200-8.300 3.500-9.500 9.500-1.200-6-3.500-8.300-9.500-9.500 6-1.200 8.300-3.500 9.500-9.500z" fill="url(#nv-amber)" stroke="url(#nv-amber)" stroke-width="1.500" stroke-linejoin="round"/><path d="M8.500 3.500c.6 2.900 1.600 3.900 4.500 4.500-2.900.6-3.900 1.600-4.500 4.500C7.900 9.600 6.900 8.600 4 8c2.900-.6 3.900-1.600 4.500-4.500zM8 20.500c.5 2.400 1.300 3.200 3.700 3.700-2.400.5-3.200 1.300-3.700 3.700-.5-2.400-1.300-3.200-3.700-3.700 2.400-.5 3.200-1.300 3.700-3.700z" fill="#ff9d6b"/>',
+        'ticket' => '<g transform="rotate(-18 16 16)"><path d="M5.500 8.500h21A2.500 2.500 0 0 1 29 11v2.300a2.800 2.800 0 0 0 0 5.400V21a2.500 2.500 0 0 1-2.500 2.500h-21A2.500 2.500 0 0 1 3 21v-2.300a2.800 2.800 0 0 0 0-5.400V11a2.500 2.500 0 0 1 2.500-2.500z" fill="url(#nv-teal)"/><path d="M20.500 11v10" stroke="#fff" stroke-width="1.800" stroke-linecap="round" stroke-dasharray=".1 3.300"/><path d="M8 13.800h8M8 18.200h5" stroke="#fff" stroke-width="2.200" stroke-linecap="round"/></g>',
+        'track'  => '<path d="M14.500 3.500 25.500 9v11.500L14.500 26 3.500 20.500V9z" fill="#d99a5b"/><path d="M14.500 14.500V26l-11-5.500V9z" fill="#c07f40"/><path d="M14.500 3.500 25.500 9l-11 5.500L3.500 9z" fill="#efbd84"/><path d="m9 6.250 11 5.500v4l-2.500 1.200v-4L6.500 7.500z" fill="#a5672c"/><path d="m25.500 25.500 3 3" stroke="#2456b8" stroke-width="3.600" stroke-linecap="round"/><circle cx="21.500" cy="21.500" r="5.700" fill="#d9ecff" stroke="url(#nv-blue)" stroke-width="2.600"/>',
         'plane'  => '<path d="M29 4 3.200 13.600a.7.7 0 0 0 0 1.300l7.600 2.900z" fill="#8cc6ff"/><path d="M29 4 10.800 17.800l1.700 8.700z" fill="#1d57c4"/><path d="M29 4 12.500 26.500l4.700-5z" fill="#3f86ee"/><path d="M29 4 15 19.700l8.300 6.500a.8.8 0 0 0 1.300-.5z" fill="url(#nv-blue)"/>',
         'key'    => '<path d="M17.500 14.500 5.800 26.200M9.300 22.700l3.300 3.300M13 19l2.600 2.600" fill="none" stroke="#e38b12" stroke-width="3.600" stroke-linecap="round" stroke-linejoin="round"/><circle cx="21" cy="11" r="8" fill="url(#nv-amber)"/><circle cx="22.700" cy="9.300" r="2.700" fill="#fff"/>',
         'group'  => '<circle cx="21.5" cy="10.5" r="4.500" fill="#1fa463"/><path d="M14 26.500c0-5.500 3-9 7.500-9s7.500 3.500 7.500 8a2 2 0 0 1-2 2H15a1 1 0 0 1-1-1z" fill="#1fa463"/><circle cx="11.500" cy="10" r="5.500" fill="url(#nv-green)"/><path d="M2.500 26c0-5.500 3.700-9 9-9s9 3.500 9 9a2.200 2.200 0 0 1-2.200 2.200H4.700A2.200 2.200 0 0 1 2.500 26z" fill="url(#nv-green)" stroke="#fff" stroke-width="1.200"/>',
@@ -403,8 +407,12 @@
             ['label' => __('Logs store'),      'route' => 'logs.index',         'art' => 'bag',    'c' => '#8b5cf6'],
             // Opens the logs store for now. Change the route when it has its own page.
             ['label' => __('Buy socials'),     'route' => 'logs.index',         'art' => 'key',    'c' => '#f09a22', 'alias' => true],
-            // Shows "Soon" until a route named telegram.index exists, then becomes a link by itself.
-            ['label' => __('Telegram'),        'route' => 'telegram.index',     'art' => 'plane',  'c' => '#3b82f6'],
+            // These show "Soon" until a route with that name exists, then become links by themselves.
+            ['label' => __('Telegram'),       'route' => 'telegram.index',    'art' => 'plane',  'c' => '#3b82f6'],
+            ['label' => __('Grow followers'), 'route' => 'followers.index',   'art' => 'grow',   'c' => '#e0529c'],
+            ['label' => __('Playground'),     'route' => 'playground.index',  'art' => 'spark',  'c' => '#f09a22'],
+            ['label' => __('Tickets'),        'route' => 'tickets.index',     'art' => 'ticket', 'c' => '#14a3a8'],
+            ['label' => __('Tracking'),       'route' => 'tracking.index',    'art' => 'track',  'c' => '#c07f40'],
         ],
         __('Account') => [
             ['label' => __('Orders'),          'route' => 'orders.index',       'art' => 'orders', 'c' => '#f09a22'],
@@ -617,6 +625,7 @@
                 <linearGradient id="nv-violet" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="#b493ff"/><stop offset="1" stop-color="#7443e0"/></linearGradient>
                 <linearGradient id="nv-amber" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="#ffc95c"/><stop offset="1" stop-color="#ec8a14"/></linearGradient>
                 <linearGradient id="nv-green" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="#6bdc94"/><stop offset="1" stop-color="#1fa463"/></linearGradient>
+                <linearGradient id="nv-pink" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="#ff8fc4"/><stop offset="1" stop-color="#d63384"/></linearGradient>
                 <linearGradient id="nv-teal" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="#5fdcd6"/><stop offset="1" stop-color="#0f8f98"/></linearGradient>
                 <linearGradient id="nv-slate" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="#a9b4c6"/><stop offset="1" stop-color="#6d788c"/></linearGradient>
             </defs></svg>
