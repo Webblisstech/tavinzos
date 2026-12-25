@@ -28,18 +28,19 @@
     {{-- Layout styles are self-contained: no Tailwind rebuild needed. --}}
     <style>
         /* ═════════════════════════════════════════════════════════════
-           APP LAYOUT. Main colour is --blue; change it here and the whole
-           shell follows. Self-contained: no Tailwind rebuild needed.
+           APP LAYOUT. The main colour is --blue (the old name is kept so your
+           pages keep working; it now holds the brand red). Change it here
+           and the whole shell follows. --accent is the same red for text. Self-contained: no Tailwind rebuild needed.
         ═════════════════════════════════════════════════════════════ */
         :root {
-            --blue:#3b78f0; --blue-2:#2f62d8; --blue-t:rgba(59,120,240,.1);
+            --blue:#d91f2c; --blue-2:#b41822; --blue-t:rgba(217,31,44,.09); --accent:#c91b28; --mint:#12a870; --mint-t:rgba(18,168,112,.11);
             --pink:#ea6fb4; --green:#3fae4a; --coral:#ec5c3d; --violet:#8b5cf6; --amber:#f5a524;
             --night:#0f1730; --night-2:#18223f;
-            --bg:#f3f5fa; --surface:#fff; --line:#e6e9f1; --ink:#0f172a; --muted:#646d82;
-            --ease:cubic-bezier(.2,.7,.2,1); --tabbar:68px;
+            --bg:#f6f7fa; --surface:#fff; --line:#e6e9f1; --ink:#0f172a; --muted:#646d82;
+            --ease:cubic-bezier(.2,.7,.2,1); --tabbar:74px;
             --font:'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
         }
-        .dark { --bg:#0a0f1e; --surface:#121a2e; --line:#232c45; --ink:#e8ebf3; --muted:#9aa2b8; --blue-t:rgba(59,120,240,.2); --night:#0d1426; --night-2:#16203a; }
+        .dark { --bg:#0a0f1e; --surface:#121a2e; --line:#232c45; --ink:#e8ebf3; --muted:#9aa2b8; --blue-t:rgba(255,95,106,.16); --accent:#ff7f87; --mint:#4ade9f; --mint-t:rgba(74,222,159,.14); --night:#0d1426; --night-2:#16203a; }
 
         html, body { height:100%; }
         body, .font-sans, button, input, select, textarea { font-family:var(--font) !important; }
@@ -50,63 +51,61 @@
         @media (max-width:1023px) { .app-desktop-only { display:none !important; } }
 
         /* ── round buttons ── */
-        .app-round { position:relative; display:grid; place-items:center; width:40px; height:40px; flex-shrink:0; border:0; border-radius:999px;
+        .app-round { position:relative; display:grid; place-items:center; width:40px; height:40px; flex-shrink:0; border:1px solid var(--line); border-radius:999px;
             background:var(--bg); color:var(--ink); cursor:pointer; text-decoration:none; transition:background .2s, transform .2s var(--ease); }
-        .app-round:hover { background:var(--blue-t); color:var(--blue); }
+        .app-round:hover { background:var(--blue-t); color:var(--accent); }
         .app-round:active { transform:scale(.92); }
         .app-round svg { width:19px; height:19px; }
 
-        /* ── sidebar: deep navy ── */
-        .app-side { position:fixed; inset:0 auto 0 0; z-index:60; width:272px; max-width:86vw; display:flex; flex-direction:column;
-            background:var(--night); color:#fff; transform:translateX(-102%); transition:transform .34s var(--ease); }
-        .app-side.is-open { transform:none; box-shadow:30px 0 60px -24px rgba(0,0,0,.5); }
-        @media (min-width:1024px) { .app-side { position:static; transform:none; flex-shrink:0; } }
-        .app-side-top { display:flex; align-items:center; justify-content:space-between; gap:10px; height:70px; padding:0 18px; flex-shrink:0; }
-        .app-side-top .app-round { background:rgba(255,255,255,.08); color:#fff; }
+        /* ── logo ── */
+        .app-brand { display:flex; align-items:center; gap:10px; min-width:0; color:var(--accent); text-decoration:none; }
+        .app-brand-mark { display:grid; place-items:center; width:40px; height:40px; flex-shrink:0; border-radius:12px; color:#fff;
+            background:linear-gradient(145deg,#ec3b47,#951820); box-shadow:0 10px 18px -10px rgba(217,31,44,.8); transition:transform .3s var(--ease); }
+        .app-brand:hover .app-brand-mark { transform:rotate(-5deg) scale(1.05); }
+        .app-brand-mark svg { width:24px; height:24px; }
+        .app-brand b { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:21px; font-weight:800; letter-spacing:-.035em; }
 
-        /* wallet as a bank card */
-        .app-wallet { position:relative; overflow:hidden; display:block; margin:0 16px 16px; padding:14px 16px; border-radius:18px; color:#fff; text-decoration:none;
-            background:linear-gradient(125deg,var(--blue) 0%,#2c4fc2 55%,var(--violet) 100%); }
-        .app-wallet::before { content:""; position:absolute; width:130px; height:130px; right:-40px; bottom:-70px; border-radius:999px; background:rgba(255,255,255,.14); animation:app-float 9s ease-in-out infinite; }
-        .app-wallet > * { position:relative; }
-        .app-wallet-top { display:flex; align-items:center; justify-content:space-between; }
-        .app-chip { width:30px; height:22px; border-radius:6px; background:linear-gradient(135deg,#f8dc9c,#dc9d3a); }
-        .app-wallet-plus { display:grid; place-items:center; width:30px; height:30px; border-radius:999px; background:#fff; color:var(--blue); transition:transform .25s var(--ease); }
+        /* ── sidebar (computer) and "More" drawer (phone) ── */
+        .app-side { position:fixed; inset:0 auto 0 0; z-index:60; width:280px; max-width:86vw; display:flex; flex-direction:column; visibility:hidden;
+            background:var(--surface); color:var(--ink); border-right:1px solid var(--line); transform:translateX(-102%); transition:transform .34s var(--ease), visibility .34s; }
+        .app-side.is-open { transform:none; visibility:visible; box-shadow:30px 0 60px -24px rgba(0,0,0,.35); }
+        @media (min-width:1024px) { .app-side { position:static; transform:none; visibility:visible; flex-shrink:0; } }
+        .app-side-top { display:flex; align-items:center; justify-content:space-between; gap:10px; height:72px; padding:0 16px 0 20px; flex-shrink:0; }
+
+        /* wallet card */
+        .app-wallet { position:relative; overflow:hidden; display:flex; align-items:center; gap:10px; margin:4px 16px 14px; padding:15px 16px; border:1px solid var(--line); border-radius:20px;
+            color:var(--ink); text-decoration:none; background:linear-gradient(120deg, var(--blue-t), transparent 75%); transition:border-color .2s, transform .2s var(--ease); }
+        .app-wallet:hover { border-color:var(--accent); transform:translateY(-1px); }
+        .app-wallet-text { flex:1; min-width:0; }
+        .app-wallet small { display:block; font-size:12px; font-weight:600; color:var(--muted); }
+        .app-wallet-amt { margin-top:2px; font-size:20px; font-weight:800; letter-spacing:-.02em; color:var(--mint); font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        .app-wallet-plus { display:grid; place-items:center; width:36px; height:36px; flex-shrink:0; border-radius:999px; background:var(--blue); color:#fff; transition:transform .25s var(--ease); }
         .app-wallet:hover .app-wallet-plus { transform:rotate(90deg); }
-        .app-wallet small { display:block; margin-top:12px; font-size:11px; font-weight:600; opacity:.85; }
-        .app-wallet-amt { margin-top:1px; font-size:20px; font-weight:800; letter-spacing:-.02em; font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 
         .app-nav { position:relative; flex:1; overflow-y:auto; padding:0 12px 12px; scrollbar-width:none; }
         .app-nav::-webkit-scrollbar { display:none; }
-        .app-nav-head { margin:4px 0 8px; padding:0 12px; font-size:11px; font-weight:700; letter-spacing:.08em; color:rgba(255,255,255,.55); }
-        .app-link { position:relative; z-index:1; display:flex; align-items:center; gap:12px; height:44px; margin-bottom:2px; padding:0 10px;
-            border-radius:14px; color:rgba(255,255,255,.86); font-size:13.5px; font-weight:600; text-decoration:none; transition:color .2s;
+        .app-nav-head { margin:14px 0 6px; padding:0 12px; font-size:12px; font-weight:700; color:var(--muted); }
+        .app-nav-head:first-of-type { margin-top:2px; }
+        .app-link { position:relative; z-index:1; display:flex; align-items:center; gap:13px; height:44px; margin-bottom:2px; padding:0 12px;
+            border-radius:14px; color:var(--ink); font-size:14px; font-weight:500; text-decoration:none; transition:color .2s;
             animation:app-slide-in .45s var(--ease) backwards; animation-delay:calc(var(--i, 0) * 35ms + 60ms); }
-        .app-link:hover { color:#fff; }
-        .app-link-ico { display:grid; place-items:center; width:30px; height:30px; flex-shrink:0; border-radius:10px;
-            background:color-mix(in srgb, var(--c) 22%, transparent); color:color-mix(in srgb, var(--c) 70%, #fff); transition:background .25s, color .25s; }
-        .app-link-ico svg { width:16px; height:16px; }
-        .app-link.is-active { color:var(--night); font-weight:700; }
-        .app-link.is-active .app-link-ico { background:var(--c); color:#fff; }
+        .app-link-ico { display:grid; place-items:center; width:22px; height:22px; flex-shrink:0; color:var(--accent); transition:transform .3s var(--ease); }
+        .app-link-ico svg { width:20px; height:20px; }
+        .app-link:hover .app-link-ico { transform:scale(1.14); }
+        .app-link.is-active { color:var(--accent); font-weight:700; }
+        .app-link.is-active::before { content:""; position:absolute; inset:0; z-index:-1; border-radius:14px; background:var(--blue-t); }
         .app-link-text { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
         .app-glider { position:absolute; left:12px; right:12px; top:0; height:44px; z-index:0; border-radius:14px;
-            background:rgba(255,255,255,.08); opacity:0; pointer-events:none; transition:transform .36s var(--ease), opacity .25s; }
+            background:var(--bg); opacity:0; pointer-events:none; transition:transform .36s var(--ease), opacity .25s; }
         .app-nav.has-glider .app-glider { opacity:1; }
-        /* the current page sits on a white pill */
-        .app-nav .app-link.is-active::before { content:""; position:absolute; inset:0; z-index:-1; border-radius:14px; background:#fff; }
-        .dark .app-nav .app-link.is-active { color:var(--ink); }
-        .dark .app-nav .app-link.is-active::before { background:var(--night-2); }
 
-        .app-help { margin:0 16px 16px; padding:14px; border-radius:18px; flex-shrink:0; background:var(--night-2); }
-        .app-help b { display:block; font-size:13.5px; }
-        .app-help p { margin:3px 0 10px; font-size:11.5px; line-height:1.45; color:rgba(255,255,255,.7); }
-        .app-help a { display:flex; align-items:center; justify-content:center; gap:7px; height:36px; margin-top:6px; border-radius:999px;
-            font-size:12px; font-weight:700; text-decoration:none; transition:filter .2s, transform .15s; }
-        .app-help a:hover { filter:brightness(1.08); }
+        .app-help { display:grid; gap:8px; margin:0 16px 16px; padding-top:14px; border-top:1px solid var(--line); flex-shrink:0; }
+        .app-help a { display:flex; align-items:center; justify-content:center; gap:8px; height:42px; border-radius:999px;
+            font-size:13px; font-weight:700; text-decoration:none; transition:filter .2s, transform .15s; }
+        .app-help a:hover { filter:brightness(1.05); }
         .app-help a:active { transform:scale(.97); }
-        .app-help .app-help-main { background:rgba(255,255,255,.1); color:#fff; }
         .app-help .app-help-green { background:#25d366; color:#06371a; }
-        .app-help svg { width:15px; height:15px; }
+        .app-help svg { width:16px; height:16px; }
 
         .app-scrim { position:fixed; inset:0; z-index:55; background:rgba(8,12,28,.5); backdrop-filter:blur(3px); opacity:0; pointer-events:none; transition:opacity .3s; }
         .app-scrim.is-open { opacity:1; pointer-events:auto; }
@@ -114,49 +113,68 @@
 
         /* ── main column ── */
         .app-main { display:flex; flex-direction:column; flex:1; min-width:0; overflow:hidden; }
-        .app-top { display:flex; align-items:center; gap:8px; height:64px; padding:0 14px; flex-shrink:0; background:var(--surface); border-bottom:1px solid var(--line); }
+        .app-top { display:flex; align-items:center; gap:8px; height:68px; padding:0 14px; flex-shrink:0; background:var(--surface); border-bottom:1px solid var(--line); }
         @media (min-width:640px)  { .app-top { padding:0 22px; gap:10px; } }
         @media (min-width:1024px) { .app-top { height:72px; padding:0 30px; } }
         .app-title { flex:1; min-width:0; }
         .app-title h1 { margin:0; font-size:18px; font-weight:800; letter-spacing:-.025em; color:var(--ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
         .app-title p { margin:1px 0 0; font-size:12px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-        @media (max-width:639px) { .app-title p { display:none; } }
+        .app-top > .app-brand { flex:1; }
+        .app-heading { margin:2px 0 16px; font-size:23px; font-weight:800; letter-spacing:-.03em; line-height:1.2; color:var(--ink); }
 
-        .app-search { display:none; align-items:center; gap:10px; width:250px; height:42px; padding:0 14px; border:1px solid transparent; border-radius:999px; background:var(--bg);
-            transition:border-color .2s, box-shadow .2s, width .3s var(--ease); }
-        .app-search:focus-within { border-color:var(--blue); box-shadow:0 0 0 4px var(--blue-t); width:290px; background:var(--surface); }
-        .app-search input { flex:1; min-width:0; border:0; outline:0; background:transparent; padding:0; font-size:13px; color:var(--ink); box-shadow:none !important; }
-        .app-search input::placeholder { color:var(--muted); }
-        @media (min-width:1280px) { .app-search { display:flex; } }
+        /* sun / moon */
+        .app-sun { display:none; }
+        .dark .app-sun { display:block; }
+        .dark .app-moon { display:none; }
+        [data-theme-toggle]:active svg { transform:rotate(40deg); }
+        [data-theme-toggle] svg { transition:transform .35s var(--ease); }
+
+        /* phone wallet button */
+        .app-round.app-wal { background:var(--mint-t); border-color:color-mix(in srgb, var(--mint) 35%, transparent); color:var(--mint); }
 
         /* balance chip: tap to add funds */
-        .app-bal { display:inline-flex; align-items:center; gap:8px; height:40px; padding:0 5px 0 14px; border-radius:999px; background:var(--blue); color:#fff;
-            font-size:13px; font-weight:800; font-variant-numeric:tabular-nums; text-decoration:none; white-space:nowrap; flex-shrink:0; transition:background .2s; }
-        .app-bal:hover { background:var(--blue-2); }
-        .app-bal i { display:grid; place-items:center; width:30px; height:30px; border-radius:999px; background:rgba(255,255,255,.22); font-style:normal; }
+        .app-bal { display:inline-flex; align-items:center; gap:9px; height:42px; padding:0 6px 0 15px; border:1px solid color-mix(in srgb, var(--mint) 35%, transparent); border-radius:999px; background:var(--mint-t); color:var(--mint);
+            font-size:13px; font-weight:800; font-variant-numeric:tabular-nums; text-decoration:none; white-space:nowrap; flex-shrink:0; transition:border-color .2s; }
+        .app-bal:hover { border-color:var(--mint); }
+        .app-bal i { display:grid; place-items:center; width:30px; height:30px; border-radius:999px; background:var(--blue); color:#fff; font-style:normal; }
         .app-bal svg { width:15px; height:15px; }
-        @media (max-width:374px) { .app-bal { padding:0 12px; } .app-bal i { display:none; } }
 
-        .app-bell b { position:absolute; top:9px; right:10px; width:8px; height:8px; border-radius:999px; background:var(--coral); box-shadow:0 0 0 2px var(--bg); animation:app-pulse 2s infinite; }
         .app-account { position:relative; flex-shrink:0; }
         .app-avatar-btn { display:flex; align-items:center; gap:10px; padding:0; border:0; background:transparent; color:var(--ink); cursor:pointer; }
-        .app-avatar { display:grid; place-items:center; width:40px; height:40px; border-radius:999px; flex-shrink:0; background:var(--night); color:#fff; font-size:12.5px; font-weight:800; transition:transform .2s var(--ease); }
-        .dark .app-avatar { background:var(--blue); }
+        .app-avatar { display:grid; place-items:center; width:40px; height:40px; border-radius:999px; flex-shrink:0; background:var(--blue); color:#fff; font-size:12.5px; font-weight:800; transition:transform .2s var(--ease); }
         .app-avatar-btn:active .app-avatar { transform:scale(.92); }
         .app-account-name { text-align:left; line-height:1.25; }
         .app-account-name b { display:block; font-size:13px; }
         .app-account-name small { font-size:11.5px; color:var(--muted); }
-        .app-menu { position:absolute; right:0; top:calc(100% + 10px); z-index:70; width:250px; padding:6px; border:1px solid var(--line); border-radius:20px; background:var(--surface);
-            box-shadow:0 24px 50px -16px rgba(15,23,42,.3); opacity:0; transform:translateY(-6px) scale(.97); transform-origin:top right; pointer-events:none; transition:opacity .18s, transform .24s var(--ease); }
-        .app-menu.is-open { opacity:1; transform:none; pointer-events:auto; }
-        .app-menu-head { display:flex; align-items:center; gap:10px; padding:10px 10px 12px; border-bottom:1px solid var(--line); margin-bottom:6px; }
-        .app-menu-head b { display:block; font-size:13px; }
-        .app-menu-head small { font-size:12px; color:var(--muted); }
-        .app-menu a, .app-menu button { display:flex; align-items:center; gap:10px; width:100%; height:42px; padding:0 10px; border:0; border-radius:12px;
-            background:transparent; color:var(--ink); font-size:13px; font-weight:600; text-decoration:none; cursor:pointer; }
+        .app-burger { transition:background .2s; }
+        .app-burger path { transform-box:view-box; transform-origin:center; transition:transform .3s var(--ease), opacity .2s; }
+        [aria-expanded="true"] .app-burger { background:var(--blue-t); color:var(--accent); }
+        [aria-expanded="true"] .app-burger path:nth-child(1) { transform:translateY(5px) rotate(45deg); }
+        [aria-expanded="true"] .app-burger path:nth-child(2) { opacity:0; }
+        [aria-expanded="true"] .app-burger path:nth-child(3) { transform:translateY(-5px) rotate(-45deg); }
+
+        .app-menu { position:absolute; right:0; top:calc(100% + 12px); z-index:70; width:300px; max-width:calc(100vw - 28px); max-height:calc(100vh - 96px); max-height:calc(100dvh - 96px); overflow-y:auto;
+            padding:8px; border:1px solid var(--line); border-radius:24px; background:var(--surface); visibility:hidden;
+            box-shadow:0 30px 60px -18px rgba(15,23,42,.34); opacity:0; transform:translateY(-8px) scale(.95); transform-origin:top right;
+            transition:opacity .18s, transform .28s var(--ease), visibility .28s; }
+        .app-menu.is-open { opacity:1; transform:none; visibility:visible; }
+        .app-menu.is-open > * { animation:app-rise .32s var(--ease) backwards; }
+        .app-menu.is-open > *:nth-child(2) { animation-delay:.04s; }
+        .app-menu.is-open > *:nth-child(3) { animation-delay:.08s; }
+        .app-menu.is-open > *:nth-child(4) { animation-delay:.12s; }
+        .app-menu-head { padding:12px 12px 14px; }
+        .app-menu-head b, .app-menu-head span { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        .app-menu-head b { font-size:16px; font-weight:700; }
+        .app-menu-head span { margin-top:2px; font-size:13.5px; color:var(--muted); }
+        .app-menu-group { padding:8px 0; border-top:1px solid var(--line); }
+        .app-menu-group p { margin:4px 0 4px; padding:0 12px; font-size:12px; font-weight:700; color:var(--muted); }
+        .app-menu a, .app-menu button { display:flex; align-items:center; gap:14px; width:100%; min-height:46px; padding:0 12px; border:0; border-radius:14px;
+            background:transparent; color:var(--ink); font-size:15px; font-weight:500; text-align:left; text-decoration:none; cursor:pointer; transition:background .2s; }
         .app-menu a:hover, .app-menu button:hover { background:var(--bg); }
-        .app-menu .app-danger { color:#dc2626; }
-        .app-menu .app-danger:hover { background:rgba(220,38,38,.08); }
+        .app-menu svg { width:21px; height:21px; flex-shrink:0; color:var(--accent); }
+        .app-menu a small { margin-left:auto; font-size:13px; font-weight:700; color:var(--mint); font-variant-numeric:tabular-nums; white-space:nowrap; }
+        .app-menu .app-danger { color:var(--accent); font-weight:700; }
+        .app-menu .app-danger:hover { background:var(--blue-t); }
 
         .app-scroll { flex:1; overflow-y:auto; }
         .app-content { max-width:1400px; margin:0 auto; padding:16px 14px calc(var(--tabbar) + 40px + env(safe-area-inset-bottom, 0px)); }
@@ -181,25 +199,24 @@
         .app-foot a { color:inherit; text-decoration:none; margin-left:16px; }
         .app-foot a:hover { color:var(--ink); }
 
-        /* ── phone bottom bar: docked, raised centre button ── */
-        .app-tabs { position:fixed; left:0; right:0; bottom:0; z-index:40; display:grid; grid-template-columns:repeat(5,1fr); align-items:end;
-            height:calc(var(--tabbar) + env(safe-area-inset-bottom, 0px)); padding:0 6px calc(8px + env(safe-area-inset-bottom, 0px));
-            background:var(--surface); border-top:1px solid var(--line); box-shadow:0 -10px 30px -20px rgba(15,23,42,.3); }
+        /* ── phone bottom bar ── */
+        .app-tabs { position:fixed; left:0; right:0; bottom:0; z-index:40; display:grid; grid-template-columns:repeat(5,minmax(0,1fr));
+            height:calc(var(--tabbar) + env(safe-area-inset-bottom, 0px)); padding:8px 6px calc(8px + env(safe-area-inset-bottom, 0px));
+            background:var(--surface); border-top:1px solid var(--line); }
         @media (min-width:1024px) { .app-tabs { display:none; } }
-        .app-tab { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:4px; height:100%;
-            color:var(--muted); text-decoration:none; transition:color .2s; -webkit-tap-highlight-color:transparent; }
-        .app-tab-ico { display:grid; place-items:center; width:52px; height:30px; border-radius:999px; transition:background .25s, transform .25s var(--ease); }
-        .app-tab-ico svg { width:21px; height:21px; }
-        .app-tab-label { font-size:11px; font-weight:700; white-space:nowrap; }
-        .app-tab:active .app-tab-ico { transform:scale(.9); }
-        .app-tab.is-active { color:var(--blue); }
-        .app-tab.is-active .app-tab-ico { background:var(--blue-t); }
-        .app-tab-center .app-tab-ico { position:absolute; left:50%; top:-24px; width:58px; height:58px; margin-left:-29px; border-radius:999px;
-            background:var(--blue); color:#fff; box-shadow:0 0 0 5px var(--surface), 0 14px 24px -10px rgba(59,120,240,.8); }
-        .app-tab-center .app-tab-ico svg { width:25px; height:25px; }
-        .app-tab-center.is-active .app-tab-ico { background:var(--night); }
-        .dark .app-tab-center.is-active .app-tab-ico { background:var(--blue-2); }
-        .app-tab-center:active .app-tab-ico { transform:scale(.92); }
+        .app-tab { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; min-width:0; padding:0; border:0; background:transparent;
+            color:var(--muted); text-decoration:none; cursor:pointer; transition:color .2s; -webkit-tap-highlight-color:transparent; }
+        .app-tab-ico { display:grid; place-items:center; width:60px; max-width:100%; height:34px; border-radius:999px; font-size:23px; line-height:1; transition:background .25s, transform .25s var(--ease); }
+        .app-tab-label { font-size:12px; font-weight:600; white-space:nowrap; }
+        .app-tab:active .app-tab-ico { transform:scale(.86); }
+        .app-tab.is-active { color:var(--accent); }
+        .app-tab.is-active .app-tab-label { font-weight:700; }
+        .app-tab.is-active .app-tab-ico { background:var(--blue-t); animation:app-hop .55s var(--ease) .15s backwards; }
+        .app-tiles { display:grid; grid-template-columns:repeat(2,11px); gap:2px; }
+        .app-tiles i { width:11px; height:11px; border-radius:3.5px; }
+        .app-tiles i:nth-child(1) { background:#f0626b; } .app-tiles i:nth-child(2) { background:#5aa2f5; }
+        .app-tiles i:nth-child(3) { background:#f7b23e; } .app-tiles i:nth-child(4) { background:#54c06a; }
+        .app-tab:focus-visible, .app-link:focus-visible, .app-round:focus-visible, .app-menu a:focus-visible, .app-menu button:focus-visible, .app-avatar-btn:focus-visible { outline:3px solid var(--accent); outline-offset:-2px; }
 
         /* ── impersonation banner ── */
         .app-imp { position:fixed; inset:0 0 auto; z-index:80; display:flex; align-items:center; justify-content:center; gap:12px; padding:8px 16px; background:var(--amber); color:#451a03; font-size:12px; font-weight:700; }
@@ -246,7 +263,7 @@
         .app-cm-later:hover { color:var(--ink); background:var(--bg); }
 
         /* ── progress bar + ripple ── */
-        .app-progress { position:fixed; top:0; left:0; z-index:90; height:3px; width:0; background:linear-gradient(90deg,var(--blue),var(--violet));
+        .app-progress { position:fixed; top:0; left:0; z-index:90; height:3px; width:0; background:linear-gradient(90deg,var(--blue),var(--amber));
             border-radius:0 3px 3px 0; opacity:0; transition:width 1.2s cubic-bezier(.1,.6,.2,1), opacity .2s; }
         .app-leaving .app-progress { opacity:1; width:85%; }
         .app-ripple { position:relative; overflow:hidden; }
@@ -254,8 +271,7 @@
 
         @keyframes app-rise     { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:none; } }
         @keyframes app-slide-in { from { opacity:0; transform:translateX(-10px); } to { opacity:1; transform:none; } }
-        @keyframes app-pulse    { 0%,100% { opacity:1; } 50% { opacity:.4; } }
-        @keyframes app-float    { 0%,100% { transform:translate(0,0); } 50% { transform:translate(-12px,-8px); } }
+        @keyframes app-hop      { 0% { transform:scale(.7); } 55% { transform:translateY(-4px) scale(1.06); } }
         @keyframes app-ripple   { to { transform:scale(2.6); opacity:0; } }
         @keyframes app-wa-in    { from { opacity:0; transform:translateY(20px) scale(.8); } to { opacity:1; transform:none; } }
         @media (prefers-reduced-motion: reduce) {
@@ -272,17 +288,16 @@
             .app-round, .app-avatar { width:36px; height:36px; }
             .app-title h1 { font-size:16px; }
             .app-content { padding-left:10px; padding-right:10px; }
-            .app-tab-label { font-size:10px; }
-            .app-tab-ico { width:44px; }
-            .app-tab-center .app-tab-ico { width:52px; height:52px; margin-left:-26px; top:-20px; }
+            .app-brand-mark { width:36px; height:36px; }
+            .app-brand b { font-size:18px; }
+            .app-tab-label { font-size:11px; }
+            .app-tab-ico { width:50px; }
         }
         @media (min-width:1024px) and (max-width:1199px) { .app-side { width:240px; } }
         @media (min-width:1600px) { .app-content { max-width:1500px; padding:30px 38px 48px; } .app-side { width:290px; } }
         @media (max-height:500px) and (max-width:1023px) {
             :root { --tabbar:54px; }
             .app-tab-label { display:none; }
-            .app-tab { justify-content:center; }
-            .app-tab-center .app-tab-ico { width:46px; height:46px; margin-left:-23px; top:-14px; }
         }
     </style>
 
@@ -292,25 +307,34 @@
 <body class="app-body font-sans antialiased">
 
 @php
-    $navItems = [
-        ['label' => __('Overview'),        'route' => 'dashboard',          'icon' => 'home',   'c' => 'var(--blue)'],
-        ['label' => __('Virtual numbers'), 'route' => 'numbers.index',      'icon' => 'hash',   'c' => 'var(--green)'],
-        ['label' => __('Logs store'),      'route' => 'logs.index',         'icon' => 'bag',    'c' => 'var(--pink)'],
-        ['label' => __('Add funds'),       'route' => 'wallet.index',       'icon' => 'wallet', 'c' => 'var(--coral)'],
-        ['label' => __('Transactions'),    'route' => 'transactions.index', 'icon' => 'swap',   'c' => 'var(--violet)'],
-        ['label' => __('Orders'),          'route' => 'orders.index',       'icon' => 'box',    'c' => 'var(--amber)'],
-        ['label' => __('Affiliates'),      'route' => 'affiliates.index',   'icon' => 'users',  'c' => 'var(--pink)'],
-        ['label' => __('Support'),         'route' => 'support.index',      'icon' => 'help',   'c' => 'var(--green)'],
-        ['label' => __('Settings'),        'route' => 'settings.index',     'icon' => 'cog',    'c' => 'var(--muted)'],
+    $navGroups = [
+        __('Menu') => [
+            ['label' => __('Overview'),        'route' => 'dashboard',          'icon' => 'home'],
+            ['label' => __('Virtual numbers'), 'route' => 'numbers.index',      'icon' => 'hash'],
+            ['label' => __('Logs store'),      'route' => 'logs.index',         'icon' => 'bag'],
+        ],
+        __('Account') => [
+            ['label' => __('Orders'),          'route' => 'orders.index',       'icon' => 'box'],
+            ['label' => __('Add funds'),       'route' => 'wallet.index',       'icon' => 'wallet'],
+            ['label' => __('Transactions'),    'route' => 'transactions.index', 'icon' => 'swap'],
+            ['label' => __('Affiliates'),      'route' => 'affiliates.index',   'icon' => 'users'],
+            ['label' => __('Settings'),        'route' => 'settings.index',     'icon' => 'cog'],
+        ],
+        __('Help') => [
+            ['label' => __('Support'),         'route' => 'support.index',      'icon' => 'chat'],
+        ],
     ];
 
+    // Phone bottom bar. "More" is added after these and opens the full menu.
     $bottomNav = [
-        ['label' => __('Home'),     'route' => 'dashboard',     'icon' => 'home'],
-        ['label' => __('Numbers'),  'route' => 'numbers.index', 'icon' => 'apps'],
-        ['label' => __('Buy Logs'), 'route' => 'logs.index',    'icon' => 'bag', 'center' => true],
-        ['label' => __('Orders'),   'route' => 'orders.index',  'icon' => 'box'],
-        ['label' => __('Wallet'),   'route' => 'wallet.index',  'icon' => 'wallet'],
+        ['label' => __('Home'),     'route' => 'dashboard',     'emoji' => '🏠'],
+        ['label' => __('Numbers'),  'route' => 'numbers.index', 'emoji' => '📱'],
+        ['label' => __('Buy Logs'), 'route' => 'logs.index',    'emoji' => '🛍️'],
+        ['label' => __('Orders'),   'route' => 'orders.index',  'emoji' => '📋'],
     ];
+
+    // orders.index -> orders.*, so detail pages keep their tab highlighted.
+    $isOn = fn (string $route) => request()->routeIs($route, Str::beforeLast($route, '.index') . '.*');
 
     $icons = [
         'home'   => '<path d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5H15v-5.5a3 3 0 0 0-6 0v5.5H5.5A1.5 1.5 0 0 1 4 19z"/>',
@@ -320,10 +344,11 @@
         'swap'   => '<path d="M7 4 3 8l4 4"/><path d="M3 8h13"/><path d="m17 20 4-4-4-4"/><path d="M21 16H8"/>',
         'box'    => '<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/>',
         'users'  => '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 20a5.5 5.5 0 0 1 11 0"/><path d="M16 5.2a3.2 3.2 0 0 1 0 6M18.5 20a5.5 5.5 0 0 0-3-4.9"/>',
-        'help'   => '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.5 1.5c0 1.5-2 2-2 3M12 17h.01"/>',
+        'chat'   => '<path d="M21 12a8.5 8.5 0 0 1-12.6 7.4L3.5 21l1.500-4.900A8.5 8.5 0 1 1 21 12Z"/>',
+        'user'   => '<circle cx="12" cy="8" r="4"/><path d="M4.500 20.500a7.500 7.500 0 0 1 15 0"/>',
+        'logout' => '<path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"/><path d="m15.500 16.500 4.500-4.500-4.500-4.500M20 12H9.500"/>',
         'cog'    => '<circle cx="12" cy="12" r="3.2"/><path d="M12 3v2.2M12 18.8V21M21 12h-2.2M5.2 12H3M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6M18.4 18.4l-1.6-1.6M7.2 7.2 5.6 5.6"/>',
-        'apps'   => '<rect x="4" y="4" width="6.5" height="6.5" rx="2.2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2.2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2.2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2.2"/>',
-        'menu'   => '<path d="M4 7h16M4 12h16M4 17h16"/>',
+        'menu'   => '<path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/>',
     ];
 
     $svg = fn (string $name) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . ($icons[$name] ?? $icons['cog']) . '</svg>';
@@ -342,6 +367,8 @@
     $groupLabel = __('Join our community');
 
     $balanceText = config('services.numbers.currency.symbol', '₦') . number_format((float) ($user->wallet_balance ?? 0), 2);
+    $homeUrl     = Route::has('dashboard') ? route('dashboard') : url('/');
+    $link        = fn (string $route) => Route::has($route) ? route($route) : '#';
     $walletUrl   = Route::has('wallet.index') ? route('wallet.index') : '#';
 @endphp
 
@@ -365,43 +392,42 @@
     {{-- ───────────────── Sidebar ───────────────── --}}
     <aside id="sidebar" class="app-side" aria-label="{{ __('Navigation') }}">
         <div class="app-side-top">
-            @include('partials.logo', ['size' => 'md'])
+            <a href="{{ $homeUrl }}" class="app-brand">
+                <span class="app-brand-mark"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 16.5v-2M9 16.5v-5M13 16.5v-8" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="18" cy="6.5" r="3.4" fill="currentColor"/><path d="m16.7 6.5 1 1 1.6-1.9" stroke="#D91F2C" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+                <b>{{ config('app.name', 'Tavinzos') }}</b>
+            </a>
             <button type="button" class="app-round app-ripple app-mobile-only" data-close-sidebar aria-label="{{ __('Close navigation') }}">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
             </button>
         </div>
 
         <a href="{{ $walletUrl }}" class="app-wallet" aria-label="{{ __('Wallet balance') }} · {{ __('Add funds') }}">
-            <span class="app-wallet-top">
-                <span class="app-chip" aria-hidden="true"></span>
-                <span class="app-wallet-plus" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>
+            <span class="app-wallet-text">
+                <small>{{ __('Wallet balance') }}</small>
+                <span class="app-wallet-amt" style="display:block" data-wallet-balance data-count-up>{{ $balanceText }}</span>
             </span>
-            <small>{{ __('Wallet balance') }}</small>
-            <div class="app-wallet-amt" data-wallet-balance data-count-up>{{ $balanceText }}</div>
+            <span class="app-wallet-plus" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>
         </a>
 
         <nav class="app-nav" id="app-nav">
             <span class="app-glider" aria-hidden="true"></span>
-            <p class="app-nav-head">{{ __('Menu') }}</p>
-            @foreach ($navItems as $i => $item)
-                @php
-                    $exists = Route::has($item['route']);
-                    $active = $exists && request()->routeIs($item['route'] . '*');
-                @endphp
-                <a href="{{ $exists ? route($item['route']) : '#' }}" data-nav
-                   class="app-link {{ $active ? 'is-active' : '' }}" style="--i: {{ $i }}; --c: {{ $item['c'] }}"
-                   @if ($active) aria-current="page" @endif>
-                    <span class="app-link-ico">{!! $svg($item['icon']) !!}</span>
-                    <span class="app-link-text">{{ $item['label'] }}</span>
-                </a>
+            @php $n = 0; @endphp
+            @foreach ($navGroups as $heading => $items)
+                <p class="app-nav-head">{{ $heading }}</p>
+                @foreach ($items as $item)
+                    @php $active = $isOn($item['route']); @endphp
+                    <a href="{{ $link($item['route']) }}" data-nav
+                       class="app-link {{ $active ? 'is-active' : '' }}" style="--i: {{ $n++ }}"
+                       @if ($active) aria-current="page" @endif>
+                        <span class="app-link-ico">{!! $svg($item['icon']) !!}</span>
+                        <span class="app-link-text">{{ $item['label'] }}</span>
+                    </a>
+                @endforeach
             @endforeach
         </nav>
 
         <div class="app-help">
-            <b>{{ __('Need help?') }}</b>
-            <p>{{ __('Questions about an order or a code that didn’t arrive? We reply fast.') }}</p>
             <a href="{{ $groupUrl }}" target="_blank" rel="noopener" class="app-help-green"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.5 14.4c-.3-.1-1.8-.9-2-1-.3-.1-.5-.1-.7.1-.2.3-.8 1-.9 1.2-.2.2-.3.2-.6.1-.3-.1-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.7-2-.2-.3 0-.5.1-.6l.4-.5c.2-.2.2-.3.3-.5.1-.2 0-.4 0-.5-.1-.1-.7-1.6-.9-2.2-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.1.2 2.1 3.2 5.1 4.5 2.5 1 3 .8 3.5.8.6-.1 1.8-.7 2-1.4.2-.7.2-1.3.2-1.4-.1-.2-.3-.3-.6-.4ZM12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2c-1.5 0-3-.4-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Z"/></svg> {{ $groupLabel }}</a>
-            <a href="{{ Route::has('support.index') ? route('support.index') : '#' }}" class="app-help-main">{{ __('Contact support') }}</a>
         </div>
     </aside>
 
@@ -409,81 +435,73 @@
     <div class="app-main">
 
         <header class="app-top">
-            <button type="button" class="app-round app-ripple app-mobile-only" data-open-sidebar aria-label="{{ __('Open navigation') }}">
-                {!! $svg('menu') !!}
-            </button>
+            <a href="{{ $homeUrl }}" class="app-brand app-mobile-only">
+                <span class="app-brand-mark"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 16.5v-2M9 16.5v-5M13 16.5v-8" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="18" cy="6.5" r="3.4" fill="currentColor"/><path d="m16.7 6.5 1 1 1.6-1.9" stroke="#D91F2C" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+                <b>{{ config('app.name', 'Tavinzos') }}</b>
+            </a>
 
-            <div class="app-title">
+            <div class="app-title app-desktop-only">
                 <h1>@hasSection('title')@yield('title')@else{{ __('Overview') }}@endif</h1>
                 <p>{{ $greeting }}, {{ $firstName }} · {{ now()->translatedFormat('l, j F') }}</p>
             </div>
 
-            <form action="#" method="GET" class="app-search" role="search">
-                <label for="global-search" class="sr-only">{{ __('Search') }}</label>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="color:var(--muted)" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
-                <input id="global-search" name="q" type="search" placeholder="{{ __('Search service or order ID') }}">
-            </form>
+            <button type="button" class="app-round app-ripple" data-theme-toggle aria-label="{{ __('Toggle dark mode') }}">
+                <svg class="app-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z"/></svg>
+                <svg class="app-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M21.5 12h-2M4.5 12h-2M18.4 5.6l-1.4 1.4M7 17l-1.4 1.4M18.4 18.4 17 17M7 7 5.6 5.6"/></svg>
+            </button>
 
-            <a href="{{ $walletUrl }}" class="app-bal" aria-label="{{ __('Wallet balance') }} · {{ __('Add funds') }}">
+            {{-- Wallet: round button on phones, balance chip on computers --}}
+            <a href="{{ $walletUrl }}" class="app-round app-ripple app-wal app-mobile-only" aria-label="{{ __('Add funds') }}">{!! $svg('wallet') !!}</a>
+            <a href="{{ $walletUrl }}" class="app-bal app-desktop-only" aria-label="{{ __('Wallet balance') }} · {{ __('Add funds') }}">
                 <span data-wallet-balance>{{ $balanceText }}</span>
                 <i aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></i>
             </a>
 
-            <button type="button" class="app-round app-ripple app-desktop-only" data-theme-toggle aria-label="{{ __('Toggle dark mode') }}">
-                <svg class="dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z"/></svg>
-                <svg class="hidden dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M21.5 12h-2M4.5 12h-2M18.4 5.6l-1.4 1.4M7 17l-1.4 1.4M18.4 18.4 17 17M7 7 5.6 5.6"/></svg>
-            </button>
-
-            <a href="#" class="app-round app-ripple app-bell" aria-label="{{ __('Notifications') }}">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6Z"/><path d="M10.5 20a2 2 0 0 0 3 0"/></svg>
-                <b></b>
-            </a>
             <div class="app-account" id="account-menu">
-                <button type="button" class="app-avatar-btn" data-menu-button aria-expanded="false" aria-haspopup="true" aria-label="{{ __('Account') }}">
-                    <span class="app-avatar">{{ $initials }}</span>
+                <button type="button" class="app-avatar-btn" data-menu-button aria-expanded="false" aria-controls="account-panel" aria-label="{{ __('Account menu') }}">
+                    <span class="app-round app-burger app-mobile-only">{!! $svg('menu') !!}</span>
+                    <span class="app-avatar app-desktop-only">{{ $initials }}</span>
                     <span class="app-account-name app-desktop-only">
                         <b>{{ $userName }}</b>
                         <small>{{ __('Member') }}</small>
                     </span>
                 </button>
 
-                <div class="app-menu" data-menu-panel>
+                <div class="app-menu" id="account-panel" data-menu-panel>
                     <div class="app-menu-head">
-                        <span class="app-avatar" style="width:34px;height:34px;font-size:11px">{{ $initials }}</span>
-                        <div style="min-width:0">
-                            <b>{{ $userName }}</b>
-                            <small data-wallet-balance>{{ $balanceText }}</small>
-                        </div>
+                        <b>{{ $userName }}</b>
+                        <span>{{ $user->email ?? '' }}</span>
                     </div>
-                    <a href="{{ Route::has('profile.edit') ? route('profile.edit') : '#' }}">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
-                        {{ __('Profile') }}
-                    </a>
-                    <a href="{{ $walletUrl }}">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18"/></svg>
-                        {{ __('Add funds') }}
-                    </a>
-                    <a href="{{ $groupUrl }}" target="_blank" rel="noopener">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 20a5.5 5.5 0 0 1 11 0M16 5.2a3.2 3.2 0 0 1 0 6M18.5 20a5.5 5.5 0 0 0-3-4.9"/></svg>
-                        {{ __('Join our community') }}
-                    </a>
-                    <button type="button" data-theme-toggle class="app-mobile-only">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z"/></svg>
-                        {{ __('Dark mode') }}
-                    </button>
-                    <form method="POST" action="{{ Route::has('logout') ? route('logout') : '#' }}">
-                        @csrf
-                        <button type="submit" class="app-danger">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="m10 17-5-5 5-5"/><path d="M15 12H5"/></svg>
-                            {{ __('Log out') }}
-                        </button>
-                    </form>
+                    <div class="app-menu-group">
+                        <p>{{ __('Account') }}</p>
+                        <a href="{{ $link('profile.edit') }}">{!! $svg('user') !!} {{ __('Profile & settings') }}</a>
+                        <a href="{{ $link('orders.index') }}">{!! $svg('box') !!} {{ __('My orders') }}</a>
+                        <a href="{{ $walletUrl }}">{!! $svg('wallet') !!} {{ __('Wallet') }} <small data-wallet-balance>{{ $balanceText }}</small></a>
+                    </div>
+                    <div class="app-menu-group">
+                        <p>{{ __('Help') }}</p>
+                        <a href="{{ $link('support.index') }}">{!! $svg('chat') !!} {{ __('Support') }}</a>
+                        <a href="{{ $groupUrl }}" target="_blank" rel="noopener">{!! $svg('users') !!} {{ __('Join our community') }}</a>
+                    </div>
+                    <div class="app-menu-group" style="padding-bottom:0">
+                        <form method="POST" action="{{ $link('logout') }}">
+                            @csrf
+                            <button type="submit" class="app-danger">{!! $svg('logout') !!} {{ __('Log out') }}</button>
+                        </form>
+                    </div>
                 </div>
             </div>
         </header>
 
         <main class="app-scroll scroll-y" id="app-scroll">
             <div class="app-content app-page">
+                {{-- Phones show the logo in the top bar, so the page title goes here --}}
+                @if (! request()->routeIs('dashboard'))
+                    @hasSection('title')
+                        <h1 class="app-heading app-mobile-only">@yield('title')</h1>
+                    @endif
+                @endif
+
                 @hasSection('header')
                     <div class="app-page-head">@yield('header')</div>
                 @endif
@@ -507,21 +525,24 @@
             </div>
         </main>
 
-        {{-- ═══════════ Phone bottom bar: docked, raised centre button ═══════════ --}}
+        {{-- ═══════════ Phone bottom bar ═══════════ --}}
         <nav class="app-tabs" aria-label="{{ __('Primary') }}">
+            @php $inBar = false; @endphp
             @foreach ($bottomNav as $item)
                 @php
-                    $exists = Route::has($item['route']);
-                    $active = $exists && request()->routeIs($item['route'] . '*');
-                    $center = ! empty($item['center']);
+                    $active = $isOn($item['route']);
+                    $inBar  = $inBar || $active;
                 @endphp
-                <a href="{{ $exists ? route($item['route']) : '#' }}" data-nav
-                   class="app-tab {{ $center ? 'app-tab-center' : 'app-ripple' }} {{ $active ? 'is-active' : '' }}"
+                <a href="{{ $link($item['route']) }}" data-nav class="app-tab {{ $active ? 'is-active' : '' }}"
                    @if ($active) aria-current="page" @endif>
-                    <span class="app-tab-ico">{!! $svg($item['icon']) !!}</span>
+                    <span class="app-tab-ico" aria-hidden="true">{{ $item['emoji'] }}</span>
                     <span class="app-tab-label">{{ $item['label'] }}</span>
                 </a>
             @endforeach
+            <button type="button" class="app-tab {{ $inBar ? '' : 'is-active' }}" data-open-sidebar aria-controls="sidebar">
+                <span class="app-tab-ico" aria-hidden="true"><span class="app-tiles"><i></i><i></i><i></i><i></i></span></span>
+                <span class="app-tab-label">{{ __('More') }}</span>
+            </button>
         </nav>
     </div>
 </div>
@@ -568,10 +589,6 @@
     document.addEventListener('click', function (e) { if (!menu.contains(e.target)) setMenu(false); });
     document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape') { setMenu(false); closeSidebar(); }
-        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-            var s = document.getElementById('global-search');
-            if (s && s.offsetParent) { e.preventDefault(); s.focus(); }
-        }
     });
 
     /* Sidebar highlight glides between items, rests on the current page */
