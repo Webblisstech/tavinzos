@@ -17,6 +17,7 @@ use App\Http\Controllers\Admin\LogCategoryController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\LogStoreController;
 use App\Http\Controllers\AffiliateController;
+use App\Http\Controllers\FoodController;
 use App\Http\Controllers\WalletController;
 use App\Http\Controllers\Auth\EmailCodeController;
 use App\Http\Controllers\Auth\GoogleController;
@@ -119,7 +120,11 @@ Route::prefix('tracking')->name('tracking.')->group(function () {
         Route::post('/purchase', [TelegramController::class, 'purchase'])->middleware('throttle:15,1')->name('purchase');
         Route::get('/orders/{ref}', [TelegramController::class, 'status'])->name('status');
     });
-
+Route::prefix('food')->name('food.')->group(function () {
+    Route::get('/', [FoodController::class, 'index'])->name('index');
+    Route::get('/{brand}', [FoodController::class, 'create'])->name('create');
+    Route::post('/{brand}/generate', [FoodController::class, 'generate'])->name('generate');
+});
     Route::prefix('orders')->name('orders.')->group(function () {
         Route::get('/', [OrderController::class, 'index'])->name('index');
         Route::get('/{ref}', [OrderController::class, 'show'])->name('show');
