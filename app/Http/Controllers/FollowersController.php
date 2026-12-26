@@ -294,22 +294,21 @@ class FollowersController extends Controller
 
     private function present(object $o): array
     {
-        $done = $o->remains === null ? null : max(0, (int) $o->quantity - (int) $o->remains);
-
         return [
             'ref'      => $o->reference,
             'name'     => $o->product_name,
             'platform' => $o->platform,
             'goal'     => $o->goal,
             'link'     => (string) preg_replace('~^https?://(www\.)?~i', '', $o->link),
-            'quantity' => (int) $o->quantity,
-            'percent'  => $o->status === 'delivered' ? 100 : ($done === null ? 0 : (int) floor($done / max(1, (int) $o->quantity) * 100)),
             'total'    => $this->cash((float) $o->total),
             'refunded' => (float) $o->refunded > 0 ? $this->cash((float) $o->refunded) : null,
             'status'   => $o->status,
             'open'     => in_array($o->status, ['new', 'sending', 'processing'], true),
+            'url'      => $o->link,
             'at'       => \Illuminate\Support\Carbon::parse($o->created_at)->diffForHumans(),
-        ];
+            'when'     => \Illuminate\Support\Carbon::parse($o->created_at)->format('j M Y, H:i'),
+            'checked'  => \Illuminate\Support\Carbon::parse($o->updated_at)->diffForHumans(),
+        ] + GrowShop::progress($o);
     }
 
     /** Our own words only: the provider's message stays in the database for you. */

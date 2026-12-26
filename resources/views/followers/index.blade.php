@@ -119,7 +119,8 @@
     .gr-side { min-width:0; scroll-margin-top:12px; }
     .gr .gr-h { margin:0 0 8px; font-size:13.5px; font-weight:700; letter-spacing:-.01em; }
     .gr-list { overflow:hidden; border:1px solid var(--line); border-radius:20px; background:var(--surface); }
-    .gr-row { display:flex; align-items:center; gap:11px; padding:10px 13px; }
+    .gr-row { display:flex; align-items:center; gap:11px; width:100%; min-width:0; padding:11px 13px; border:0; background:transparent; color:var(--ink); font-family:inherit; text-align:left; cursor:pointer; -webkit-tap-highlight-color:transparent; transition:background .2s; }
+    .gr-row:active { background:var(--bg); }
     .gr-row + .gr-row { border-top:1px solid var(--line); }
     .gr-row-ico { display:grid; place-items:center; width:36px; height:36px; flex-shrink:0; border-radius:50%; background:var(--bg); color:var(--accent); }
     .gr-row-main { flex:1; min-width:0; }
@@ -128,6 +129,52 @@
     .gr-row-main small { margin-top:1px; font-size:11.5px; color:var(--muted); }
     .gr-row-end { flex-shrink:0; text-align:right; font-size:12.5px; font-weight:700; }
     .gr-line { display:block; height:4px; margin-top:6px; border-radius:4px; background:var(--bg); overflow:hidden; }
+    .gr-row-main .gr-far { margin-top:4px; font-weight:600; color:var(--ink); }
+    .gr-far:empty { display:none !important; }
+
+    /* One order */
+    .gro { position:fixed; inset:auto 0 0; width:100%; max-width:none; max-height:90vh; max-height:90dvh; margin:0; padding:9px 16px calc(16px + env(safe-area-inset-bottom, 0px)); border:0; border-radius:26px 26px 0 0; overflow-y:auto; overscroll-behavior:contain; background:var(--surface); color:var(--ink); }
+    .gro, .gro * { box-sizing:border-box; }
+    .gro [hidden] { display:none !important; }
+    .gro::before { content:""; display:block; width:44px; height:5px; margin:0 auto 10px; border-radius:5px; background:var(--line); }
+    .gro::backdrop { background:rgba(8,8,12,.55); }
+    .gro[open] { animation:gro-up .36s var(--ease); }
+    @keyframes gro-up { from { transform:translateY(100%); } }
+    @keyframes gro-in { from { opacity:0; transform:translateY(12px); } }
+    @media (min-width:640px) { .gro { inset:0; width:400px; height:max-content; margin:auto; padding-top:16px; border-radius:26px; } .gro::before { display:none; } .gro[open] { animation-name:gro-in; } }
+    @media (prefers-reduced-motion: reduce) { .gro, .gro * { animation:none !important; transition:none !important; } }
+    .gro button { font-family:inherit; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+    .gro-top { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:11px; }
+    .gro h2 { min-width:0; margin:0; outline:0; font-size:15px; font-weight:800; letter-spacing:-.02em; line-height:1.35; }
+    .gro-x, .gro-copy { display:grid; place-items:center; width:36px; height:36px; flex-shrink:0; border:0; border-radius:50%; background:var(--bg); color:var(--ink); }
+    .gro-copy { width:34px; height:34px; background:var(--surface); color:var(--accent); }
+    .gro-big { padding:14px 15px; border-radius:18px; background:var(--peach); color:var(--brown); }
+    .gro-big p { display:flex; align-items:baseline; justify-content:space-between; gap:10px; margin:0; font-size:12.5px; font-weight:600; }
+    .gro-big p b { font-size:21px; font-weight:800; letter-spacing:-.02em; }
+    .gro-big p span { font-size:14px; font-weight:800; }
+    .gro-bar { height:9px; margin-top:9px; border-radius:9px; background:rgba(120,60,30,.16); overflow:hidden; }
+    .dark .gro-bar { background:rgba(255,255,255,.12); }
+    .gro-bar i { display:block; height:100%; border-radius:inherit; background:var(--mint); transition:width .7s var(--ease); }
+    .gro-three { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:8px; margin:8px 0; }
+    .gro-three div { min-width:0; padding:10px 11px; border-radius:15px; background:var(--bg); }
+    .gro-three b { display:block; overflow:hidden; font-size:15px; font-weight:800; line-height:1.35; text-overflow:ellipsis; white-space:nowrap; }
+    .gro-three small { display:block; font-size:11.5px; line-height:1.35; color:var(--muted); }
+    .gro-way { display:flex; margin:0 0 8px; border:1px solid var(--line); border-radius:15px; }
+    .gro-way div { position:relative; flex:1; min-width:0; padding:9px 11px; }
+    .gro-way div + div { border-left:1px solid var(--line); }
+    .gro-way div + div::before { content:""; position:absolute; left:-4px; top:50%; width:7px; height:7px; margin-top:-4px; border:solid var(--accent); border-width:2px 2px 0 0; background:var(--surface); transform:rotate(45deg); }
+    .gro-way small { display:block; font-size:11.5px; line-height:1.35; color:var(--muted); }
+    .gro-way b { display:block; overflow:hidden; font-size:14.5px; font-weight:800; line-height:1.4; text-overflow:ellipsis; white-space:nowrap; }
+    .gro-note { margin:0 0 8px; padding:10px 14px; border-radius:15px; background:rgba(245,165,36,.14); color:#92560a; font-size:12.5px; font-weight:600; line-height:1.45; }
+    .dark .gro-note { color:#fbbf24; }
+    .gro dl { margin:0; padding:2px 6px 2px 14px; border-radius:16px; background:var(--bg); font-size:12.5px; }
+    .gro dl div { display:flex; align-items:center; justify-content:space-between; gap:14px; min-height:41px; padding:5px 0; }
+    .gro dl div + div { border-top:1px solid var(--line); }
+    .gro dt { flex-shrink:0; color:var(--muted); }
+    .gro dd { display:flex; align-items:center; gap:7px; min-width:0; margin:0; padding-right:8px; font-weight:700; text-align:right; }
+    .gro dd > :first-child { min-width:0; overflow-wrap:anywhere; }
+    .gro dd a { color:var(--accent); }
+    .gro dd .gr-state { margin:0; font-size:12.5px; font-weight:700; }
     .gr-line i { display:block; height:100%; border-radius:inherit; background:var(--mint); transition:width .5s var(--ease); }
     .gr-state { display:block; margin-top:1px; font-size:11.5px; font-weight:600; color:var(--muted); }
     .gr-state[data-s="delivered"] { color:var(--mint); }
@@ -291,14 +338,15 @@
         <h2 class="gr-h">{{ __('Your orders') }}</h2>
         <div class="gr-list">
             @forelse ($orders as $o)
-                <div class="gr-row" @if ($o['open']) data-open="{{ $o['ref'] }}" @endif @if ($loop->index > 4) hidden @endif>
+                <button type="button" class="gr-row" data-ref="{{ $o['ref'] }}" aria-haspopup="dialog" @if ($o['open']) data-open="{{ $o['ref'] }}" @endif @if ($loop->index > 4) hidden @endif>
                     <span class="gr-row-ico">{!! $line($goalIcons[$o['goal']] ?? $goalIcons['views'], 17) !!}</span>
                     <span class="gr-row-main">
                         <b>{{ number_format($o['quantity']) }} {{ __(ucfirst($o['goal'])) }}</b><small>{{ $o['link'] }} · {{ $o['at'] }}</small>
                         @if ($o['open'])<span class="gr-line"><i style="width:{{ max(3, $o['percent']) }}%"></i></span>@endif
+                        <small class="gr-far gr-num"></small>
                     </span>
                     <span class="gr-row-end gr-num">{{ $o['total'] }}<span class="gr-state" data-s="{{ $o['status'] }}"></span></span>
-                </div>
+                </button>
             @empty
                 <p class="gr-none">{{ __('Nothing here yet. Your orders will show up here.') }}</p>
             @endforelse
@@ -308,6 +356,13 @@
         </div>
     </section>
 </div>
+
+{{-- One order: how many are delivered and how many are left --}}
+<dialog class="gro" id="gro" aria-labelledby="gro-title">
+    <div class="gro-top"><h2 id="gro-title" tabindex="-1" autofocus></h2><button type="button" class="gro-x" id="gro-x" aria-label="{{ __('Close') }}">{!! $line('<path d="M6 6l12 12M18 6 6 18"/>', 16) !!}</button></div>
+    <div id="gro-body"></div>
+</dialog>
+<template id="gro-copy">{!! $line('<rect x="9" y="9" width="11" height="11" rx="2.500"/><path d="M5 15h-.500A1.500 1.500 0 0 1 3 13.500v-9A1.500 1.500 0 0 1 4.500 3h9A1.500 1.500 0 0 1 15 4.500V5"/>', 15) !!}</template>
 
 {{-- Every package --}}
 <dialog class="grs" id="grs" aria-labelledby="grs-title">
@@ -355,6 +410,7 @@
 @php
     $grData = [
         'menu' => $menu, 'cats' => $cats, 'balance' => $balance, 'symbol' => $symbol,
+        'orders' => $orders,
         'urls' => ['services' => route('followers.services'), 'buy' => route('followers.purchase'), 'check' => route('followers.check'), 'status' => url('/followers/orders')],
         't' => [
             'goal' => ['followers' => __('Followers'), 'likes' => __('Likes'), 'views' => __('Views'), 'shares' => __('Shares')],
@@ -377,6 +433,10 @@
             'review' => __('We are checking this order'), 'reviewText' => __('We did not get a clear answer yet, so our team is checking it. Please do not order it again.'),
             'net' => __('No connection. Tap to try again; you will not be charged twice.'), 'close' => __('Close'), 'again' => __('Done'),
             'expired' => __('Your session expired. Reload the page and try again.'), 'slow' => __('Too many tries. Please wait a minute.'), 'oops' => __('Something went wrong. Please try again.'),
+            'far' => __(':d delivered · :l left'), 'farDone' => __('All :q delivered'), 'farWait' => __('Waiting for the first update'),
+            'd' => ['delivered' => __('Delivered'), 'left' => __('Left'), 'ordered' => __('Ordered'), 'status' => __('Status'), 'service' => __('Service'), 'link' => __('Link'), 'start' => __('Started at'), 'now' => __('Now, about'), 'goal' => __('Will reach'), 'end' => __('Reached, about'), 'noStart' => __('Not sent yet'), 'paid' => __('Paid'), 'back' => __('Money back'), 'date' => __('Date'), 'checked' => __('Last checked'), 'ref' => __('Reference'), 'copied' => __('Copied')],
+            'waitNote' => __('Your order is in. The count will show here when the service starts sending updates.'),
+            'partNote' => __('The service could not deliver the rest. Your money for the :l that are left was returned.'),
             'st' => ['new' => __('Starting'), 'sending' => __('Starting'), 'processing' => __('In progress'), 'delivered' => __('Delivered'), 'partial' => __('Partly delivered'), 'refunded' => __('Refunded'), 'review' => __('Being checked')],
         ],
     ];
@@ -413,6 +473,65 @@
 
     /* ── Your orders: running ones refresh by themselves ── */
     document.querySelectorAll('.gr-state').forEach(function (n) { n.textContent = t.st[n.dataset.s] || n.dataset.s; });
+    /* How many are delivered and how many are left */
+    var orders = {}, shown = null, one = $('gro');
+    (cfg.orders || []).forEach(function (o) { orders[o.ref] = o; });
+    function far(row, o) {
+        row.querySelector('.gr-far').textContent = o.status === 'delivered' ? fill(t.farDone, { q: num(o.quantity) })
+            : o.status === 'refunded' ? '' : o.done === null ? (o.open ? t.farWait : '') : fill(t.far, { d: num(o.done), l: num(o.left) });
+    }
+    function paintOrder(o) {
+        var known = o.done !== null, out = [], dl = el('dl');
+        $('gro-title').textContent = num(o.quantity) + ' ' + (t.goal[o.goal] || o.goal);
+
+        var big = el('div', 'gro-big'), p = el('p'), bar = el('div', 'gro-bar'), fillUp = el('i');
+        p.append(el('b', 'gr-num', known ? num(o.done) + ' / ' + num(o.quantity) : '– / ' + num(o.quantity)), el('span', 'gr-num', known ? o.percent + '%' : ''));
+        fillUp.style.width = (known && o.done > 0 ? Math.max(2, o.percent) : 0) + '%'; bar.append(fillUp); big.append(p, bar); out.push(big);
+
+        var three = el('div', 'gro-three');
+        [[t.d.delivered, o.done], [t.d.left, o.left], [t.d.ordered, o.quantity]].forEach(function (x) { var c = el('div'); c.append(el('b', 'gr-num', x[1] === null ? '–' : num(x[1])), el('small', null, x[0])); three.append(c); });
+        out.push(three);
+
+        /* The account itself: started at, now, will reach. Worked out from the start count. */
+        if (o.start !== null && o.status !== 'refunded') {
+            var way = el('div', 'gro-way'), add = function (name, n) { var c = el('div'); c.append(el('small', null, name), el('b', 'gr-num', num(n))); way.append(c); };
+            add(t.d.start, o.start);
+            if (known) add(o.open ? t.d.now : t.d.end, o.start + o.done);
+            if (o.open) add(t.d.goal, o.start + o.quantity);
+            out.push(way);
+        }
+        if (o.open && !known) out.push(el('p', 'gro-note', t.waitNote));
+        if (o.status === 'partial' && known) out.push(el('p', 'gro-note', fill(t.partNote, { l: num(o.left) })));
+
+        function line(name, value, copy) {
+            var d = el('div'), dd = el('dd'); dd.append(value instanceof Node ? value : el('span', null, value));
+            if (copy) {
+                var b = el('button', 'gro-copy'); b.type = 'button'; b.setAttribute('aria-label', name + ': copy'); b.append(icon('gro-copy'));
+                b.addEventListener('click', function () { if (navigator.clipboard) navigator.clipboard.writeText(copy).then(function () { dd.firstChild.textContent = t.d.copied; setTimeout(function () { dd.firstChild.textContent = copy; }, 1300); }).catch(function () {}); });
+                dd.style.paddingRight = 0; dd.append(b);
+            }
+            d.append(el('dt', null, name), dd); dl.append(d);
+        }
+        var st = el('span', 'gr-state', t.st[o.status] || o.status); st.dataset.s = o.status; line(t.d.status, st);
+        if (o.start === null && o.open) line(t.d.start, t.d.noStart);
+        line(t.d.service, o.name);
+        if (/^https:\/\//i.test(o.url || '')) { var a = el('a', null, o.link); a.href = o.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; line(t.d.link, a); } else line(t.d.link, o.link);
+        line(t.d.paid, o.total);
+        if (o.refunded) line(t.d.back, o.refunded);
+        line(t.d.date, o.when);
+        if (o.open) line(t.d.checked, o.checked);
+        line(t.d.ref, o.ref, o.ref);
+        out.push(dl); $('gro-body').replaceChildren.apply($('gro-body'), out);
+    }
+    document.body.append(one);
+    $('gro-x').addEventListener('click', function () { one.close(); });
+    one.addEventListener('click', function (e) { if (e.target === one) one.close(); });
+    one.addEventListener('close', function () { shown = null; });
+    document.querySelectorAll('.gr-row[data-ref]').forEach(function (row) {
+        far(row, orders[row.dataset.ref]);
+        row.addEventListener('click', function () { shown = row.dataset.ref; paintOrder(orders[shown]); one.showModal(); one.scrollTop = 0; });
+    });
+
     var rounds = 0;
     function refreshRows() {
         var rows = document.querySelectorAll('.gr-row[data-open]');
@@ -424,6 +543,7 @@
                 var o = r.json.data.order, s = row.querySelector('.gr-state'), bar = row.querySelector('.gr-line i');
                 s.dataset.s = o.status; s.textContent = t.st[o.status] || o.status;
                 if (bar) bar.style.width = Math.max(3, o.percent) + '%';
+                orders[o.ref] = o; far(row, o); if (shown === o.ref) paintOrder(o);
                 if (!o.open) { row.removeAttribute('data-open'); setBalance(r.json.data.balance); }
             }).catch(function () {});
         })).then(function () { setTimeout(refreshRows, 60000); });

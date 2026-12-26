@@ -115,6 +115,19 @@
     .ors-code { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:9px; padding:9px 9px 9px 15px; border-radius:16px; background:var(--mint-t); color:var(--mint); animation:or-pop .4s var(--ease); }
     .ors-code small { display:block; font-size:11.5px; font-weight:600; }
     .ors-code b { display:block; font-size:23px; font-weight:800; letter-spacing:.1em; line-height:1.25; overflow-wrap:anywhere; }
+    .ors-far { margin-bottom:9px; padding:13px 15px; border-radius:16px; background:var(--peach); color:var(--brown); }
+    .ors-far p { display:flex; align-items:baseline; justify-content:space-between; gap:10px; font-size:14px; font-weight:800; }
+    .ors-far p b { font-size:20px; font-weight:800; letter-spacing:-.02em; }
+    .ors-bar { height:9px; margin:8px 0 9px; border-radius:9px; background:rgba(120,60,30,.16); overflow:hidden; }
+    .dark .ors-bar { background:rgba(255,255,255,.12); }
+    .ors-bar i { display:block; height:100%; border-radius:inherit; background:var(--mint); transition:width .7s var(--ease); }
+    .ors-way { display:flex; margin-bottom:9px; border:1px solid var(--line); border-radius:15px; }
+    .ors-way div { position:relative; flex:1; min-width:0; padding:9px 11px; }
+    .ors-way div + div { border-left:1px solid var(--line); }
+    .ors-way div + div::before { content:""; position:absolute; left:-4px; top:50%; width:7px; height:7px; margin-top:-4px; border:solid var(--accent); border-width:2px 2px 0 0; background:var(--surface); transform:rotate(45deg); }
+    .ors-way small { display:block; font-size:11.5px; line-height:1.35; color:var(--muted); }
+    .ors-way b { display:block; overflow:hidden; font-size:14.5px; font-weight:800; line-height:1.4; text-overflow:ellipsis; white-space:nowrap; }
+    .ors-far small { display:block; font-size:12.5px; font-weight:600; line-height:1.4; }
     .ors-wait { margin-bottom:9px !important; padding:11px 14px; border-radius:15px; background:rgba(245,165,36,.14); color:#92560a; font-size:12.5px; font-weight:600; line-height:1.45; }
     .dark .ors-wait { color:#fbbf24; }
     .ors dl { margin:0 0 13px; padding:2px 6px 2px 14px; border-radius:16px; background:var(--bg); font-size:12.5px; }
@@ -178,7 +191,7 @@
 
 @push('scripts')
 @php
-    $orData = ['tab' => $tab, 'orders' => $orders, 'today' => $today, 'logos' => $logos, 'pages' => $pages, 'order' => url('/numbers/order')];
+    $orData = ['tab' => $tab, 'orders' => $orders, 'today' => $today, 'logos' => $logos, 'pages' => $pages, 'order' => url('/numbers/order'), 'grow' => url('/followers/orders')];
 @endphp
 <script>window.ORDERS = {{ \Illuminate\Support\Js::from($orData) }};</script>
 @verbatim
@@ -198,6 +211,7 @@
 
     function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
     function button(cls, text, act) { const b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', act); return b; }
+    const num = (v) => Number(v).toLocaleString('en-US');
     function link(cls, text, url) { const a = el('a', cls, text); a.href = url; return a; }
     function tpl(node) { return document.importNode(node.content, true); }
 
@@ -266,14 +280,14 @@
             if ((lo && o.day < lo) || (to && o.day > to)) return false;
             if (!words) return true;
             const text = [o.title, o.sub, o.country, o.ref, o.code].filter(Boolean).join(' ').toLowerCase();
-            return text.includes(words) || (/^\d{3,}$/.test(bare) && ((o.number || '') + ' ' + (o.code || '')).replace(/[^\d ]/g, '').includes(bare));
+            return text.includes(words) || (/^\d{3,}$/.test(bare) && [o.number, o.code].some((v) => String(v || '').replace(/\D/g, '').includes(bare)));
         });
     }
 
     function row(o, i) {
         const b = button('or-row', null, () => openOrder(o)), text = el('span', 'or-in'), end = el('span', 'or-end');
         b.style.setProperty('--i', Math.min(i, 12));
-        text.append(el('b', null, o.title), el('small', null, o.code ? 'Code ' + o.code : [o.time, o.sub].filter(Boolean).join(' · ')));
+        text.append(el('b', null, o.title), el('small', null, o.code ? 'Code ' + o.code : o.far && o.far.done !== null && o.bucket !== 'closed' && o.far.left > 0 ? num(o.far.done) + ' delivered · ' + num(o.far.left) + ' left' : [o.time, o.sub].filter(Boolean).join(' · ')));
         end.append(el('b', 'or-num', o.amount), pill(o));
         b.append(face(o), text, end);
         return b;
@@ -345,6 +359,7 @@
     function openOrder(o) {
         shown = o; openSheet(o.title, face(o)); paint();
         if (o.kind === 'numbers' && o.bucket === 'active') { clearInterval(poll); poll = setInterval(check, 5000); check(); }
+        if (o.kind === 'followers' && o.bucket === 'active') { clearInterval(poll); poll = setInterval(checkGrow, 60000); checkGrow(); }
     }
 
     function line(name, value, canCopy) {
@@ -360,12 +375,28 @@
             const c = el('div', 'ors-code'), t = el('div'); t.append(el('small', null, 'Your code'), el('b', 'or-num', o.code));
             c.append(t, copyButton(o.code, 'Copy code')); out.push(c);
         } else if (o.kind === 'numbers' && o.bucket === 'active') out.push(el('p', 'ors-wait', 'Waiting for the code. It will show here by itself.'));
+        if (o.far && o.bucket !== 'closed') {
+            const f = o.far, known = f.done !== null, box = el('div', 'ors-far'), p = el('p'), bar = el('div', 'ors-bar'), i = el('i');
+            p.append(el('b', 'or-num', (known ? num(f.done) : '–') + ' / ' + num(f.quantity)), el('span', 'or-num', known ? f.percent + '%' : ''));
+            i.style.width = (known && f.done > 0 ? Math.max(2, f.percent) : 0) + '%'; bar.append(i);
+            box.append(p, bar, el('small', 'or-num', !known ? 'Waiting for the first update from the service.' : f.left ? num(f.done) + ' delivered, ' + num(f.left) + ' left' : 'All ' + num(f.quantity) + ' delivered'));
+            out.push(box);
+            // The account itself, worked out from the count it started with.
+            if (f.start !== null) {
+                const way = el('div', 'ors-way'), open = o.bucket === 'active', add = (name, n) => { const c = el('div'); c.append(el('small', null, name), el('b', 'or-num', num(n))); way.append(c); };
+                add('Started at', f.start);
+                if (known) add(open ? 'Now, about' : 'Reached, about', f.start + f.done);
+                if (open) add('Will reach', f.start + f.quantity);
+                out.push(way);
+            }
+        }
         if (o.error) out.push(el('p', 'ors-bad', o.error));
 
         dl.append(line('Status', pill(o)));
         if (o.number) dl.append(line('Number', o.number, true));
         if (o.kind === 'numbers' && o.country) dl.append(line('Country', o.country));
         if (o.kind !== 'numbers' && o.sub) dl.append(line({ followers: 'Link', telegram: 'Sent to', accounts: 'Quantity', playground: 'Details' }[o.kind], o.sub));
+        if (o.far && o.far.start === null && o.bucket === 'active') dl.append(line('Started at', 'Not sent yet'));
         dl.append(line('Paid', o.amount));
         if (o.returned) dl.append(line('Returned', o.returned));
         dl.append(line('Date', o.when), line('Reference', o.ref, true));
@@ -408,6 +439,20 @@
                 Object.assign(o, { bucket: 'closed', status: 'Cancelled', cancellable: !r.data.refunded, returned: r.data.refunded ? o.amount : null });
                 refresh(o);
             }
+        } catch (e) { /* no network: the next check tries again */ } finally { checking = false; }
+    }
+
+    // Followers: the server asks the service at most once a minute.
+    const GROW = { new: ['active', 'In progress'], sending: ['active', 'In progress'], processing: ['active', 'In progress'], review: ['active', 'Checking'], delivered: ['done', 'Delivered'], partial: ['done', 'Partly delivered'], refunded: ['closed', 'Refunded'] };
+    async function checkGrow() {
+        const o = shown; if (!o || checking || o.kind !== 'followers' || o.bucket !== 'active' || document.hidden) return;
+        checking = true;
+        try {
+            const r = await call(cfg.grow + '/' + encodeURIComponent(o.ref)), n = r.ok && r.data.order;
+            if (!n || !GROW[n.status] || n.quantity === undefined) return;
+            o.far = { quantity: n.quantity, done: n.done, left: n.left, start: n.start, percent: n.percent };
+            [o.bucket, o.status] = GROW[n.status]; if (n.refunded) o.returned = n.refunded;
+            refresh(o);
         } catch (e) { /* no network: the next check tries again */ } finally { checking = false; }
     }
 

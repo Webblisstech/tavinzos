@@ -88,6 +88,7 @@ class OrderController extends Controller
             'amount'   => $this->money((float) $o->total)['formatted'],
             'returned' => (float) $o->refunded > 0 ? $this->money((float) $o->refunded)['formatted'] : null,
             'at'       => $o->created_at,
+            'far'      => method_exists(\App\Support\GrowShop::class, 'progress') ? \App\Support\GrowShop::progress($o) : null,
         ] + $this->state($o->status));
     }
 

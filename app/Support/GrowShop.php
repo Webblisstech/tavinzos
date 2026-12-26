@@ -220,6 +220,35 @@ class GrowShop
         }
     }
 
+    /**
+     * How far an order has gone, for the customer. "done" and "left" are null
+     * until we really know: some services say "0 left" before they have started,
+     * and that must not look like a finished order.
+     *
+     * @return array{quantity:int, done:?int, left:?int, start:?int, percent:int}
+     */
+    public static function progress(object $o): array
+    {
+        $all  = (int) $o->quantity;
+        $left = $o->remains === null ? null : min($all, max(0, (int) $o->remains));
+
+        $done = match ($o->status) {
+            'delivered'             => $all,
+            'refunded'              => 0,
+            'partial'               => $left === null ? null : $all - $left,
+            'processing', 'review'  => $left ? $all - $left : null,
+            default                 => null,
+        };
+
+        return [
+            'quantity' => $all,
+            'done'     => $done,
+            'left'     => $done === null ? null : $all - $done,
+            'start'    => $o->start_count !== null && (int) $o->start_count > 0 ? (int) $o->start_count : null,
+            'percent'  => $done === null ? 0 : (int) floor($done / max(1, $all) * 100),
+        ];
+    }
+
     /** Tidies up orders whose request was cut off by a crash or restart. */
     public static function rescue(): void
     {
