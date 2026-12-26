@@ -40,14 +40,20 @@
     .bnr-row .label { color: #848e9c; flex-shrink: 0; }
     .bnr-row .value { text-align: right; max-width: 58%; word-break: break-all; font-weight: 500; }
     .bnr-row .yellow { color: #f0b90b; }
-    .bnr-actions { margin-top: 32px; text-align: center; }
+    .bnr-actions { margin-top: 32px; text-align: center; display: flex; gap: 10px; justify-content: center; }
     .bnr-actions button {
-        padding: 12px 28px; background: #f0b90b; color: #1e2329;
+        padding: 12px 24px; background: #f0b90b; color: #1e2329;
         border: 0; border-radius: 8px; font-weight: 600; font-size: 14px; cursor: pointer;
+    }
+    .bnr-actions button.secondary { background: #2b3139; color: #eaecef; }
+
+    @media print {
+        .bnr-top, .bnr-actions { display: none !important; }
+        .bnr { min-height: auto; }
     }
 </style>
 
-<div class="bnr">
+<div class="bnr" id="receipt">
     <div class="bnr-top">
         <a href="{{ route('food.index') }}">←</a>
         <h1>Withdrawal Details</h1>
@@ -75,8 +81,24 @@
         <div class="bnr-row"><span class="label">Date</span><span class="value">{{ $date }}</span></div>
 
         <div class="bnr-actions">
-            <button onclick="window.print()">Print / Save</button>
+            <button type="button" onclick="downloadPDF()">Download PDF</button>
+            <button type="button" class="secondary" onclick="window.print()">Print</button>
         </div>
     </div>
 </div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<script>
+function downloadPDF() {
+    var element = document.getElementById('receipt');
+    var opt = {
+        margin: 10,
+        filename: 'binance-withdrawal-{{ $txid }}.pdf',
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: { scale: 2, backgroundColor: '#1e2329' },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+    };
+    html2pdf().set(opt).from(element).save();
+}
+</script>
 @endsection
