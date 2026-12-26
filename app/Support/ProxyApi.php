@@ -20,8 +20,8 @@ class ProxyApi
         'UNAUTHORIZED', 'API_DISABLED',
     ];
 
-    /** Your key or your balance: every customer would fail, so the shop closes for a while. */
-    private const CLOSED = ['UNAUTHORIZED', 'API_DISABLED', 'WRONG_AMOUNT'];
+    /** A key problem: every customer would fail, so the shop closes for a while. */
+    private const CLOSED = ['UNAUTHORIZED', 'API_DISABLED'];
 
     public static function setting(string $key, mixed $default = null): mixed
     {
@@ -121,6 +121,18 @@ class ProxyApi
 
     // ═════════════════════════ Buying ═════════════════════════
 
+    /** Your balance at the provider in US dollars. Null when it cannot be read. */
+    public static function balance(): ?float
+    {
+        try {
+            $res = self::http(12)->get(self::base() . '/v1/balance');
+        } catch (\Throwable) {
+            return null;
+        }
+
+        return $res->successful() && is_numeric($res->json('partnerBalance')) ? (float) $res->json('partnerBalance') : null;
+    }
+
     /**
      * Sends one purchase. $reference is our own order number and the provider
      * never charges twice for the same one.
@@ -184,7 +196,9 @@ class ProxyApi
         if (in_array($error, self::REFUSED, true) && $http < 500) {
             if (in_array($error, self::CLOSED, true)) {
                 Cache::put('proxies:down', 1, 300);
-                Log::critical('Proxies: closed for 5 minutes. CHECK YOUR PROVIDER BALANCE AND API KEY.', ['error' => $error]);
+                Log::critical('Proxies: closed for 5 minutes. CHECK YOUR API KEY.', ['error' => $error]);
+            } elseif ($error === 'WRONG_AMOUNT') {
+                Log::critical('Proxies: refused. YOUR PROVIDER BALANCE IS TOO LOW, please top it up.', ['ref' => $reference]);
             } else {
                 Log::warning('Proxies: refused', ['ref' => $reference, 'error' => $error]);
             }
@@ -205,11 +219,19 @@ class ProxyApi
             return $saved;
         }
 
-        try {
-            $res = self::http(20)->get(self::base() . $path, $query);
-        } catch (\Throwable $e) {
-            Log::warning('Proxies: no reply', ['path' => $path, 'type' => get_class($e)]);
+        // Reading a list is harmless, so a slip on the network gets one more try.
+        for ($try = 1, $res = null; $try <= 2; $try++) {
+            try {
+                $res = self::http(20)->get(self::base() . $path, $query);
+                if ($res->status() < 500) {
+                    break;
+                }
+            } catch (\Throwable $e) {
+                Log::warning('Proxies: no reply', ['path' => $path, 'try' => $try, 'type' => get_class($e)]);
+            }
+        }
 
+        if (! $res) {
             return null;
         }
 

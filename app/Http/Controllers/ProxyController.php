@@ -9,6 +9,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class ProxyController extends Controller
 {
@@ -113,6 +114,14 @@ class ProxyController extends Controller
             // Never charge more than the price the customer saw.
             if ($total > (int) $data['expected']) {
                 return $this->fail(__('The price has just changed. Please check it and try again.'), 'PRICE_CHANGED', 409);
+            }
+
+            // Look at our own balance first, so nobody is charged and then refunded.
+            $have = ProxyApi::balance();
+            if ($have !== null && $have < $what['cost']) {
+                Log::critical('Proxies: an order was turned away. YOUR PROVIDER BALANCE IS TOO LOW, please top it up.', ['have' => $have, 'needed' => $what['cost']]);
+
+                return $this->fail(__('This one is not available right now. You were not charged. Please try again later or choose a smaller one.'), 'LOW_STOCK', 409);
             }
 
             try {
@@ -238,7 +247,7 @@ class ProxyController extends Controller
     private function listed(?array $rows, callable $shape): JsonResponse
     {
         return $rows === null
-            ? $this->fail(__('Could not load this right now. Please try again.'), 'UNAVAILABLE', 503)
+            ? $this->fail(ProxyApi::ready() ? __('Could not load this right now. Please try again.') : __('Proxies are closed for a few minutes. Please try again soon.'), 'UNAVAILABLE', 503)
             : response()->json(['success' => true, 'data' => array_map($shape, $rows)]);
     }
 
