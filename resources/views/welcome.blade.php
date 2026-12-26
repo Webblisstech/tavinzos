@@ -21,7 +21,6 @@
                 return [];
             }
         });
-        $wa     = preg_replace('/\D+/', '', (string) ($set['support.whatsapp'] ?? '')) ?: '2348051531224';
         $group  = trim((string) ($set['support.group'] ?? ''));
         $symbol = (string) ($set['numbers.currency.symbol'] ?? '') ?: '₦';
 
@@ -96,6 +95,8 @@
         body.wl { margin:0; background:var(--page); color:var(--i); font-family:'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif !important; font-size:14px; line-height:1.6; -webkit-font-smoothing:antialiased; overflow-x:hidden; }
         .wl *, .wl *::before, .wl *::after { box-sizing:border-box; }
         .wl :is(h1,h2,h3,p,ol,ul,dl,dd) { margin:0; padding:0; }
+        .wl :where(p) { color:inherit; }
+        .wl :is(h1,h2,h3) { color:inherit !important; }   /* the site's own heading colour must not win on the dark parts */
         .wl :is(ol,ul) { list-style:none; }
         .wl a { color:inherit; text-decoration:none; }
         .wl button { font:inherit; color:inherit; cursor:pointer; -webkit-tap-highlight-color:transparent; }
@@ -126,8 +127,9 @@
         .wl .wl-login { display:flex; align-items:center; min-height:42px; padding:0 14px; font-size:13.5px; font-weight:700; }
 
         /* hero: the logo's rising bars, big */
-        .wl-hero { position:relative; isolation:isolate; display:grid; grid-template-columns:minmax(0,1fr) 420px; gap:20px; overflow:hidden; border-radius:36px; background:var(--night); color:#fff; }
-        .wl-say { align-self:center; padding:64px 0 60px 60px; }
+        .wl-hero { position:relative; isolation:isolate; overflow:hidden; background:var(--night); color:#fff; }
+        .wl-hero .wl-in { display:grid; grid-template-columns:minmax(0,1fr) 420px; gap:20px; }
+        .wl-say { align-self:center; padding:64px 0 60px; }
         .wl-say h1 { max-width:10.5em; font-size:clamp(31px, 4.700vw, 55px); font-weight:800; letter-spacing:-.05em; line-height:1.06; text-wrap:balance; }
         .wl-say > p { max-width:31em; margin-top:18px; color:rgba(255,255,255,.8); font-size:clamp(14px, 1.300vw, 15.5px); }
         .wl-acts { display:flex; flex-wrap:wrap; gap:10px; margin-top:28px; }
@@ -219,35 +221,36 @@
         /* questions */
         .wl-ask { display:grid; grid-template-columns:minmax(0,.8fr) minmax(0,1.200fr); gap:clamp(28px, 6vw, 84px); align-items:start; }
         .wl-ask .wl-btn { margin-top:22px; }
-        .wl a.wl-btn.is-wa { gap:9px; background:#157a3c; color:#fff; } .wl a.wl-btn.is-wa:hover { background:#11652f; }
+        
         .wl-faq details { border-top:1px solid var(--l); } .wl-faq details:last-child { border-bottom:1px solid var(--l); }
         .wl-faq summary { display:flex; align-items:center; justify-content:space-between; gap:16px; min-height:62px; padding:12px 0; list-style:none; cursor:pointer; font-size:15px; font-weight:700; letter-spacing:-.02em; border-radius:8px; }
         .wl-faq summary::-webkit-details-marker { display:none; }
         .wl-faq summary .ico { color:var(--od); transition:rotate .25s var(--e); } .wl-faq details[open] summary .ico { rotate:45deg; }
         .wl-faq details p { max-width:42em; padding:0 40px 20px 0; color:var(--m); }
 
-        .wl-end { position:relative; isolation:isolate; overflow:hidden; display:flex; align-items:center; justify-content:space-between; gap:28px; padding:52px 60px; border-radius:36px; background:#c93f12; color:#fff; }
+        .wl-end { margin-top:clamp(56px, 8vw, 96px); padding:clamp(44px, 6vw, 68px) 0; background:#c93f12; color:#fff; }
+        .wl-end .wl-in { display:flex; align-items:center; justify-content:space-between; gap:28px; }
         .wl-end p { margin-top:8px; color:rgba(255,255,255,.92); } .wl-end .wl-btn { flex:none; }
-        .wl-foot { margin-top:clamp(48px, 7vw, 80px); padding:26px 0 calc(34px + env(safe-area-inset-bottom, 0px)); border-top:1px solid var(--l); color:var(--m); font-size:13px; }
+        .wl-foot { padding:26px 0 calc(34px + env(safe-area-inset-bottom, 0px)); color:var(--m); font-size:13px; }
         .wl-foot .wl-in { display:flex; align-items:center; flex-wrap:wrap; gap:8px 22px; } .wl-foot p { margin-right:auto; } .wl-foot a { display:flex; align-items:center; min-height:40px; font-weight:600; } .wl-foot a:hover { color:var(--od); }
 
         @media (max-width:1099px) {
-            .wl-hero { grid-template-columns:minmax(0,1fr) 370px; } .wl-say { padding-left:40px; } .wl-phone { left:24px; }
+            .wl-hero .wl-in { grid-template-columns:minmax(0,1fr) 370px; } .wl-phone { left:24px; }
             .wl-apps { grid-template-columns:repeat(6, minmax(0,1fr)); gap:20px 10px; }
             .wl-box, .wl-box.is-half { grid-column:span 3; } .wl-box.is-big { grid-column:1 / -1; }
         }
         @media (max-width:899px) {
             .wl-links { display:none; }
-            .wl-hero { grid-template-columns:minmax(0,1fr); gap:0; } .wl-say { padding:44px 36px 0; } .wl-say h1 { max-width:12em; font-size:clamp(30px, 7.200vw, 46px); }
+            .wl-hero .wl-in { grid-template-columns:minmax(0,1fr); gap:0; } .wl-say { padding:44px 0 0; } .wl-say h1 { max-width:12em; font-size:clamp(30px, 7.200vw, 46px); }
             .wl-try { margin-top:30px; }
             .wl-stage { width:370px; max-width:100%; min-height:470px; margin:14px auto 0; } .wl-phone { left:50%; top:26px; margin-left:-146px; } .wl-bar:nth-child(3) { height:470px; } .wl-bar:nth-child(2) { height:350px; } .wl-bar:nth-child(1) { height:220px; } .wl-dot { width:96px; height:96px; right:-40px; top:-14px; }
             .wl-how, .wl-ask { grid-template-columns:minmax(0,1fr); } .wl-wallet { order:2; }
-            .wl-end { flex-direction:column; align-items:flex-start; padding:40px 36px; }
+            .wl-end .wl-in { flex-direction:column; align-items:flex-start; }
         }
         @media (max-width:599px) {
             .wl-in { padding:0 14px; } .wl-nav .wl-in { height:62px; } .wl .wl-login { display:none; }
             .wl-logo { font-size:17px; gap:9px; } .wl-mark { width:34px; height:34px; }
-            .wl-hero { border-radius:28px; } .wl-say { padding:32px 20px 0; } .wl-say > p { margin-top:14px; }
+            .wl-hero .wl-in, .wl-end .wl-in { padding:0 20px; } .wl-say { padding:34px 0 0; } .wl-say > p { margin-top:14px; }
             .wl-acts { margin-top:22px; } .wl-acts .wl-btn { flex:1 1 auto; padding:0 16px; }
             .wl-try { flex-wrap:nowrap; margin:26px -20px 0; padding:4px 20px; overflow-x:auto; scrollbar-width:none; } .wl-try::-webkit-scrollbar { display:none; } .wl-try button { flex:none; }
             .wl-apps { grid-template-columns:repeat(4, minmax(0,1fr)); gap:18px 6px; }
@@ -255,7 +258,7 @@
             .wl-sms { position:static; width:100%; margin:20px 0; } .wl-sms div:nth-child(2) { margin-left:26px; margin-right:0; } .wl-sms div:nth-child(1) { margin-right:26px; }
             .wl-box.is-pic { min-height:330px; } .wl-made { width:62%; }
             .wl-wallet { padding:22px 18px 18px; border-radius:28px; }
-            .wl-end { padding:32px 22px; border-radius:28px; } .wl-end .wl-btn { width:100%; }
+            .wl-end .wl-btn { width:100%; }
             .wl-foot p { width:100%; }
         }
         @media (max-width:359px) { .wl-phone { width:268px; margin-left:-134px; } .wl-say h1 { font-size:27px; } .wl a.wl-btn.is-small { padding:0 14px; } }
@@ -290,8 +293,8 @@
 </header>
 
 <main>
-    <div class="wl-in">
-        <section class="wl-hero">
+    <section class="wl-hero">
+        <div class="wl-in">
             <div class="wl-say">
                 <h1>{{ __('Everything online, from one wallet.') }}</h1>
                 <p>{{ $about }}</p>
@@ -351,8 +354,8 @@
                     @endforeach
                 </div></div>
             </div>
-        </section>
-    </div>
+        </div>
+    </section>
 
     @if ($logos)
         <section class="wl-sec" style="padding-top:clamp(40px,5vw,60px)"><div class="wl-in">
@@ -450,8 +453,7 @@
     <section class="wl-sec" id="questions"><div class="wl-in wl-ask">
         <div>
             <h2 class="wl-h2">{{ __('Questions people ask') }}</h2>
-            <p class="wl-lead">{{ __('Did not find yours? Send us a message on WhatsApp and we will help you.') }}</p>
-            <a class="wl-btn is-wa" href="https://wa.me/{{ $wa }}" target="_blank" rel="noopener">{{ $logo('whatsapp', 19) }}{{ __('Chat on WhatsApp') }}</a>
+            <p class="wl-lead">{{ __('Did not find yours? Tap the chat button in the corner and ask us.') }}</p>
         </div>
         <div class="wl-faq">
             @foreach (array_filter([
@@ -466,11 +468,9 @@
         </div>
     </div></section>
 
-    <section class="wl-sec"><div class="wl-in">
-        <div class="wl-end">
+    <section class="wl-end"><div class="wl-in">
             <div><h2 class="wl-h2">{{ $in ? __('Welcome back') : __('Start with a free account') }}</h2><p>{{ $in ? __('Your wallet and orders are waiting in your dashboard.') : __('Look around first. You pay only when you buy something.') }}</p></div>
             <a href="{{ $main }}" class="wl-btn is-white">{{ $mainText }}</a>
-        </div>
     </div></section>
 </main>
 
@@ -479,8 +479,7 @@
         <p>&copy; {{ date('Y') }} {{ $brand }}</p>
         @if ($in)<a href="{{ route('dashboard') }}">{{ __('Dashboard') }}</a>@else<a href="{{ route('login') }}">{{ __('Log in') }}</a><a href="{{ route('register') }}">{{ __('Sign up') }}</a>@endif
         @if (\Illuminate\Support\Facades\Route::has('support.index'))<a href="{{ route('support.index') }}">{{ __('Support') }}</a>@endif
-        @if (preg_match('~^https://~i', $group))<a href="{{ $group }}" target="_blank" rel="noopener">{{ __('Our community') }}</a>@endif
-        <a href="https://wa.me/{{ $wa }}" target="_blank" rel="noopener">WhatsApp</a>
+        @if (preg_match('~^https://(?!([\w-]+\.)*(whatsapp\.com|wa\.me)(/|$))~i', $group))<a href="{{ $group }}" target="_blank" rel="noopener">{{ __('Our community') }}</a>@endif
     </div>
 </footer>
 
