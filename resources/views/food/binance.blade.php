@@ -9,70 +9,64 @@
         'SOL' => 'Solana', 'XRP' => 'XRP', 'USDC' => 'USD Coin', 'ADA' => 'Cardano',
         'DOGE' => 'Dogecoin', 'TRX' => 'TRON', 'TON' => 'Toncoin', 'DOT' => 'Polkadot',
         'MATIC' => 'Polygon', 'LTC' => 'Litecoin', 'AVAX' => 'Avalanche', 'SHIB' => 'Shiba Inu',
+        'LINK' => 'Chainlink', 'BCH' => 'Bitcoin Cash', 'UNI' => 'Uniswap', 'ATOM' => 'Cosmos',
     ];
     $networks = [
-        'Bitcoin' => 'Bitcoin', 'ERC20' => 'ERC20', 'TRC20' => 'TRC20',
-        'BEP20' => 'BEP20', 'BSC' => 'BSC', 'SOL' => 'Solana', 'POLYGON' => 'Polygon',
+        'Bitcoin' => 'Bitcoin',
+        'ERC20' => 'Ethereum (ERC20)',
+        'TRC20' => 'TRON (TRC20)',
+        'BEP20' => 'BNB Smart Chain (BEP20)',
+        'BSC' => 'BSC',
+        'SOL' => 'Solana',
+        'POLYGON' => 'Polygon',
+        'ARBITRUM' => 'Arbitrum One',
+        'OPTIMISM' => 'Optimism',
+        'AVAXC' => 'Avalanche C-Chain',
+        'BASE' => 'Base',
+        'TON' => 'TON',
+        'Lightning' => 'Lightning Network',
     ];
 @endphp
 
 <style>
-    .bn-page { max-width: 480px; margin: 0 auto; padding: 0 0 40px; }
+    .bn-page { max-width: 480px; margin: 0 auto; padding-bottom: 40px; }
     .bn-header {
-        background: #f0b90b;
-        padding: 24px 16px 20px;
-        text-align: center;
-        color: #1e2329;
-        border-radius: 0 0 16px 16px;
+        background: #f0b90b; padding: 24px 16px 20px; text-align: center; color: #1e2329;
     }
     .bn-logo {
         width: 48px; height: 48px; margin: 0 auto 8px;
-        background: #1e2329; border-radius: 12px;
-        display: grid; place-items: center;
+        background: #1e2329; border-radius: 12px; display: grid; place-items: center;
     }
     .bn-logo svg { width: 26px; height: 26px; }
     .bn-header h1 { margin: 0; font-size: 18px; font-weight: 700; }
     .bn-header p { margin: 4px 0 0; font-size: 12px; opacity: .8; }
     .bn-body { padding: 16px; }
     .bn-label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 8px; color: #1e2329; }
-    .bn-modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
-    .bn-modes label {
+    .bn-modes, .bn-theme { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
+    .bn-theme { grid-template-columns: 1fr 1fr; }
+    .bn-modes label, .bn-theme label {
         display: flex; align-items: center; justify-content: center;
         padding: 12px 4px; border: 1.5px solid #eaecef; border-radius: 10px;
-        font-size: 13px; font-weight: 600; cursor: pointer; background: #fff;
-        text-align: center;
+        font-size: 13px; font-weight: 600; cursor: pointer; background: #fff; text-align: center;
     }
-    .bn-modes input { display: none; }
-    .bn-modes input:checked + span,
-    .bn-modes label:has(input:checked) {
-        background: #f0b90b; border-color: #f0b90b; color: #1e2329;
-    }
+    .bn-modes input, .bn-theme input { display: none; }
+    .bn-modes label:has(input:checked) { background: #f0b90b; border-color: #f0b90b; }
+    .bn-theme label:has(input:checked) { background: #1e2329; color: #fff; border-color: #1e2329; }
     .bn-field { margin-bottom: 14px; }
     .bn-field input, .bn-field select {
-        width: 100%; padding: 12px 14px;
-        border: 1.5px solid #eaecef; border-radius: 10px;
-        font-size: 15px; background: #fff;
+        width: 100%; padding: 12px 14px; border: 1.5px solid #eaecef; border-radius: 10px;
+        font-size: 15px; background: #fff; color: #1e2329;
     }
     .bn-field input:focus, .bn-field select:focus { outline: none; border-color: #f0b90b; }
-    .bn-theme { display: flex; gap: 8px; margin-bottom: 16px; }
-    .bn-theme label {
-        flex: 1; display: flex; align-items: center; justify-content: center;
-        padding: 10px; border: 1.5px solid #eaecef; border-radius: 10px;
-        font-size: 13px; font-weight: 600; cursor: pointer; background: #fff;
+    .bn-field select {
+        appearance: none;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23666' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+        background-repeat: no-repeat; background-position: right 14px center; padding-right: 36px;
     }
-    .bn-theme input { display: none; }
-    .bn-theme input:checked + span,
-    .bn-theme label:has(input:checked) { background: #1e2329; color: #fff; border-color: #1e2329; }
     .bn-submit {
-        width: 100%; padding: 14px; background: #f0b90b; border: 0;
-        border-radius: 10px; font-size: 15px; font-weight: 700; color: #1e2329; cursor: pointer;
+        width: 100%; padding: 14px; background: #f0b90b; border: 0; border-radius: 10px;
+        font-size: 15px; font-weight: 700; color: #1e2329; cursor: pointer; margin-top: 8px;
     }
-    .bn-preview {
-        margin-top: 16px; border-radius: 12px; overflow: hidden;
-        background: #1e2329; color: #eaecef; padding: 16px;
-    }
-    .bn-preview.light { background: #fff; color: #1e2329; border: 1px solid #eaecef; }
-    .bn-prev-amt { font-size: 28px; font-weight: 700; margin: 8px 0; }
 </style>
 
 <div class="bn-page">
@@ -89,96 +83,92 @@
 
         <div class="bn-label">Type</div>
         <div class="bn-modes">
-            <label><input type="radio" name="mode" value="withdrawal" checked><span>Withdrawal</span></label>
-            <label><input type="radio" name="mode" value="deposit"><span>Deposit</span></label>
-            <label><input type="radio" name="mode" value="balance"><span>Balance</span></label>
+            <label><input type="radio" name="mode" value="withdrawal" checked> Withdrawal</label>
+            <label><input type="radio" name="mode" value="deposit"> Deposit</label>
+            <label><input type="radio" name="mode" value="balance"> Balance</label>
         </div>
 
         <div class="bn-label">Theme</div>
         <div class="bn-theme">
-            <label><input type="radio" name="theme" value="dark" checked><span>Dark</span></label>
-            <label><input type="radio" name="theme" value="light"><span>Light</span></label>
+            <label><input type="radio" name="theme" value="dark" checked> Dark</label>
+            <label><input type="radio" name="theme" value="light"> Light</label>
         </div>
 
         <div id="balanceFields" style="display:none;">
             <div class="bn-field">
                 <label class="bn-label">Total Balance (USD)</label>
-                <input type="text" name="balance" id="bnBalance" value="{{ old('balance', '0.12212324') }}">
+                <input type="text" name="balance" value="{{ old('balance', '3001.16') }}">
             </div>
         </div>
 
         <div id="txFields">
             <div class="bn-field">
                 <label class="bn-label">Coin</label>
-                <select name="coin" id="bnCoin">
-                    @foreach($coins as $s => $n)
-                        <option value="{{ $s }}">{{ $s }} — {{ $n }}</option>
+                <select name="coin">
+                    @foreach($coins as $symbol => $name)
+                        <option value="{{ $symbol }}" @selected(old('coin', 'USDT') === $symbol)>{{ $symbol }} — {{ $name }}</option>
                     @endforeach
                 </select>
             </div>
+
             <div class="bn-field">
                 <label class="bn-label">Quantity</label>
-                <input type="text" name="quantity" id="bnQty" value="{{ old('quantity', '100') }}">
+                <input type="text" name="quantity" value="{{ old('quantity', '100') }}">
             </div>
+
             <div class="bn-field">
                 <label class="bn-label">Network</label>
-                <select name="network" id="bnNetwork">
-                    @foreach($networks as $k => $l)
-                        <option value="{{ $k }}">{{ $l }}</option>
+                <select name="network">
+                    @foreach($networks as $key => $label)
+                        <option value="{{ $key }}" @selected(old('network', 'BSC') === $key)>{{ $label }}</option>
                     @endforeach
                 </select>
             </div>
+
             <div class="bn-field">
-                <label class="bn-label">Address</label>
-                <input type="text" name="to" id="bnTo" placeholder="0x... or bc1...">
+                <label class="bn-label">Network Fee</label>
+                <input type="text" name="fee" value="{{ old('fee', '0.33') }}">
+            </div>
+
+            <div class="bn-field">
+                <label class="bn-label">Receiver Address</label>
+                <input type="text" name="to" placeholder="0x... or bc1..." value="{{ old('to') }}">
+            </div>
+
+            <div class="bn-field">
+                <label class="bn-label">Sender Address (optional)</label>
+                <input type="text" name="from" placeholder="0x... or bc1..." value="{{ old('from') }}">
+            </div>
+
+            <div class="bn-field">
+                <label class="bn-label">TxID (optional — leave blank to auto-generate)</label>
+                <input type="text" name="txid" placeholder="0x..." value="{{ old('txid') }}">
+            </div>
+
+            <div class="bn-field">
+                <label class="bn-label">Date (optional)</label>
+                <input type="text" name="date" placeholder="{{ now()->format('Y-m-d H:i:s') }}" value="{{ old('date') }}">
             </div>
         </div>
 
         <button type="submit" class="bn-submit">Generate</button>
     </form>
-
-    <div class="bn-preview" id="preview">
-        <div style="font-size:12px;opacity:.6;margin-bottom:4px;" id="prevMode">Withdrawal</div>
-        <div class="bn-prev-amt" id="prevAmt">-100 USDT</div>
-        <div style="font-size:13px;color:#0ecb81;">Completed</div>
-    </div>
 </div>
 
 <script>
-(function() {
+(function () {
     var modes = document.querySelectorAll('input[name="mode"]');
-    var themes = document.querySelectorAll('input[name="theme"]');
-    var balFields = document.getElementById('balanceFields');
-    var txFields = document.getElementById('txFields');
-    var preview = document.getElementById('preview');
+    var bal = document.getElementById('balanceFields');
+    var tx = document.getElementById('txFields');
 
-    function update() {
+    function toggle() {
         var mode = document.querySelector('input[name="mode"]:checked').value;
-        var theme = document.querySelector('input[name="theme"]:checked').value;
-        var isBal = mode === 'balance';
-
-        balFields.style.display = isBal ? 'block' : 'none';
-        txFields.style.display = isBal ? 'none' : 'block';
-
-        preview.classList.toggle('light', theme === 'light');
-        document.getElementById('prevMode').textContent = mode.charAt(0).toUpperCase() + mode.slice(1);
-
-        if (isBal) {
-            var b = document.getElementById('bnBalance').value || '0';
-            document.getElementById('prevAmt').textContent = '$' + b;
-        } else {
-            var c = document.getElementById('bnCoin').value;
-            var q = document.getElementById('bnQty').value || '0';
-            document.getElementById('prevAmt').textContent = (mode === 'deposit' ? '' : '-') + q + ' ' + c;
-        }
+        bal.style.display = mode === 'balance' ? 'block' : 'none';
+        tx.style.display = mode === 'balance' ? 'none' : 'block';
     }
 
-    modes.forEach(function(m) { m.addEventListener('change', update); });
-    themes.forEach(function(t) { t.addEventListener('change', update); });
-    document.getElementById('bnBalance').addEventListener('input', update);
-    document.getElementById('bnCoin').addEventListener('change', update);
-    document.getElementById('bnQty').addEventListener('input', update);
-    update();
+    modes.forEach(function (m) { m.addEventListener('change', toggle); });
+    toggle();
 })();
 </script>
 @endsection

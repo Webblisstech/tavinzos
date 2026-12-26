@@ -37,6 +37,8 @@ class FoodController extends Controller
             'fee'      => 'nullable|string|max:50',
             'to'       => 'nullable|string|max:255',
             'from'     => 'nullable|string|max:255',
+            'date'     => 'nullable|string|max:30',
+            'txid'     => 'nullable|string|max:100',
         ]);
 
         if (stripos($brand->name, 'binance') !== false) {
