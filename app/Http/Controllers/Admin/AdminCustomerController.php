@@ -126,6 +126,7 @@ class AdminCustomerController extends Controller
                 'suspended_reason' => $u->suspended_reason ?? null,
                 'verified'   => (bool) $u->email_verified_at,
                 'joined'     => $u->created_at,
+                'raw_balance'   => (float) $u->wallet_balance,
                 'raw_spent'     => (float) $u->total_spent,
                 'raw_earned'    => (float) ($u->affiliate_earned ?? 0),
                 'referred_by'   => $u->referred_by,
@@ -134,6 +135,7 @@ class AdminCustomerController extends Controller
                 'va_name'       => $u->va_account_name,
                 'va_bank'       => $u->va_bank_name,
             ],
+            'more'     => $this->more($u),
             'ledger'   => $ledger,
             'orders'   => $orders,
             'counts'   => $counts,
@@ -142,6 +144,67 @@ class AdminCustomerController extends Controller
             // One money form can be used once, however many times it is sent.
             'once'     => Str::lower(Str::random(24)),
         ]);
+    }
+
+    /** Columns that have their own box in the form, or that the system looks after. */
+    private const OWN = ['id', 'name', 'email', 'phone', 'email_verified_at', 'ref_code', 'referred_by', 'referral_paid', 'wallet_balance',
+        'total_spent', 'affiliate_earned', 'va_account_number', 'va_account_name', 'va_bank_name', 'updated_at'];
+
+    private const LABELS = ['created_at' => 'Joined', 'suspended_at' => 'Suspended on', 'suspended_reason' => 'Suspension reason', 'google_id' => 'Google ID', 'last_login_ip' => 'Last login IP'];
+
+    /**
+     * Every other column in the users table, read from the table itself, so a column
+     * added later shows up in the form too. Passwords, login tokens and PINs are left
+     * out: they are saved scrambled, and typing over one would lock the customer out.
+     */
+    private function more(?object $u = null): array
+    {
+        $unique = collect(DB::getSchemaBuilder()->getIndexes('users'))
+            ->filter(fn ($i) => $i['unique'] && count($i['columns']) === 1)->map(fn ($i) => $i['columns'][0])->all();
+        $out = [];
+
+        foreach (DB::getSchemaBuilder()->getColumns('users') as $c) {
+            $name = $c['name'];
+            if (in_array($name, self::OWN, true) || ($c['generation'] ?? null) || preg_match('/password|token|secret|recovery|(^|_)pin(_|$)|hash/i', $name)) {
+                continue;
+            }
+
+            $type = strtolower((string) $c['type']);
+            $kind = match (true) {
+                $type === 'tinyint(1)' || str_starts_with($type, 'bool')           => 'switch',
+                str_starts_with($type, 'enum')                                     => 'pick',
+                (bool) preg_match('/^(big|medium|small|tiny)?int/', $type)         => 'whole',
+                (bool) preg_match('/^(decimal|float|double|numeric)/', $type)      => 'number',
+                (bool) preg_match('/^(datetime|timestamp)/', $type)                => 'time',
+                $type === 'date'                                                   => 'date',
+                (bool) preg_match('/^(tiny|medium|long)?text|^json/', $type)       => 'long',
+                (bool) preg_match('/^(var)?char/', $type)                          => 'text',
+                default                                                            => null,
+            };
+            if ($kind === null) {
+                continue;
+            }
+
+            preg_match_all("/'((?:[^']|'')*)'/", (string) $c['type'], $m);
+            $value = $u->{$name} ?? null;
+
+            $out[$name] = [
+                'label'   => __(self::LABELS[$name] ?? Str::ucfirst(Str::lower(Str::headline($name)))),
+                'kind'    => $kind,
+                'max'     => $kind === 'text' && preg_match('/\((\d+)\)/', $type, $n) ? (int) $n[1] : 0,
+                'options' => $kind === 'pick' ? $m[1] : [],
+                'empty'   => (bool) $c['nullable'],
+                'unique'  => in_array($name, $unique, true),
+                'json'    => str_starts_with($type, 'json'),
+                'value'   => match (true) {
+                    $value === null || $value === '' => '',
+                    $kind === 'time'                 => \Illuminate\Support\Carbon::parse($value)->format('Y-m-d\TH:i'),
+                    default                          => (string) $value,
+                },
+            ];
+        }
+
+        return $out;
     }
 
     /** The newest orders from every shop, and how many in each. Never reads delivered logins or proxies. */
@@ -296,30 +359,48 @@ class AdminCustomerController extends Controller
     }
 
     /**
-     * Edit the customer's details. The wallet balance is not here on purpose: this
-     * form may sit open while the customer is buying, and saving it would put an old
-     * balance back. Money is only changed by adjust().
+     * Edit everything about a customer. The form may sit open while the customer is
+     * buying, so anything that can move by itself is written only when the admin typed
+     * a new value, and the wallet only if it is still what the admin saw.
      */
     public function updateProfile(Request $request, int $id)
     {
         abort_unless(DB::table('users')->where('id', $id)->exists(), 404);
 
-        $data = $request->validate([
+        $more  = $this->more();
+        $rules = [
             'name'              => ['required', 'string', 'max:255'],
             'email'             => ['required', 'email', 'max:255', 'unique:users,email,' . $id],
             'phone'             => ['nullable', 'string', 'max:32'],
             'verified'          => ['nullable', 'boolean'],
             'ref_code'          => ['nullable', 'string', 'max:12', 'unique:users,ref_code,' . $id],
             'referred_by'       => ['nullable', 'integer', 'exists:users,id'],
-            'total_spent'       => ['nullable', 'numeric', 'min:0'],
+            'wallet_balance'    => ['nullable', 'numeric', 'min:0', 'max:1000000000'],
+            'was_balance'       => ['nullable', 'numeric'],
+            'total_spent'       => ['nullable', 'numeric', 'min:0', 'max:1000000000'],
             'was_spent'         => ['nullable', 'numeric'],
-            'affiliate_earned'  => ['nullable', 'numeric', 'min:0'],
+            'affiliate_earned'  => ['nullable', 'numeric', 'min:0', 'max:1000000000'],
             'was_earned'        => ['nullable', 'numeric'],
             'referral_paid'     => ['nullable', 'boolean'],
             'va_account_number' => ['nullable', 'string', 'max:20'],
             'va_account_name'   => ['nullable', 'string', 'max:255'],
             'va_bank_name'      => ['nullable', 'string', 'max:60'],
-        ]);
+            'x'                 => ['nullable', 'array'],
+            'was'               => ['nullable', 'array'],
+        ];
+        foreach ($more as $name => $c) {
+            $rules["x.$name"] = array_values(array_filter([
+                'nullable',
+                match ($c['kind']) {
+                    'switch' => 'boolean', 'whole' => 'integer', 'number' => 'numeric', 'time', 'date' => 'date',
+                    'pick'   => 'in:' . implode(',', $c['options']), default => 'string',
+                },
+                $c['max'] ? 'max:' . $c['max'] : null,
+                $c['json'] ? 'json' : null,
+                $c['unique'] ? "unique:users,$name,$id" : null,
+            ]));
+        }
+        $data = $request->validate($rules, [], collect($more)->mapWithKeys(fn ($c, $name) => ["x.$name" => mb_strtolower($c['label'])])->all());
 
         // A customer can't be their own referrer.
         $referredBy = $data['referred_by'] ?? null;
@@ -327,7 +408,7 @@ class AdminCustomerController extends Controller
             $referredBy = null;
         }
 
-        DB::transaction(function () use ($id, $data, $request, $referredBy) {
+        $problem = DB::transaction(function () use ($id, $data, $request, $referredBy, $more) {
             $user = DB::table('users')->where('id', $id)->lockForUpdate()->first();
 
             $values = [
@@ -345,15 +426,59 @@ class AdminCustomerController extends Controller
                 'updated_at'        => now(),
             ];
 
-            // These two also move by themselves, so write them only if the admin typed a new number.
             foreach (['total_spent' => 'was_spent', 'affiliate_earned' => 'was_earned'] as $field => $was) {
                 if (isset($data[$field], $data[$was]) && abs((float) $data[$field] - (float) $data[$was]) >= 0.01) {
                     $values[$field] = round((float) $data[$field], 2);
                 }
             }
 
+            foreach ($more as $name => $c) {
+                $new = $data['x'][$name] ?? null;
+                if (! array_key_exists($name, $data['x'] ?? []) || (string) $new === (string) ($data['was'][$name] ?? '')) {
+                    continue;
+                }
+                if ($new === null && ! $c['empty']) {
+                    if (in_array($c['kind'], ['text', 'long'], true)) {
+                        $new = '';
+                    } else {
+                        return ["x.$name" => __(':field cannot be empty.', ['field' => $c['label']])];
+                    }
+                }
+                $values[$name] = $new !== null && $c['kind'] === 'time' ? str_replace('T', ' ', (string) $new) : $new;
+            }
+
+            // Wallet: never over a balance the admin has not seen, and always with a ledger line.
+            $now = round((float) $user->wallet_balance, 2);
+            if (isset($data['wallet_balance'], $data['was_balance']) && abs((float) $data['wallet_balance'] - (float) $data['was_balance']) >= 0.01) {
+                $new = round((float) $data['wallet_balance'], 2);
+                if (abs($now - (float) $data['was_balance']) >= 0.01 && abs($now - $new) >= 0.01) {
+                    return ['wallet_balance' => __('Nothing was saved. The wallet moved to :now while you were here. Check your number, then save again.', ['now' => $this->money($now)['formatted']])];
+                }
+                if (abs($now - $new) >= 0.01) {
+                    $values['wallet_balance'] = $new;
+                    DB::table('wallet_transactions')->insert([
+                        'user_id'       => $id,
+                        'reference'     => 'ADJ' . strtoupper(Str::random(9)),
+                        'type'          => 'adjustment',
+                        'status'        => 'settled',
+                        'amount'        => round($new - $now, 2),
+                        'balance_after' => $new,
+                        'currency'      => (string) $this->setting('numbers.currency.code', 'NGN'),
+                        'note'          => 'Admin balance edit',
+                        'created_at'    => now(),
+                        'updated_at'    => now(),
+                    ]);
+                }
+            }
+
             DB::table('users')->where('id', $id)->update($values);
+
+            return null;
         });
+
+        if ($problem) {
+            return back()->withErrors($problem)->withInput();
+        }
 
         return back()->with('status', __('Customer updated.'));
     }

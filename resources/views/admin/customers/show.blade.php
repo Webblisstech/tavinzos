@@ -153,8 +153,11 @@ a.cs-row:hover .cs-t b{color:var(--ad-od)}
 .cs-new b{font-weight:800}
 .cs-f{display:block;margin-bottom:14px;min-width:0}
 .cs-f>span{display:block;margin-bottom:6px;font-size:12.5px;font-weight:600}
-.cs-f input{display:block;width:100%;height:48px;padding:0 15px;border:1px solid var(--ad-l)!important;border-radius:15px;background:var(--ad-s)!important;color:var(--ad-i);font-size:16px;box-shadow:none!important;outline:0!important;transition:border-color .2s}
-.cs-f input:focus{border-color:var(--ad-o)!important}
+.cs-f :is(input:not([type=checkbox]),select,textarea){display:block;width:100%;height:48px;padding:0 15px;border:1px solid var(--ad-l)!important;border-radius:15px;background:var(--ad-s)!important;color:var(--ad-i);font-size:16px;box-shadow:none!important;outline:0!important;transition:border-color .2s}
+.dark .cs-sheet{color-scheme:dark}
+.cs-f textarea{height:auto!important;min-height:92px;padding:12px 15px!important;resize:vertical}
+.cs-f input[type=datetime-local]{-webkit-appearance:none;appearance:none;min-width:0;text-align:left}
+.cs-f :is(input,select,textarea):focus{border-color:var(--ad-o)!important}
 .cs-f small{display:block;margin-top:5px;color:var(--ad-m);font-size:12px}
 .cs-f small.is-bad,.cs-bad{color:var(--ad-od);font-weight:600}
 .cs-bad{margin:0 0 12px}
@@ -313,25 +316,28 @@ a.cs-row:hover .cs-t b{color:var(--ad-od)}
 @php
     $cVal = fn ($k, $v) => $cOpen === 'cs-edit' ? old($k) : $v;
     $cSpent = number_format($u['raw_spent'], 2, '.', ''); $cEarn = number_format($u['raw_earned'], 2, '.', '');
+    $cBalNow = number_format($u['raw_balance'], 2, '.', '');
+    // Keep a new wallet number the admin typed. If they did not touch it, always show the balance as it is now.
+    $cBal = $cOpen === 'cs-edit' && old('wallet_balance') !== null && abs((float) old('wallet_balance') - (float) old('was_balance')) >= 0.01 ? old('wallet_balance') : $cBalNow;
     $cParts = [
         ['', '', [['name', __('Name'), 'text', $u['name'], 255, ''], ['email', __('Email'), 'email', $u['email'], 255, ''], ['phone', __('Phone'), 'tel', $u['phone'], 32, '']]],
         [__('Invites'), '', [['ref_code', __('Referral code'), 'text', $u['ref_code'], 12, ''], ['referred_by', __('Invited by'), 'number', $u['referred_by'], 0, __('The customer ID of the person who invited them')]]],
         [__('Bank account for top-ups'), __('Change this only if it is wrong. Payments use it to find the customer.'), [['va_account_number', __('Account number'), 'text', $u['va_number'], 20, ''], ['va_bank_name', __('Bank'), 'text', $u['va_bank'], 60, ''], ['va_account_name', __('Account name'), 'text', $u['va_name'], 255, '']]],
-        [__('Records'), __('These move by themselves. To change the wallet, use Add money or Remove money.'), [['total_spent', __('Total spent'), 'number', $cSpent, 0, ''], ['affiliate_earned', __('Earned from invites'), 'number', $cEarn, 0, '']]],
+[__('Money'), __('Changing the wallet writes a line in their transactions, which they can see.'), [['wallet_balance', __('Wallet balance'), 'number', $cBal, 0, ''], ['total_spent', __('Total spent'), 'number', $cSpent, 0, ''], ['affiliate_earned', __('Earned from invites'), 'number', $cEarn, 0, '']]],
     ];
 @endphp
 <dialog class="cs-sheet is-wide" id="cs-edit" aria-labelledby="cs-edit-h">
     <form method="POST" action="{{ route('admin.customers.profile', $u['id']) }}">
         @csrf
         @method('PUT')
-        <input type="hidden" name="_sheet" value="cs-edit"><input type="hidden" name="was_spent" value="{{ $cVal('was_spent', $cSpent) }}"><input type="hidden" name="was_earned" value="{{ $cVal('was_earned', $cEarn) }}">
+        <input type="hidden" name="_sheet" value="cs-edit"><input type="hidden" name="was_balance" value="{{ $cBalNow }}"><input type="hidden" name="was_spent" value="{{ $cVal('was_spent', $cSpent) }}"><input type="hidden" name="was_earned" value="{{ $cVal('was_earned', $cEarn) }}">
         <div class="cs-sh"><div><h3 id="cs-edit-h">{{ __('Edit details') }}</h3></div><button type="button" class="cs-x" data-close aria-label="{{ __('Close') }}">{{ $cIcon('x') }}</button></div>
         <div class="cs-sb"><div class="cs-grid">
             @foreach ($cParts as [$pTitle, $pHint, $pFields])
                 @if ($pTitle)<div class="cs-sub">{{ $pTitle }}@if ($pHint)<small>{{ $pHint }}</small>@endif</div>@endif
                 @foreach ($pFields as [$fName, $fLabel, $fType, $fValue, $fMax, $fHint])
                     <label class="cs-f"><span>{{ $fLabel }}</span>
-                        <input name="{{ $fName }}" type="{{ $fType }}" value="{{ $cVal($fName, $fValue) }}" autocomplete="off" @if ($fType === 'number') step="any" min="0" @endif @if ($fMax) maxlength="{{ $fMax }}" @endif @if (in_array($fName, ['name', 'email'], true)) required @endif>
+                        <input name="{{ $fName }}" type="{{ $fType }}" value="{{ $fName === 'wallet_balance' ? $fValue : $cVal($fName, $fValue) }}" autocomplete="off" @if ($fType === 'number') step="any" min="0" @endif @if ($fMax) maxlength="{{ $fMax }}" @endif @if (in_array($fName, ['name', 'email'], true)) required @endif>
                         @if ($cOpen === 'cs-edit' && $errors->has($fName))<small class="is-bad" role="alert">{{ $errors->first($fName) }}</small>@elseif ($fHint)<small>{{ $fHint }}</small>@endif
                     </label>
                 @endforeach
@@ -339,6 +345,23 @@ a.cs-row:hover .cs-t b{color:var(--ad-od)}
                     <div class="cs-f"><span>&nbsp;</span><label class="cs-sw" style="margin:0">{{ __('Email verified') }}<input type="checkbox" name="verified" value="1" @checked($cVal('verified', $u['verified']))><i></i></label></div>
                 @elseif ($loop->index === 1)
                     <label class="cs-sw" style="grid-column:1/-1">{{ __('Invite reward already paid') }}<input type="checkbox" name="referral_paid" value="1" @checked($cVal('referral_paid', $u['referral_paid']))><i></i></label>
+                @endif
+            @endforeach
+
+            {{-- Every other column in the users table --}}
+            @if ($more)<div class="cs-sub">{{ __('Everything else') }}</div>@endif
+            @foreach ($more as $k => $c)
+                @php $mVal = $cOpen === 'cs-edit' ? old("x.$k") : $c['value']; $mBad = $cOpen === 'cs-edit' && $errors->has("x.$k"); @endphp
+                <input type="hidden" name="was[{{ $k }}]" value="{{ $cOpen === 'cs-edit' ? old("was.$k") : $c['value'] }}">
+                @if ($c['kind'] === 'switch')
+                    <div class="cs-f"><span>&nbsp;</span><input type="hidden" name="x[{{ $k }}]" value="0"><label class="cs-sw" style="margin:0">{{ $c['label'] }}<input type="checkbox" name="x[{{ $k }}]" value="1" @checked($mVal)><i></i></label></div>
+                @else
+                    <label class="cs-f" @if ($c['kind'] === 'long') style="grid-column:1/-1" @endif><span>{{ $c['label'] }}</span>
+                        @if ($c['kind'] === 'long')<textarea name="x[{{ $k }}]" rows="3">{{ $mVal }}</textarea>
+                        @elseif ($c['kind'] === 'pick')<select name="x[{{ $k }}]">@if ($c['empty'])<option value="">{{ __('None') }}</option>@endif @foreach ($c['options'] as $opt)<option value="{{ $opt }}" @selected((string) $mVal === $opt)>{{ \Illuminate\Support\Str::headline($opt) }}</option>@endforeach</select>
+                        @else<input name="x[{{ $k }}]" type="{{ ['whole' => 'number', 'number' => 'number', 'time' => 'datetime-local', 'date' => 'date'][$c['kind']] ?? 'text' }}" value="{{ $mVal }}" autocomplete="off" @if ($c['kind'] === 'number') step="any" @endif @if ($c['max']) maxlength="{{ $c['max'] }}" @endif>@endif
+                        @if ($mBad)<small class="is-bad" role="alert">{{ $errors->first("x.$k") }}</small>@endif
+                    </label>
                 @endif
             @endforeach
         </div></div>
@@ -433,7 +456,7 @@ a.cs-row:hover .cs-t b{color:var(--ad-od)}
     }
     all('[data-copy]', b => b.onclick = () => copy(b.dataset.copy, b)); $('cs-pwcopy').onclick = e => copy(pw.value, e.target);
 
-    if (D.open && $(D.open)) open(D.open);
+    if (D.open && $(D.open)) { open(D.open); const e = $(D.open).querySelector('.is-bad'); if (e) e.scrollIntoView({ block: 'center' }); }
 })();
 </script>
 @endverbatim
