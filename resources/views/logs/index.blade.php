@@ -4,7 +4,6 @@
 
 @section('content')
 @php
-    $tones = ['#3b78f0', '#ea6fb4', '#57c25c', '#ec5c3d', '#8b5cf6', '#f5a524'];
     $mset = \Illuminate\Support\Facades\Cache::get('settings') ?: [];
     $mGroupUrl = trim((string) ($mset['support.group'] ?? ''));
     $mGroupLabel = trim((string) ($mset['support.group_label'] ?? '')) ?: __('Join our group');
@@ -12,263 +11,250 @@
 @endphp
 
 <style>
-    /* ── Logs store: self-contained, no Tailwind rebuild needed ───────── */
-    .lg { --blue:#3b78f0; --blue-2:#2f62d8; --green:#57c25c; --amber:#f5a524; --coral:#ec5c3d;
-          --ink:#0f172a; --muted:#64748b; --line:#e6e8ef; --card:#fff; --soft:#f4f6fb;
-          --ease:cubic-bezier(.2,.7,.2,1); color:var(--ink); }
-    .dark .lg { --ink:#e8eaf2; --muted:#9aa3b8; --line:#262c40; --card:#11182b; --soft:#161e33; }
+    /* ═════ Logs store ═════
+       Every colour comes from layouts/app.blade.php (--blue, --accent, --night, --peach, --mint …),
+       so changing the brand colour there changes this page too, in light and dark. */
+    .lg { min-width:0; color:var(--ink); --bad:#b91c1c; --bad-t:rgba(220,38,38,.09); }
+    .dark .lg { --bad:#fca5a5; --bad-t:rgba(248,113,113,.14); }
     .lg, .lg * { box-sizing:border-box; }
     .lg[hidden], .lg [hidden] { display:none !important; }
-    .lg-num { font-variant-numeric:tabular-nums; letter-spacing:-.02em; }
+    .lg-num { font-variant-numeric:tabular-nums; letter-spacing:-.025em; }
+    .lg button:focus-visible, .lg a:focus-visible, .lg input:focus-visible + span, .lg-row:has(input:focus-visible) { outline:3px solid var(--accent); outline-offset:2px; }
 
-    /* Search */
-    .lg-search { display:flex; align-items:center; gap:10px; height:50px; padding:0 16px; margin-bottom:12px;
-                 border:1px solid var(--line); border-radius:18px; background:var(--card);
-                 transition:border-color .2s, box-shadow .2s; }
-    .lg-search:focus-within { border-color:var(--blue); box-shadow:0 0 0 4px rgba(59,120,240,.1); }
-    .lg-search svg { color:var(--muted); flex-shrink:0; }
-    .lg-search input { flex:1; min-width:0; height:100%; border:0; outline:0; background:transparent; padding:0;
-                       font-size:16px; font-weight:500; color:var(--ink); box-shadow:none !important; }
-    .lg-search input::placeholder { color:#a0a7b8; font-weight:400; }
-    .lg-search small { flex-shrink:0; font-size:11px; font-weight:700; color:var(--muted); }
+    /* ── Top card: same dark card and bars as the wallet ── */
+    .lg-hero { position:relative; isolation:isolate; overflow:hidden; padding:18px 16px 16px; border-radius:22px; background:var(--night); color:#fff; }
+    .lg-hero h2 { max-width:15em; margin:0 0 16px; padding-right:64px; color:#fff; font-size:19px; font-weight:800; line-height:1.25; letter-spacing:-.03em; text-wrap:balance; }
+    .lg-hero .app-bars { right:-14px; bottom:-6px; width:130px !important; height:108px !important; max-width:none !important; }
+    .lg-search { display:flex; align-items:center; gap:10px; height:50px; padding:0 18px; border-radius:999px; background:var(--surface); color:var(--ink); }
+    .dark .lg-search { background:var(--page); box-shadow:0 0 0 1px var(--line); }
+    .lg .lg-search:focus-within { box-shadow:0 0 0 3px var(--blue); }
+    .lg-search svg { flex-shrink:0; color:var(--accent); }
+    .lg-search input { flex:1; min-width:0; height:100%; padding:0; border:0; outline:0; background:transparent; color:var(--ink); font-size:16px; font-weight:500; box-shadow:none !important; }
+    .lg-search input::placeholder { color:var(--muted); opacity:1; font-weight:500; }
+    @media (min-width:640px) {
+        .lg-hero { padding:28px 28px 26px; border-radius:26px; }
+        .lg-hero h2 { font-size:25px; margin-bottom:20px; }
+        .lg-search { max-width:480px; }
+        .lg-hero .app-bars { right:22px; bottom:-34px; width:230px !important; height:192px !important; }
+    }
 
-    /* Category chips: one swipeable row */
-    .lg-cats { display:flex; gap:8px; overflow-x:auto; margin:0 -12px 16px; padding:2px 12px 4px; scrollbar-width:none; scroll-snap-type:x proximity; }
+    /* ── Category filter: stays in reach while you scroll on phones ── */
+    .lg-cats { position:sticky; top:0; z-index:5; display:flex; gap:7px; margin:6px -14px 6px; padding:10px 14px; overflow-x:auto; background:var(--page); scrollbar-width:none; }
     .lg-cats::-webkit-scrollbar { display:none; }
-    @media (min-width:640px) { .lg-cats { flex-wrap:wrap; overflow:visible; margin:0 0 16px; padding:0; } }
-    .lg-cat { display:inline-flex; align-items:center; gap:8px; flex-shrink:0; height:38px; padding:0 14px 0 5px; scroll-snap-align:start;
-              border:1px solid var(--line); border-radius:999px; background:var(--card); color:var(--ink);
-              font-size:12px; font-weight:700; text-decoration:none; transition:transform .15s, border-color .2s; }
-    .lg-cat:hover { border-color:var(--c); }
+    .lg-cat { display:inline-flex; align-items:center; gap:7px; flex-shrink:0; max-width:80vw; height:40px; padding:0 14px 0 5px; border:1px solid var(--line); border-radius:999px;
+        background:var(--surface); color:var(--ink); font-size:12.5px; font-weight:600; white-space:nowrap; cursor:pointer; transition:border-color .2s, background .2s, transform .15s; }
+    .lg-cat.is-all { padding-left:16px; padding-right:16px; }
+    .lg-cat:hover { border-color:var(--accent); }
     .lg-cat:active { transform:scale(.96); }
-    .lg-cat-ico { display:grid; place-items:center; width:28px; height:28px; border-radius:999px; background:var(--c); color:#fff; overflow:hidden; }
-    .lg-cat-ico svg, .lg-cat-ico img { width:15px; height:15px; }
+    .lg-cat[aria-pressed="true"] { border-color:var(--accent); background:var(--blue-t); color:var(--accent); font-weight:700; }
+    .lg-cat-ico { display:grid; place-items:center; width:30px; height:30px; flex-shrink:0; overflow:hidden; border-radius:50%; background:var(--peach); color:var(--accent); }
+    .lg-cat-ico svg, .lg-cat-ico img { width:16px; height:16px; }
+    @media (min-width:640px) { .lg-cats { position:static; flex-wrap:wrap; margin:16px 0 22px; padding:0; overflow:visible; } }
 
-    /* Sections */
-    .lg-list { display:grid; gap:20px; }
-    .lg-section { scroll-margin-top:16px; }
-    .lg-banner {
-        position:relative; overflow:hidden; display:flex; align-items:center; gap:12px; margin-bottom:10px; padding:13px 14px;
-        border-radius:18px; background:var(--c); color:#fff; box-shadow:0 14px 26px -18px var(--c);
-    }
-    .lg-banner::after { content:""; position:absolute; width:120px; height:120px; right:-30px; top:-60px; border-radius:999px; background:rgba(255,255,255,.14); }
-    .lg-banner > * { position:relative; z-index:1; }
-    .lg-banner-ico { display:grid; place-items:center; width:36px; height:36px; flex-shrink:0; border-radius:12px; background:rgba(255,255,255,.2); }
-    .lg-banner-ico svg, .lg-banner-ico img { width:19px; height:19px; }
-    .lg-banner h3 { flex:1; min-width:0; margin:0; font-size:14px; font-weight:800; letter-spacing:-.02em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-    .lg-banner span.lg-count { padding:3px 10px; border-radius:999px; background:rgba(255,255,255,.22); font-size:11px; font-weight:800; }
+    /* ── Sections ── */
+    .lg-list { display:grid; grid-template-columns:minmax(0,1fr); gap:24px; scroll-margin-top:66px; }
+    .lg-section { min-width:0; scroll-margin-top:66px; }
+    .lg-head { display:flex; align-items:center; gap:10px; margin:0 2px 10px; }
+    .lg-head-ico { display:grid; place-items:center; width:34px; height:34px; flex-shrink:0; overflow:hidden; border-radius:50%; background:var(--peach); color:var(--accent); }
+    .lg-head-ico svg, .lg-head-ico img { width:18px; height:18px; }
+    .lg-head h3 { min-width:0; margin:0; overflow:hidden; color:var(--ink); font-size:15.5px; font-weight:800; letter-spacing:-.025em; text-overflow:ellipsis; white-space:nowrap; }
+    .lg-count { flex-shrink:0; color:var(--muted); font-size:12.5px; font-weight:600; font-variant-numeric:tabular-nums; }
 
-    /* Product cards */
-    .lg-products { display:grid; gap:8px; }
-    @media (min-width:768px)  { .lg-products { grid-template-columns:repeat(2, minmax(0,1fr)); } }
-    @media (min-width:1536px) { .lg-products { grid-template-columns:repeat(3, minmax(0,1fr)); } }
-    .lg-card {
-        display:flex; align-items:center; gap:12px; padding:12px; border-radius:18px; background:var(--card); border:1px solid var(--line);
-        transition:transform .2s var(--ease), box-shadow .2s, border-color .2s;
-        animation:lg-rise .4s var(--ease) backwards;
-    }
-    .lg-card:hover { transform:translateY(-1px); box-shadow:0 12px 24px -16px rgba(15,23,42,.3); border-color:color-mix(in srgb, var(--c) 40%, var(--line)); }
-    .lg-thumb { position:relative; width:46px; height:46px; flex-shrink:0; }
-    .lg-thumb > img:first-child, .lg-thumb > .lg-thumb-ico { width:100%; height:100%; border-radius:14px; object-fit:cover; }
-    .lg-thumb-ico { display:grid; place-items:center; background:color-mix(in srgb, var(--c) 14%, transparent); color:var(--c); }
-    .lg-thumb-ico svg, .lg-thumb-ico img { width:22px; height:22px; }
-    .lg-flag { position:absolute; right:-4px; bottom:-4px; width:20px; height:15px; border-radius:3px; object-fit:cover; box-shadow:0 0 0 2px var(--card); }
-    .lg-info { flex:1; min-width:0; }
-    .lg-name { margin:0; font-size:13px; font-weight:700; line-height:1.3; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
-    .lg-meta { display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin-top:5px; }
-    .lg-pill { display:inline-flex; align-items:center; gap:5px; padding:2px 8px; border-radius:999px; font-size:10.5px; font-weight:800; }
-    .lg-pill i { width:6px; height:6px; border-radius:999px; background:currentColor; }
-    .lg-pill.in   { background:rgba(87,194,92,.14); color:#15803d; }
-    .lg-pill.pre  { background:rgba(245,165,36,.16); color:#b45309; }
-    .lg-pill.out  { background:var(--soft); color:var(--muted); }
-    .dark .lg-pill.in  { color:#4ade80; }
-    .dark .lg-pill.pre { color:#fbbf24; }
-    .lg-country { font-size:10.5px; color:var(--muted); }
-    .lg-side { display:flex; flex-direction:column; align-items:flex-end; gap:6px; flex-shrink:0; }
-    .lg-price { font-size:14px; font-weight:800; }
-    .lg-buy {
-        height:32px; padding:0 16px; border:0; border-radius:999px; background:var(--blue); color:#fff;
-        font-size:11.5px; font-weight:800; cursor:pointer; box-shadow:0 8px 16px -8px rgba(59,120,240,.8);
-        transition:background .2s, transform .15s;
-    }
+    /* ── Products. Phones: one joined list. Tablets and up: cards. ── */
+    .lg-products { display:grid; grid-template-columns:minmax(0,1fr); gap:1px; overflow:hidden; border:1px solid var(--line); border-radius:20px; background:var(--line); }
+    .lg-item { display:grid; grid-template-columns:46px minmax(0,1fr) auto; align-items:center; gap:0 12px; min-width:0; padding:13px 12px; background:var(--surface); }
+    .lg-thumb { position:relative; width:46px; height:46px; }
+    .lg-thumb > img:first-child, .lg-thumb-ico { width:100%; height:100%; border-radius:14px; object-fit:cover; }
+    .lg-thumb-ico { display:grid; place-items:center; overflow:hidden; background:var(--peach); color:var(--accent); }
+    .lg-thumb-ico svg, .lg-thumb-ico img { width:23px; height:23px; }
+    .lg-thumb .lg-flag { position:absolute; right:-4px; bottom:-3px; width:20px; height:15px; border-radius:4px; object-fit:cover; box-shadow:0 0 0 2px var(--surface); }
+    .lg-info { min-width:0; }
+    .lg-name { display:-webkit-box; margin:0; overflow:hidden; color:var(--ink); font-size:13.5px; font-weight:700; line-height:1.35; word-break:break-word; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+    .lg-meta { display:flex; flex-wrap:wrap; align-items:center; gap:2px 8px; margin-top:4px; }
+    .lg-country { color:var(--muted); font-size:11.5px; font-weight:500; }
+    .lg-pill { display:inline-flex; align-items:center; gap:5px; font-size:11.5px; font-weight:700; font-variant-numeric:tabular-nums; }
+    .lg-pill i { width:6px; height:6px; border-radius:50%; background:currentColor; }
+    .lg-pill.in  { color:var(--mint); }
+    .lg-pill.pre { color:var(--accent); }
+    .lg-pill.out { color:var(--muted); }
+    .lg-side { display:flex; flex-direction:column; align-items:flex-end; gap:7px; }
+    .lg-price { font-size:14.5px; font-weight:800; white-space:nowrap; }
+    .lg-buy { min-width:70px; height:36px; padding:0 16px; border:0; border-radius:999px; background:var(--blue); color:#fff; font-size:12.5px; font-weight:700; white-space:nowrap; cursor:pointer; transition:background .2s, transform .15s; }
     .lg-buy:hover:not(:disabled) { background:var(--blue-2); }
-    .lg-buy:active:not(:disabled) { transform:scale(.94); }
-    .lg-buy.is-pre { background:var(--amber); box-shadow:0 8px 16px -8px rgba(245,165,36,.8); }
-    .lg-buy:disabled { background:#b6bccb; box-shadow:none; cursor:not-allowed; }
-    .dark .lg-buy:disabled { background:#2a3047; color:#8a92a8; }
-
-    .lg-empty { padding:48px 20px; text-align:center; border-radius:20px; background:var(--card); border:1px dashed var(--line); }
-    .lg-empty b { display:block; font-size:13.5px; }
-    .lg-empty p { margin:4px 0 0; font-size:12px; color:var(--muted); }
-
-    /* ── Modals (moved into <body> by the script) ── */
-    .lg-modal { position:fixed; inset:0; z-index:200; display:flex; align-items:center; justify-content:center; padding:16px; }
-    .lg-scrim { position:absolute; inset:0; background:rgba(10,14,30,.55); backdrop-filter:blur(4px); animation:lg-fade .2s ease-out; }
-    .lg-sheet {
-        position:relative; display:flex; flex-direction:column; width:100%; max-width:440px; max-height:calc(100dvh - 32px);
-        border-radius:26px; background:var(--card); box-shadow:0 30px 70px -20px rgba(0,0,0,.45); overflow:hidden;
-        animation:lg-pop .32s cubic-bezier(.2,.9,.3,1.2);
+    .lg-buy:active:not(:disabled) { transform:scale(.95); }
+    .lg-buy.is-pre { background:var(--blue-t); color:var(--accent); }
+    .lg-buy.is-pre:hover:not(:disabled) { background:var(--peach-2); }
+    .lg-buy:disabled { background:var(--bg); color:var(--muted); cursor:not-allowed; }
+    .lg-item.is-out .lg-thumb, .lg-item.is-out .lg-price { opacity:.55; }
+    @media (min-width:768px) {
+        .lg-list { gap:32px; }
+        .lg-products { grid-template-columns:repeat(auto-fill, minmax(248px, 1fr)); gap:12px; overflow:visible; border:0; border-radius:0; background:none; }
+        .lg-item { grid-template-columns:46px minmax(0,1fr); grid-template-rows:1fr auto; align-items:start; padding:16px; border:1px solid var(--line); border-radius:20px; transition:border-color .2s; }
+        .lg-item:hover { border-color:var(--accent); }
+        .lg-side { grid-column:1 / -1; flex-direction:row; align-items:center; justify-content:space-between; margin-top:14px; padding-top:13px; border-top:1px solid var(--line); }
+        .lg-price { font-size:17px; }
     }
-    .lg-sheet-head { display:flex; align-items:flex-start; gap:12px; padding:18px 18px 14px; border-bottom:1px solid var(--line); }
-    .lg-sheet-ico { display:grid; place-items:center; width:44px; height:44px; flex-shrink:0; border-radius:14px; overflow:hidden; background:var(--soft); color:var(--muted); font-size:12px; font-weight:800; }
+
+    .lg-empty { padding:44px 20px; border-radius:20px; background:var(--bg); text-align:center; }
+    .lg-empty b { display:block; font-size:14.5px; font-weight:700; }
+    .lg-empty p { margin:4px 0 0; color:var(--muted); font-size:12.5px; }
+
+    /* ── Pop-ups (moved into <body> by the script): sheet on phones, centred box above ── */
+    .lg-modal { position:fixed; inset:0; z-index:200; display:flex; align-items:flex-end; justify-content:center; }
+    .lg-scrim { position:absolute; inset:0; background:rgba(8,8,12,.55); animation:lg-fade .25s ease-out; }
+    .lg-sheet { position:relative; display:flex; flex-direction:column; width:100%; max-height:92vh; max-height:92dvh; overflow:hidden; border-radius:26px 26px 0 0; background:var(--surface); animation:lg-up .38s var(--ease); }
+    .lg-sheet-head { display:flex; align-items:flex-start; gap:12px; flex-shrink:0; padding:18px 16px 14px; }
+    .lg-sheet-ico { display:grid; place-items:center; width:46px; height:46px; flex-shrink:0; overflow:hidden; border-radius:14px; background:var(--peach); color:var(--accent); font-size:13px; font-weight:800; }
     .lg-sheet-ico img { width:100%; height:100%; object-fit:cover; }
-    .lg-sheet-head h3 { margin:0; font-size:15px; font-weight:800; line-height:1.3; word-break:break-word; }
-    .lg-sheet-head p { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:5px 0 0; }
-    .lg-chip-price { padding:2px 9px; border-radius:999px; background:rgba(59,120,240,.12); color:var(--blue); font-size:11.5px; font-weight:800; }
-    .lg-close { display:grid; place-items:center; width:34px; height:34px; flex-shrink:0; border:1px solid var(--line); border-radius:999px; background:var(--card); color:var(--muted); cursor:pointer; }
-    .lg-close:hover { background:var(--soft); }
-    .lg-sheet-body { flex:1; overflow-y:auto; padding:16px 18px; }
-    .lg-sheet-foot { padding:14px 18px 18px; border-top:1px solid var(--line); }
+    .lg-sheet-head h3 { margin:0; color:var(--ink); font-size:16px; font-weight:800; line-height:1.3; letter-spacing:-.025em; word-break:break-word; }
+    .lg-sheet-head p { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; margin:4px 0 0; }
+    .lg-sheet-sub { color:var(--muted); font-size:12.5px; line-height:1.45; }
+    .lg-chip-price { font-size:12.5px; font-weight:700; }
+    .lg-close { display:grid; place-items:center; width:38px; height:38px; flex-shrink:0; padding:0; border:1px solid var(--line); border-radius:50%; background:var(--bg); color:var(--ink); cursor:pointer; transition:background .2s; }
+    .lg-close:hover { background:var(--blue-t); color:var(--accent); }
+    .lg-sheet-body { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:4px 16px 18px; }
+    .lg-sheet-foot { flex-shrink:0; padding:14px 16px calc(16px + env(safe-area-inset-bottom, 0px)); border-top:1px solid var(--line); }
+    @media (min-width:640px) {
+        .lg-modal { align-items:center; padding:16px; }
+        .lg-sheet { max-width:440px; max-height:calc(100dvh - 32px); border-radius:26px; animation-name:lg-pop; animation-duration:.25s; }
+        .lg-sheet.is-wide { max-width:500px; }
+        .lg-sheet-head { padding:20px 20px 14px; } .lg-sheet-body { padding:4px 20px 20px; } .lg-sheet-foot { padding:16px 20px 20px; }
+    }
 
-    .lg-note { margin:0 0 14px; padding:12px; border-radius:14px; background:var(--soft); font-size:12px; line-height:1.55; color:var(--muted); white-space:pre-line; word-break:break-word; }
-    .lg-label { display:flex; align-items:center; justify-content:space-between; margin:0 0 8px; font-size:11px; font-weight:800; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); }
-    .lg-label span { letter-spacing:0; text-transform:none; font-weight:600; }
+    .lg-note { margin:0 0 16px; padding:12px 14px; border-radius:16px; background:var(--peach); color:var(--brown); font-size:12.5px; line-height:1.55; white-space:pre-line; word-break:break-word; }
+    .lg-label { display:flex; align-items:baseline; justify-content:space-between; gap:10px; margin:0 0 8px; color:var(--ink); font-size:13px; font-weight:700; }
+    .lg-label span { color:var(--muted); font-size:12px; font-weight:500; }
 
-    .lg-seg { display:grid; grid-template-columns:1fr 1fr; gap:4px; padding:4px; margin-bottom:14px; border-radius:14px; background:var(--soft); }
-    .lg-seg button { height:36px; border:0; border-radius:11px; background:transparent; color:var(--muted); font-size:12px; font-weight:700; cursor:pointer; transition:background .2s, color .2s, box-shadow .2s; }
-    .lg-seg button.is-on { background:var(--card); color:var(--ink); box-shadow:0 4px 12px -6px rgba(15,23,42,.25); }
+    .lg-seg { display:grid; grid-template-columns:1fr 1fr; gap:4px; margin-bottom:16px; padding:4px; border-radius:999px; background:var(--bg); }
+    .lg-seg button { height:38px; border:0; border-radius:999px; background:transparent; color:var(--muted); font-size:12.5px; font-weight:600; cursor:pointer; transition:background .2s, color .2s; }
+    .lg-seg button.is-on { background:var(--surface); color:var(--accent); font-weight:700; box-shadow:0 0 0 1px var(--line); }
 
-    .lg-stepper { display:flex; align-items:center; gap:8px; }
-    .lg-stepper button { display:grid; place-items:center; width:48px; height:48px; flex-shrink:0; border:1px solid var(--line); border-radius:16px;
-                         background:var(--card); color:var(--ink); font-size:20px; font-weight:700; cursor:pointer; transition:background .2s, transform .15s; }
-    .lg-stepper button:hover { background:var(--soft); }
+    .lg-stepper { display:flex; align-items:center; gap:8px; padding:5px; border:1px solid var(--line); border-radius:999px; }
+    .lg-stepper:focus-within { border-color:var(--accent); }
+    .lg-stepper button { display:grid; place-items:center; width:44px; height:44px; flex-shrink:0; padding:0; border:0; border-radius:50%; background:var(--peach); color:var(--accent); font-size:21px; font-weight:700; line-height:1; cursor:pointer; transition:background .2s, transform .15s; }
+    .lg-stepper button:hover { background:var(--peach-2); }
     .lg-stepper button:active { transform:scale(.92); }
-    .lg-stepper input { flex:1; min-width:0; height:48px; border:1px solid var(--line); border-radius:16px; background:var(--card); color:var(--ink);
-                        text-align:center; font-size:18px; font-weight:800; font-variant-numeric:tabular-nums; outline:0; box-shadow:none !important; }
-    .lg-stepper input:focus { border-color:var(--blue); }
+    .lg-stepper input { flex:1; min-width:0; height:44px; padding:0; border:0; outline:0; background:transparent; color:var(--ink); font-size:19px; font-weight:800; font-variant-numeric:tabular-nums; text-align:center; box-shadow:none !important; appearance:textfield; -moz-appearance:textfield; }
+    .lg-stepper input::-webkit-inner-spin-button, .lg-stepper input::-webkit-outer-spin-button { margin:0; -webkit-appearance:none; }
 
     .lg-deliv { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:16px; }
+    .lg-deliv.is-foot { margin:0 0 12px; }
     .lg-deliv label { position:relative; cursor:pointer; }
     .lg-deliv input { position:absolute; opacity:0; pointer-events:none; }
-    .lg-deliv span { display:flex; align-items:center; justify-content:center; gap:7px; height:46px; border:1.5px solid var(--line); border-radius:14px;
-                     font-size:12px; font-weight:700; transition:border-color .2s, background .2s, color .2s; }
-    .lg-deliv svg { width:16px; height:16px; }
-    .lg-deliv input:checked + span { border-color:var(--blue); background:rgba(59,120,240,.08); color:var(--blue); }
+    .lg-deliv span { display:flex; align-items:center; justify-content:center; gap:7px; height:46px; border:1px solid var(--line); border-radius:15px; color:var(--ink); font-size:12.5px; font-weight:600; transition:border-color .2s, background .2s, color .2s; }
+    .lg-deliv svg { width:16px; height:16px; flex-shrink:0; }
+    .lg-deliv input:checked + span { border-color:var(--accent); background:var(--blue-t); color:var(--accent); font-weight:700; }
 
-    .lg-rows { display:grid; gap:6px; max-height:280px; overflow-y:auto; padding-right:2px; }
-    .lg-row { display:flex; align-items:center; gap:10px; min-width:0; padding:10px; border:1.5px solid var(--line); border-radius:14px; cursor:pointer;
-              transition:border-color .2s, background .2s; }
-    .lg-row.is-on { border-color:var(--blue); background:rgba(59,120,240,.07); }
+    /* Account rows (built by the script) */
+    .lg-rows { display:grid; grid-template-columns:minmax(0,1fr); gap:7px; }
+    #m-preview-list { max-height:280px; overflow-y:auto; }
+    .lg-row { position:relative; display:flex; align-items:center; gap:10px; min-width:0; padding:10px 10px 10px 12px; border:1px solid var(--line); border-radius:15px; cursor:pointer; transition:border-color .2s, background .2s, opacity .2s; }
+    #m-preview-list .lg-row { outline-offset:-3px; }
+    .lg-row.is-on { border-color:var(--accent); background:var(--blue-t); }
     .lg-row.is-off { opacity:.45; }
     .lg-row input { position:absolute; opacity:0; pointer-events:none; }
-    .lg-check { display:grid; place-items:center; width:22px; height:22px; flex-shrink:0; border-radius:7px; border:2px solid #c9cee0; background:var(--card); transition:background .2s, border-color .2s; }
-    .lg-check svg { width:12px; height:12px; color:#fff; opacity:0; transform:scale(.4); transition:opacity .2s, transform .25s cubic-bezier(.3,1.6,.5,1); }
-    .lg-row.is-on .lg-check { background:var(--blue); border-color:var(--blue); }
-    .lg-row.is-on .lg-check svg { opacity:1; transform:none; }
+    .lg-check { display:grid; place-items:center; width:22px; height:22px; flex-shrink:0; border:2px solid color-mix(in srgb, var(--muted) 55%, transparent); border-radius:50%; transition:background .2s, border-color .2s; }
+    .lg-check svg { width:12px; height:12px; color:#fff; opacity:0; transition:opacity .2s; }
+    .lg-row.is-on .lg-check { border-color:var(--blue); background:var(--blue); }
+    .lg-row.is-on .lg-check svg { opacity:1; }
     .lg-row-text { flex:1; min-width:0; }
-    .lg-row-text b { display:block; font-size:12.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-    .lg-row-text small { display:block; font-size:11px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-    .lg-peek { flex-shrink:0; padding:6px 10px; border:1px solid var(--line); border-radius:999px; font-size:11px; font-weight:700; color:var(--ink); text-decoration:none; }
-    .lg-peek:hover { background:var(--soft); }
-    .lg-info-msg { padding:24px 8px; text-align:center; font-size:12px; color:var(--muted); }
-    .lg-info-msg.bad { color:var(--coral); }
+    .lg-row-text b, .lg-row-text small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .lg-row-text b { font-size:13px; font-weight:700; }
+    .lg-row-text small { color:var(--muted); font-size:11.5px; }
+    .lg-peek { flex-shrink:0; padding:8px 12px; border-radius:999px; background:var(--peach); color:var(--brown); font-size:11.5px; font-weight:700; text-decoration:none; }
+    .lg-peek:hover { background:var(--peach-2); }
+    .lg-info-msg { margin:0; padding:26px 10px; color:var(--muted); font-size:12.5px; text-align:center; }
+    .lg-info-msg.bad { color:var(--bad); }
 
-    .lg-error { margin-top:14px; padding:11px 12px; border-radius:14px; background:rgba(236,92,61,.1); color:#c2410c; font-size:12px; font-weight:600; text-align:center; }
-    .dark .lg-error { color:#fdba74; }
-    .lg-total { display:flex; align-items:baseline; justify-content:space-between; margin-bottom:12px; }
-    .lg-total span { font-size:12.5px; font-weight:700; color:var(--muted); }
-    .lg-total b { font-size:20px; font-weight:800; }
-    .lg-cta { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; height:50px; border:0; border-radius:999px;
-              background:var(--blue); color:#fff; font-size:14px; font-weight:800; cursor:pointer;
-              box-shadow:0 14px 28px -14px rgba(59,120,240,.85); transition:background .2s, transform .15s; }
-    .lg-cta:hover:not(:disabled) { background:var(--blue-2); }
-    .lg-cta:active:not(:disabled) { transform:scale(.98); }
-    .lg-cta:disabled { background:#b6bccb; box-shadow:none; cursor:not-allowed; }
-    .dark .lg-cta:disabled { background:#2a3047; color:#8a92a8; }
-    .lg-cta.is-busy::before { content:""; width:16px; height:16px; border-radius:999px; border:2.5px solid rgba(255,255,255,.4); border-top-color:#fff; animation:lg-spin .7s linear infinite; }
-    .lg-ghost { display:flex; align-items:center; justify-content:center; gap:6px; flex:1; height:46px; border:1px solid var(--line); border-radius:999px;
-                background:var(--card); color:var(--ink); font-size:12.5px; font-weight:700; cursor:pointer; text-decoration:none; }
-    .lg-ghost:hover { background:var(--soft); }
-    .lg-primary { display:flex; align-items:center; justify-content:center; gap:6px; flex:1; height:46px; border-radius:999px; background:var(--blue); color:#fff !important;
-                  font-size:12.5px; font-weight:800; text-decoration:none; }
-    .lg-green { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; height:46px; margin-top:8px; border-radius:999px; background:#22c55e;
-                color:#fff !important; font-size:12.5px; font-weight:800; text-decoration:none; }
+    .lg-error { margin:14px 0 0; padding:11px 14px; border-radius:15px; background:var(--bad-t); color:var(--bad); font-size:12.5px; font-weight:600; line-height:1.45; }
+    .lg-error.is-foot { margin:0 0 12px; }
+    .lg-total { display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin-bottom:12px; }
+    .lg-total > span { color:var(--muted); font-size:13px; font-weight:600; }
+    .lg-total > span b { color:var(--ink); font-weight:700; }
+    .lg-total > b { font-size:22px; font-weight:800; }
+
+    /* Buttons */
+    .lg-cta, .lg-ghost, .lg-primary, .lg-group { display:flex; align-items:center; justify-content:center; gap:8px; border-radius:999px; font-weight:700; text-decoration:none; cursor:pointer; transition:background .2s, transform .15s; }
+    .lg-cta { width:100%; height:50px; border:0; background:var(--blue); color:#fff; font-size:14.5px; }
+    .lg-cta:hover:not(:disabled), .lg-primary:hover { background:var(--blue-2); }
+    .lg-cta:active:not(:disabled), .lg-ghost:active, .lg-primary:active { transform:scale(.98); }
+    .lg-cta:disabled { background:var(--bg); color:var(--muted); cursor:not-allowed; }
+    .lg-cta.is-busy:disabled { background:var(--blue); color:#fff; }
+    .lg-cta.is-busy::before { content:""; width:17px; height:17px; border:2.5px solid rgba(255,255,255,.4); border-top-color:#fff; border-radius:50%; animation:lg-spin .7s linear infinite; }
+    .lg-ghost, .lg-primary { flex:1; height:46px; font-size:13px; }
+    .lg-ghost { border:1px solid var(--line); background:var(--surface); color:var(--ink); }
+    .lg-ghost:hover { border-color:var(--accent); color:var(--accent); }
+    .lg-primary { background:var(--blue); color:#fff; }
+    .lg-group { height:46px; margin-top:8px; background:var(--peach); color:var(--brown); font-size:13px; }
+    .lg-group:hover { background:var(--peach-2); }
+    .lg-pair { display:flex; gap:8px; }
 
     /* Receipt */
-    .lg-success { display:grid; place-items:center; width:44px; height:44px; flex-shrink:0; border-radius:999px; background:var(--green); color:#fff;
-                  box-shadow:0 10px 20px -10px rgba(87,194,92,.9); animation:lg-pop .45s cubic-bezier(.3,1.6,.5,1); }
-    .lg-acc { border:1px solid var(--line); border-radius:16px; overflow:hidden; }
+    .lg-success { display:grid; place-items:center; width:46px; height:46px; flex-shrink:0; border-radius:50%; background:var(--mint-t); color:var(--mint); }
+    .lg-acc { overflow:hidden; border:1px solid var(--line); border-radius:16px; }
     .lg-acc + .lg-acc { margin-top:8px; }
-    .lg-acc-head { display:flex; align-items:center; justify-content:space-between; padding:8px 12px; background:var(--soft); }
-    .lg-acc-head span { font-size:10.5px; font-weight:800; letter-spacing:.1em; color:var(--muted); }
-    .lg-acc-head button { padding:4px 10px; border:0; border-radius:999px; background:rgba(59,120,240,.12); color:var(--blue); font-size:11px; font-weight:800; cursor:pointer; }
-    .lg-acc pre { margin:0; max-height:160px; overflow:auto; padding:10px 12px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12px; line-height:1.55;
-                  white-space:pre-wrap; word-break:break-all; color:var(--ink); }
-    .lg-file { padding:22px 16px; border-radius:18px; background:var(--soft); text-align:center; }
-    .lg-file b { display:block; font-size:13.5px; }
-    .lg-file p { margin:4px 0 14px; font-size:12px; color:var(--muted); }
+    .lg-acc-head { display:flex; align-items:center; justify-content:space-between; padding:7px 7px 7px 14px; background:var(--bg); }
+    .lg-acc-head span { color:var(--muted); font-size:12px; font-weight:700; }
+    .lg-acc-head button { height:32px; padding:0 13px; border:0; border-radius:999px; background:var(--blue-t); color:var(--accent); font-size:12px; font-weight:700; cursor:pointer; }
+    .lg-acc pre { max-height:160px; margin:0; padding:11px 14px; overflow:auto; color:var(--ink); font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12.5px; line-height:1.55; white-space:pre-wrap; word-break:break-all; }
+    .lg-file { padding:22px 16px 16px; border-radius:18px; background:var(--bg); text-align:center; }
+    .lg-file b { display:block; font-size:14.5px; font-weight:700; }
+    .lg-file p { margin:4px 0 16px; color:var(--muted); font-size:12.5px; }
 
-    .lg-toast { position:fixed; left:50%; bottom:110px; z-index:210; transform:translateX(-50%); max-width:calc(100% - 32px); padding:11px 16px; border-radius:16px;
-                background:#0f172a; color:#fff; font-size:12.5px; font-weight:700; box-shadow:0 18px 40px -12px rgba(0,0,0,.4); animation:lg-pop .25s ease-out; }
-    .lg-toast.is-error { background:var(--coral); }
+    .lg.lg-toast { position:fixed; left:50%; bottom:calc(var(--tabbar) + 24px + env(safe-area-inset-bottom, 0px)); z-index:210; width:max-content; max-width:calc(100% - 32px); padding:12px 18px; border-radius:999px; background:var(--night-2); color:#fff; font-size:13px; font-weight:600; transform:translateX(-50%); animation:lg-fade .2s ease-out; }
+    .lg.lg-toast.is-error { background:#b91c1c; }
 
-    @keyframes lg-rise { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
     @keyframes lg-fade { from { opacity:0; } }
-    @keyframes lg-pop  { from { opacity:0; transform:translateY(10px) scale(.94); } }
+    @keyframes lg-up   { from { transform:translateY(100%); } }
+    @keyframes lg-pop  { from { opacity:0; transform:translateY(12px) scale(.97); } }
     @keyframes lg-spin { to { transform:rotate(360deg); } }
-    @media (prefers-reduced-motion: reduce) { .lg *, .lg-modal * { animation:none !important; } }
 
-    /* ═════ Responsive tuning ═════ */
-    .lg { min-width:0; }
-    .lg-info { overflow:hidden; }
+    /* Very small phones */
     @media (max-width:374px) {
-        .lg-card { gap:10px; padding:10px; border-radius:16px; }
+        .lg-cats { margin-left:-10px; margin-right:-10px; padding-left:10px; padding-right:10px; }
+        .lg-item { grid-template-columns:40px minmax(0,1fr) auto; gap:0 10px; padding:12px 10px; }
         .lg-thumb { width:40px; height:40px; }
-        .lg-name { font-size:12px; }
-        .lg-price { font-size:12.5px; }
-        .lg-buy { height:30px; padding:0 12px; font-size:11px; }
-        .lg-banner { padding:11px 12px; }
-        .lg-banner h3 { font-size:13px; }
-        .lg-cats { margin:0 -10px 14px; padding:2px 10px 4px; }
-        .lg-sheet-head, .lg-sheet-body, .lg-sheet-foot { padding-left:14px; padding-right:14px; }
-        .lg-deliv span { font-size:11px; gap:5px; }
-        .lg-stepper button { width:44px; height:44px; }
+        .lg-name { font-size:12.5px; }
+        .lg-price { font-size:13px; }
+        .lg-buy { min-width:0; padding:0 13px; }
+        .lg-deliv span { gap:5px; font-size:11.5px; }
     }
-    /* Tablets and up: cards get a little more air */
-    @media (min-width:768px) { .lg-card { padding:14px; } .lg-list { gap:26px; } }
-    /* Short screens (landscape phones): pop-ups use the full height */
-    @media (max-height:560px) { .lg-modal { padding:8px; } .lg-sheet { max-height:calc(100dvh - 16px); border-radius:20px; } }
-
-    /* ═════ Overflow guard: grids never grow wider than the screen ═════ */
-    .lg-list, .lg-products { grid-template-columns:minmax(0, 1fr); }
-    @media (min-width:768px)  { .lg-products { grid-template-columns:repeat(2, minmax(0,1fr)); } }
-    @media (min-width:1536px) { .lg-products { grid-template-columns:repeat(3, minmax(0,1fr)); } }
-    .lg-section, .lg-card, .lg-banner, .lg-info, .lg-search { min-width:0; max-width:100%; }
-    .lg-banner h3, .lg-banner .lg-count, .lg-banner-ico { color:#fff !important; }
-    .lg-name { color:var(--ink); word-break:break-word; }
-    .lg-cat { max-width:80vw; }
-    .lg-cat { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 </style>
 
 <div class="lg">
     @include('partials.banners', ['class' => 'mb-4'])
 
-    {{-- Search --}}
-    <label for="product-search" class="sr-only">{{ __('Search products') }}</label>
-    <div class="lg-search">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
-        <input id="product-search" type="search" autocomplete="off" placeholder="{{ __('Search :n products…', ['n' => number_format($productCount)]) }}">
+    <div class="lg-hero">
+        <svg class="app-bars" viewBox="0 0 120 100" aria-hidden="true"><rect x="0" y="58" width="24" height="60" rx="12"/><rect x="32" y="36" width="24" height="80" rx="12"/><rect x="64" y="10" width="24" height="110" rx="12"/><circle class="app-bars-dot" cx="108" cy="8" r="17"/></svg>
+        <h2>{{ __('Ready-made accounts, delivered the instant you buy.') }}</h2>
+        <label for="product-search" class="sr-only">{{ __('Search products') }}</label>
+        <div class="lg-search">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+            <input id="product-search" type="search" autocomplete="off" placeholder="{{ __('Search :n products…', ['n' => number_format($productCount)]) }}">
+        </div>
     </div>
 
-    {{-- Category jump chips --}}
+    {{-- Category filter --}}
     @if (count($groups) > 1)
-        <nav class="lg-cats" aria-label="{{ __('Categories') }}">
+        <div class="lg-cats" role="group" aria-label="{{ __('Categories') }}">
+            <button type="button" class="lg-cat is-all" data-cat="" aria-pressed="true">{{ __('All') }}</button>
             @foreach ($groups as $g)
-                <a href="#cat-{{ Str::slug($g['name']) }}" class="lg-cat" style="--c: {{ $tones[$loop->index % count($tones)] }}">
+                <button type="button" class="lg-cat" data-cat="{{ $loop->index }}" aria-pressed="false">
                     <span class="lg-cat-ico">@include('partials.brand-icon', ['icon' => $g['icon'] ?? '', 'class' => 'h-4 w-4'])</span>
                     {{ $g['name'] }}
-                </a>
+                </button>
             @endforeach
-        </nav>
+        </div>
+    @else
+        <div style="height:18px"></div>
     @endif
 
-    {{-- Sections --}}
+    {{-- Products --}}
     <div id="product-list" class="lg-list">
         @forelse ($groups as $g)
-            @php $tone = $tones[$loop->index % count($tones)]; @endphp
-            <section data-group id="cat-{{ Str::slug($g['name']) }}" class="lg-section" style="--c: {{ $tone }}">
-                <div class="lg-banner">
-                    <span class="lg-banner-ico">@include('partials.brand-icon', ['icon' => $g['icon'] ?? '', 'class' => 'h-[18px] w-[18px]'])</span>
+            <section data-group="{{ $loop->index }}" id="cat-{{ Str::slug($g['name']) }}" class="lg-section">
+                <div class="lg-head">
+                    <span class="lg-head-ico">@include('partials.brand-icon', ['icon' => $g['icon'] ?? '', 'class' => 'h-4 w-4'])</span>
                     <h3>{{ $g['name'] }}</h3>
                     <span class="lg-count">{{ count($g['products']) }}</span>
                 </div>
@@ -279,8 +265,7 @@
                             $pre  = $p['pre_order'] && $p['stock'] === 0;
                             $out  = ! $p['pre_order'] && $p['stock'] === 0;
                         @endphp
-                        <article class="lg-card" data-name="{{ Str::lower($p['name']) }}"
-                                 style="animation-delay: {{ min($loop->index * 30, 300) }}ms">
+                        <article class="lg-item {{ $out ? 'is-out' : '' }}" data-name="{{ Str::lower($p['name']) }}">
                             <span class="lg-thumb">
                                 @if (! empty($p['image']))
                                     <img src="{{ $p['image'] }}" alt="" loading="lazy">
@@ -397,7 +382,7 @@
         <div class="lg-sheet-head">
             <div style="min-width:0;flex:1">
                 <h3 id="pk-name"></h3>
-                <p style="font-size:11.5px;color:var(--muted)">{{ __('Open a profile to preview it, then tick the ones you want.') }}</p>
+                <p class="lg-sheet-sub">{{ __('Open a profile to preview it, then tick the ones you want.') }}</p>
             </div>
             <button type="button" id="pk-close" class="lg-close" aria-label="{{ __('Close') }}">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
@@ -405,12 +390,12 @@
         </div>
 
         <div class="lg-sheet-body">
-            <div id="pk-list" class="lg-rows" style="max-height:none"></div>
+            <div id="pk-list" class="lg-rows"></div>
         </div>
 
         <div class="lg-sheet-foot">
-            <div class="lg-total"><span><b id="pk-count" style="font-size:13px;color:var(--ink)">0</b> {{ __('selected') }} <span id="pk-max"></span></span><b id="pk-total" class="lg-num"></b></div>
-            <div class="lg-deliv" style="margin:0 0 12px">
+            <div class="lg-total"><span><b id="pk-count">0</b> {{ __('selected') }} <span id="pk-max"></span></span><b id="pk-total" class="lg-num"></b></div>
+            <div class="lg-deliv is-foot">
                 <label>
                     <input type="radio" name="pk-delivery" value="screen" checked>
                     <span>{{ __('On screen') }}</span>
@@ -420,7 +405,7 @@
                     <span>{{ __('Download') }}</span>
                 </label>
             </div>
-            <p id="pk-error" class="lg-error" style="margin:0 0 12px" hidden></p>
+            <p id="pk-error" class="lg-error is-foot" hidden></p>
             <button type="button" id="pk-buy" class="lg-cta" disabled>{{ __('Select accounts') }}</button>
         </div>
     </div>
@@ -429,14 +414,14 @@
 {{-- ═══════════════ Receipt ═══════════════ --}}
 <div id="receipt" class="lg lg-modal" hidden>
     <div class="lg-scrim" id="receipt-scrim"></div>
-    <div class="lg-sheet" role="dialog" aria-modal="true" aria-labelledby="r-title" style="max-width:500px">
+    <div class="lg-sheet is-wide" role="dialog" aria-modal="true" aria-labelledby="r-title">
         <div class="lg-sheet-head" style="align-items:center">
             <span class="lg-success">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
             </span>
             <div style="min-width:0;flex:1">
                 <h3 id="r-title">{{ __('Order delivered') }}</h3>
-                <p id="r-sub" style="font-size:12px;color:var(--muted)"></p>
+                <p id="r-sub" class="lg-sheet-sub"></p>
             </div>
             <button type="button" id="r-close" class="lg-close" aria-label="{{ __('Close') }}">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
@@ -448,7 +433,7 @@
             <div id="r-file" class="lg-file" hidden>
                 <b>{{ __('Your accounts are ready') }}</b>
                 <p>{{ __('Kept in your orders — download again anytime.') }}</p>
-                <div style="display:flex;gap:8px">
+                <div class="lg-pair">
                     <a id="r-download" href="#" class="lg-ghost">{{ __('.txt file') }}</a>
                     <a id="r-download-pdf" href="#" class="lg-primary">{{ __('PDF') }}</a>
                 </div>
@@ -456,12 +441,12 @@
         </div>
 
         <div class="lg-sheet-foot">
-            <div style="display:flex;gap:8px">
+            <div class="lg-pair">
                 <button type="button" id="r-copy-all" class="lg-ghost">{{ __('Copy all') }}</button>
                 <a id="r-orders" href="{{ Route::has('orders.index') ? route('orders.index', ['tab' => 'accounts']) : '#' }}" class="lg-primary">{{ __('My orders') }}</a>
             </div>
             @if ($mGroupUrl !== '')
-                <a href="{{ $mGroupUrl }}" target="_blank" rel="noopener" class="lg-green">{{ $mGroupLabel }}</a>
+                <a href="{{ $mGroupUrl }}" target="_blank" rel="noopener" class="lg-group">{{ $mGroupLabel }}</a>
             @endif
         </div>
     </div>
@@ -503,7 +488,11 @@
     }
 
     const bySlug = new Map((cfg.products || []).map((p) => [p.slug, p]));
-    const money  = (p, n) => p.price.formatted.replace(/[\d.,]+/, (p.price.amount * n).toLocaleString());
+    // Keeps the same number of decimals as the listed price.
+    const money  = (p, n) => p.price.formatted.replace(/\d[\d.,]*/, (m) => {
+        const d = (m.match(/\.(\d{1,2})$/) || ['', ''])[1].length;
+        return (p.price.amount * n).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: Math.max(d, 2) });
+    });
     const ceilingOf = (p) => (p.pre_order && p.stock === 0 ? p.max : Math.min(p.max, p.stock));
 
     async function api(url, options = {}) {
@@ -565,29 +554,37 @@
 
     function lockScroll(on) { document.body.style.overflow = on ? 'hidden' : ''; }
 
-    /* ── Search ─────────────────────────────────────────────────── */
+    /* ── Search + category filter ───────────────────────────────── */
     const search = $('product-search');
-    if (search) {
-        search.addEventListener('input', () => {
-            const q = search.value.trim().toLowerCase();
-            let total = 0;
-            document.querySelectorAll('#product-list [data-group]').forEach((section) => {
-                let shown = 0;
-                section.querySelectorAll('article[data-name]').forEach((card) => {
-                    const on = !q || card.dataset.name.includes(q);
-                    card.style.display = on ? '' : 'none';
-                    if (on) {
-                        card.style.animation = 'none'; void card.offsetWidth; card.style.animation = '';
-                        card.style.animationDelay = Math.min(shown * 25, 250) + 'ms';
-                        shown++;
-                    }
-                });
-                section.style.display = shown ? '' : 'none';
-                total += shown;
+    const cats   = document.querySelectorAll('.lg-cat');
+    let cat = '';
+    function filter() {
+        const q = search.value.trim().toLowerCase();
+        let total = 0;
+        document.querySelectorAll('#product-list [data-group]').forEach((section) => {
+            let shown = 0;
+            section.querySelectorAll('article[data-name]').forEach((card) => {
+                const on = (!cat || section.dataset.group === cat) && (!q || card.dataset.name.includes(q));
+                card.style.display = on ? '' : 'none';
+                if (on) shown++;
             });
-            show($('no-match'), total === 0);
+            section.style.display = shown ? '' : 'none';
+            total += shown;
         });
+        show($('no-match'), total === 0 && bySlug.size > 0);
     }
+    function pickCat(value) {
+        cat = value;
+        cats.forEach((c) => c.setAttribute('aria-pressed', c.dataset.cat === value ? 'true' : 'false'));
+    }
+    search.addEventListener('input', () => { pickCat(''); filter(); });   // a search always looks through everything
+    cats.forEach((c) => c.addEventListener('click', () => {
+        search.value = '';
+        pickCat(c.dataset.cat);
+        filter();
+        const list = $('product-list');
+        if (list.getBoundingClientRect().top < 60) list.scrollIntoView({ block: 'start' });
+    }));
 
     /* ── Selectable account rows (shared by modal + picker) ─────── */
     function renderRows(box, items, selected, max, onChange) {
@@ -630,9 +627,11 @@
     async function loadRows(box, product, selected, onChange, hintEl) {
         box.innerHTML = '<p class="lg-info-msg">Loading accounts…</p>';
         if (hintEl) hintEl.textContent = '';
+        box.dataset.slug = product.slug;
         let res;
         try { res = await api(cfg.routes.items + '/' + encodeURIComponent(product.slug) + '/list'); }
-        catch (e) { box.innerHTML = '<p class="lg-info-msg bad">Could not load accounts.</p>'; return; }
+        catch (e) { if (box.dataset.slug === product.slug) box.innerHTML = '<p class="lg-info-msg bad">Could not load accounts.</p>'; return; }
+        if (box.dataset.slug !== product.slug) return;   // another product was opened meanwhile
         if (!res.ok) { box.replaceChildren(el('p', 'lg-info-msg bad', res.body.message || 'Unavailable')); return; }
 
         const items = res.body.data.items || [];
@@ -728,7 +727,7 @@
             q = parseInt($('m-qty').value, 10);
             if (isNaN(q) || q < 1) q = 1;
             if (q > c) q = c;
-            $('m-qty').value = q;
+            if ($('m-qty').value !== '') $('m-qty').value = q;   // let the box be empty while typing
             btn.disabled = buying || c < 1;
             btn.textContent = current.pre_order && current.stock === 0 ? 'Pre-order ' + q : 'Buy ' + q + (q > 1 ? ' accounts' : ' account');
         }
@@ -748,6 +747,7 @@
     $('m-minus').addEventListener('click', () => { $('m-qty').value = Math.max(1, (parseInt($('m-qty').value, 10) || 1) - 1); recalc(); });
     $('m-plus').addEventListener('click',  () => { $('m-qty').value = (parseInt($('m-qty').value, 10) || 1) + 1; recalc(); });
     $('m-qty').addEventListener('input', recalc);
+    $('m-qty').addEventListener('blur', () => { if ($('m-qty').value === '') { $('m-qty').value = 1; recalc(); } });
 
     $('m-buy').addEventListener('click', async () => {
         // One purchase at a time from this page, however fast the taps.
