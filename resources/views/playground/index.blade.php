@@ -89,10 +89,14 @@
     .pg-item { position:relative; display:flex; flex-direction:column; min-width:0; border:1px solid var(--line); border-radius:18px; background:var(--surface); overflow:hidden; animation:pg-in .4s var(--ease) backwards; }
     .pg-item.is-wide { grid-column:1 / -1; }
     .pg-pic { display:grid; place-items:center; width:100%; aspect-ratio:1; border:0; background:var(--bg); overflow:hidden; color:var(--muted); }
-    .pg-pic img { display:block; width:100%; height:100%; object-fit:cover; }
+    /* Site-wide picture styles must not colour or hide these */
+    .pg .pg-pic img { display:block; width:100%; height:100%; margin:0; object-fit:cover; border-radius:0 !important; background:none !important; opacity:1 !important; filter:none !important; box-shadow:none !important; animation:none !important; }
+    .pg .pg-pic::before, .pg .pg-pic::after { content:none !important; }
+    .pg .pg-pic.is-wait { background:linear-gradient(110deg, var(--bg) 35%, var(--peach) 50%, var(--bg) 65%) 0 0 / 260% 100%; animation:pg-load 1.5s linear infinite !important; }
+    .pg .pg-pic.is-wait img { visibility:hidden; }
     /* Squares behind see-through pictures */
-    .pg-item[data-tool="background"] .pg-pic { background:repeating-conic-gradient(#e9e9ec 0 25%, #fff 0 50%) 0 0 / 18px 18px; }
-    .pg-item[data-tool="background"] .pg-pic img { object-fit:contain; }
+    .pg-item[data-tool="background"] a.pg-pic:not(.is-wait) { background:repeating-conic-gradient(#e9e9ec 0 25%, #fff 0 50%) 0 0 / 18px 18px; }
+    .pg .pg-item[data-tool="background"] .pg-pic img { object-fit:contain; }
     .pg-foot { display:flex; align-items:center; gap:8px; padding:8px 8px 8px 12px; }
     .pg-foot span { flex:1; min-width:0; }
     .pg-foot b, .pg-foot small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -252,7 +256,7 @@
             'ruleImage' => __('Do not make nude pictures, fake receipts or IDs, or pictures of real people without their permission.'),
             'ruleBack' => __('Your photo is only used to make this. It is not saved on our site.'),
             'ruleVoice' => __('Do not use it to pretend to be another person or company.'),
-            'back' => __('Your :p is back in your wallet.'), 'expired' => __('File removed after 30 days'), 'save' => __('Download'),
+            'back' => __('Your :p is back in your wallet.'), 'expired' => __('File removed after 30 days'), 'save' => __('Download'), 'tapOpen' => __('Tap to open your picture'),
             'net' => __('No connection. Tap again; you will not be charged twice.'), 'oops' => __('Something went wrong. Please try again.'), 'slow' => __('Too many tries. Please wait a minute.'),
             'session' => __('Your session expired. Reload the page and try again.'), 'badPhoto' => __('This file could not be opened. Please use a JPG or PNG photo.'), 'big' => __('This photo is too big. Please use a smaller one.'),
         ],
@@ -290,7 +294,11 @@
         } else if (o.status === 'done' && wide) {
             var a = el('audio'); a.controls = true; a.preload = 'none'; a.src = o.url; box.append(a);
         } else if (o.status === 'done') {
-            var link = el('a', 'pg-pic'), img = el('img'); link.href = o.url; link.target = '_blank'; link.rel = 'noopener'; img.src = o.url; img.alt = o.label; img.loading = 'lazy'; link.append(img); box.append(link);
+            var link = el('a', 'pg-pic'), img = el('img'); link.href = o.url; link.target = '_blank'; link.rel = 'noopener'; img.alt = o.label; img.loading = 'lazy';
+            link.classList.add('is-wait');   // a moving placeholder until the picture has really arrived
+            img.onload = function () { link.classList.remove('is-wait'); };
+            img.onerror = function () { link.classList.remove('is-wait'); link.replaceChildren(el('span', 'pg-note', t.tapOpen)); };
+            img.src = o.url + '?small=1'; link.append(img); box.append(link);
         } else {
             var note = el('div', wide ? 'pg-note' : 'pg-pic'); note.append(el('span', wide ? null : 'pg-note', o.status === 'expired' ? t.expired : (o.why || '') + ' ' + fill(t.back, { p: o.total }))); box.append(note);
         }

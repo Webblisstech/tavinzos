@@ -179,12 +179,75 @@ class PlayShop
 
             if (! $ext) {
                 self::refund($order, 'unexpected file ' . mb_substr($mime, 0, 40));
+            } elseif ($wrong = self::wrongPicture($order, $body)) {
+                Log::warning('Playground: wrong picture came back, refunded', ['ref' => $order->reference, 'detail' => $wrong]);
+                self::refund($order, $wrong);
             } elseif (Storage::disk('local')->put($file = self::FOLDER . '/' . $order->reference . '.' . $ext, $body)) {
                 self::finish($order, $file, $mime);
             }
         }
 
         return self::find($order->reference);
+    }
+
+    private static function smallName(string $file): string
+    {
+        return preg_replace('/\.\w+$/', '', $file) . '-small.webp';
+    }
+
+    /** A light copy for the list, made once. Null when the server cannot make one. */
+    public static function small(object $order): ?string
+    {
+        $disk = Storage::disk('local');
+        $name = self::smallName($order->file);
+
+        if ($disk->exists($name)) {
+            return $name;
+        }
+        if (! str_starts_with((string) $order->mime, 'image/') || ! function_exists('imagewebp')) {
+            return null;
+        }
+
+        try {
+            $full = @imagecreatefromstring((string) $disk->get($order->file));
+            if (! $full) {
+                return null;
+            }
+
+            $scale = min(1, 640 / max(imagesx($full), imagesy($full)));
+            $w     = max(1, (int) round(imagesx($full) * $scale));
+            $h     = max(1, (int) round(imagesy($full) * $scale));
+            $copy  = imagecreatetruecolor($w, $h);
+
+            imagealphablending($copy, false);   // keep see-through parts see-through
+            imagesavealpha($copy, true);
+            imagecopyresampled($copy, $full, 0, 0, 0, 0, $w, $h, imagesx($full), imagesy($full));
+
+            ob_start();
+            $ok   = imagewebp($copy, null, 82);
+            $body = (string) ob_get_clean();
+
+            return $ok && $body !== '' && $disk->put($name, $body) ? $name : null;
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /** A cut-out must have the shape of the photo it came from. Returns what is wrong, or null. */
+    private static function wrongPicture(object $order, string $body): ?string
+    {
+        if ($order->tool !== 'background') {
+            return null;
+        }
+
+        [$w, $h]   = array_slice(@getimagesizefromstring($body) ?: [], 0, 2) + [0, 0];
+        [$pw, $ph] = ((json_decode((string) $order->input, true) ?: [])['shape'] ?? []) + [0, 0];
+
+        if (min($w, $h) < 32) {
+            return "wrong picture: {$w}x{$h}";
+        }
+
+        return $pw && $ph && abs(($w / $h) / ($pw / $ph) - 1) > 0.05 ? "wrong picture: {$w}x{$h} for {$pw}x{$ph}" : null;
     }
 
     /** Run by the schedule: finishes jobs whose customer left, refunds stuck ones, removes old files. */
@@ -206,7 +269,7 @@ class PlayShop
         }
 
         foreach (DB::table(self::TABLE)->whereNotNull('file')->where('created_at', '<', now()->subDays($days))->limit(200)->get(['id', 'file']) as $o) {
-            Storage::disk('local')->delete($o->file);
+            Storage::disk('local')->delete([$o->file, self::smallName($o->file)]);
             DB::table(self::TABLE)->where('id', $o->id)->update(['file' => null]);
         }
     }

@@ -78,19 +78,21 @@ class PlaygroundController extends Controller
             }
 
             $photo = null;
+            $shape = [];
             if ($tool === 'background') {
                 $file  = $request->file('photo');
+                $shape = array_slice(getimagesize($file->getRealPath()) ?: [], 0, 2);
                 $photo = 'data:' . $file->getMimeType() . ';base64,' . base64_encode((string) file_get_contents($file->getRealPath()));
             }
 
             $input = match ($tool) {
-                'background' => [],
+                'background' => ['shape' => $shape],   // the finished picture must have the same shape
                 'voice', 'voice_hd' => ['text' => $text, 'voice' => $data['voice'] ?? array_key_first($tool === 'voice' ? PlayShop::VOICES : PlayShop::VOICES_HD), 'speed' => round((float) ($data['speed'] ?? 1), 1)],
                 default      => ['text' => $text, 'size' => $data['size'] ?? 'square_hd'],
             };
 
             try {
-                $order = PlayShop::open($userId, $tool, $tool === 'background' ? __('Background removed') : mb_substr((string) preg_replace('/\s+/', ' ', $text), 0, 120), $input, $total, $data['request_id']);
+                $order = PlayShop::open($userId, $tool, $tool === 'background' ? __('Remove background') : mb_substr((string) preg_replace('/\s+/', ' ', $text), 0, 120), $input, $total, $data['request_id']);
             } catch (InsufficientFunds $e) {
                 return $this->fail(__('You need :gap more in your wallet.', ['gap' => $this->cash(ceil($total - $e->balance))]), 'INSUFFICIENT_FUNDS');
             }
@@ -122,6 +124,11 @@ class PlaygroundController extends Controller
         $name    = 'tavinzos-' . strtolower(substr($order->reference, 2, 8)) . '.' . pathinfo($order->file, PATHINFO_EXTENSION);
         $headers = ['Content-Type' => $order->mime, 'X-Content-Type-Options' => 'nosniff', 'Cache-Control' => 'private, max-age=86400'];
         $path    = Storage::disk('local')->path($order->file);
+
+        // The list shows a light copy, so it opens fast on a weak network.
+        if ($request->boolean('small') && ($small = PlayShop::small($order))) {
+            return response()->file(Storage::disk('local')->path($small), ['Content-Type' => 'image/webp'] + $headers);
+        }
 
         return $request->boolean('save') ? response()->download($path, $name, $headers) : response()->file($path, $headers);
     }
