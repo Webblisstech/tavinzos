@@ -77,6 +77,10 @@
         ['label' => __('Delivered'), 'value' => $rate === null ? '—' : rtrim(rtrim(number_format($rate, 1), '0'), '.') . '%', 'sub' => $rate === null ? __('No numbers in 24h') : __('codes received · 24h')],
     ];
 
+    // Shown only when the Playground is live and the video tool is switched on in admin.
+    $canAnimate = Route::has('playground.index')
+        && rescue(fn () => (string) \Illuminate\Support\Facades\DB::table('settings')->where('key', 'playground.model_video')->value('value'), '') !== '';
+
     $arrow = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>';
 @endphp
 
@@ -224,6 +228,16 @@
     @keyframes dash-x     { from { transform:scaleX(0); } }
     @keyframes dash-y     { from { transform:scaleY(0); } }
     @keyframes dash-blink { 50% { opacity:.25; } }
+    /* Image to video */
+    .dash a.dash-vid { display:flex; align-items:center; gap:12px; min-width:0; padding:12px 14px 12px 12px; border-radius:20px; background:var(--peach, #fae8e0); color:var(--brown, #5b1e0b); text-decoration:none; transition:transform .2s var(--d-ease); }
+    .dash a.dash-vid:active { transform:scale(.985); }
+    .dash-vid-ico { position:relative; display:grid; place-items:center; width:46px; height:46px; flex-shrink:0; border-radius:15px; background:var(--d-red); color:#fff; }
+    .dash-vid-ico::after { content:""; position:absolute; inset:0; border:2px solid var(--d-red); border-radius:15px; animation:dash-vid 2.4s ease-out infinite; }
+    .dash-vid-text { flex:1; min-width:0; }
+    .dash-vid-text b { display:block; font-size:13.5px; font-weight:700; line-height:1.4; }
+    .dash-vid-text small { display:block; margin-top:1px; font-size:11.5px; line-height:1.4; opacity:.85; }
+    .dash-vid-go { flex-shrink:0; display:inline-flex; align-items:center; height:34px; padding:0 14px; border-radius:17px; background:var(--d-red); color:#fff; font-size:12px; font-weight:700; }
+    @keyframes dash-vid { from { opacity:.6; transform:none; } 70%, to { opacity:0; transform:scale(1.28); } }
     @media (prefers-reduced-motion: reduce) { .dash *, .dash > *, .dash *::before, .dash *::after { animation:none !important; transition:none !important; } }
 </style>
 
@@ -290,6 +304,16 @@
     </nav>
         </div>
     </section>
+
+    @if ($canAnimate)
+        <section style="--o:1">
+            <a href="{{ route('playground.index', ['tool' => 'video']) }}" class="dash-vid">
+                <span class="dash-vid-ico"><svg viewBox="0 0 24 24" width="22" height="22" style="display:block;width:22px !important;height:22px !important;max-width:none !important" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="12.500" height="12" rx="3"/><path d="m15.500 10.500 5.500-3v9l-5.500-3z"/></svg></span>
+                <span class="dash-vid-text"><b>{{ __('Image to video') }}</b><small>{{ __('Make a picture, then watch it move') }}</small></span>
+                <span class="dash-vid-go">{{ __('Try it') }}</span>
+            </a>
+        </section>
+    @endif
 
     {{-- Banners are off for now. To bring them back, move this line out of the comment:
          @include('partials.banners', ['class' => '']) --}}

@@ -9,10 +9,12 @@
     $icons = [
         'image'      => '<rect x="3.500" y="4.500" width="17" height="15" rx="3.500"/><circle cx="9" cy="10" r="1.600"/><path d="m4.500 17.500 4.700-4.300 3 2.700 3.300-3.400 4.500 4.500"/>',
         'background' => '<circle cx="6.500" cy="7" r="2.600"/><circle cx="6.500" cy="17" r="2.600"/><path d="M8.600 8.500 20 17M8.600 15.500 20 7"/>',
+        'video'      => '<rect x="3.500" y="6" width="12" height="12" rx="3"/><path d="m15.500 10.500 5-3v9l-5-3"/>',
         'voice'      => '<path d="M4 10v4M8 6.500v11M12 4v16M16 8v8M20 10.500v3"/>',
     ];
     $tools = array_filter([
         'image'      => $prices['image'] !== null || $prices['image_hd'] !== null ? __('Create picture') : null,
+        'video'      => $prices['video'] !== null ? __('Image to video') : null,
         'background' => $prices['background'] !== null ? __('Remove background') : null,
         'voice'      => $prices['voice'] !== null || $prices['voice_hd'] !== null ? __('Text to voice') : null,
     ]);
@@ -79,6 +81,17 @@
     .pg-swap { display:inline-flex; align-items:center; height:30px; margin-top:4px; padding:0 13px; border-radius:15px; background:var(--surface); box-shadow:inset 0 0 0 1px var(--line); font-size:11.5px; font-weight:700; color:var(--ink); }
 
     .pg-bad { padding:9px 13px; border-radius:14px; background:var(--blue-t); font-size:12.5px; font-weight:600; line-height:1.45; color:var(--accent); animation:pg-in .3s var(--ease); }
+    /* Your pictures, to turn into video */
+    .pg-strip { display:flex; gap:8px; margin:0 -13px; padding:3px 13px; overflow-x:auto; scrollbar-width:none; }
+    .pg-strip::-webkit-scrollbar { display:none; }
+    .pg-strip button { position:relative; flex:0 0 92px; height:92px; padding:0; border:0; border-radius:15px; background:var(--bg); overflow:hidden; box-shadow:0 0 0 1px var(--line); transition:transform .15s, box-shadow .2s; }
+    .pg-strip button:active { transform:scale(.95); }
+    .pg .pg-strip img { display:block; width:100%; height:100%; object-fit:cover; background:none !important; opacity:1 !important; }
+    .pg-strip button[aria-pressed="true"] { box-shadow:0 0 0 2.5px var(--blue); }
+    .pg-strip button[aria-pressed="true"]::after { content:"✓"; position:absolute; top:6px; right:6px; display:grid; place-items:center; width:21px; height:21px; border-radius:50%; background:var(--blue); color:#fff; font-size:12px; font-weight:800; }
+    .pg-first { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:11px 11px 11px 14px; border-radius:15px; background:var(--bg); font-size:12px; line-height:1.45; }
+    .pg-first button { flex-shrink:0; height:38px; padding:0 15px; border:0; border-radius:19px; background:var(--blue); color:#fff; font-size:12px; font-weight:700; }
+
     /* Charge */
     .pg-charge { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:54px; padding:8px 14px; border-radius:15px; background:var(--peach); color:var(--brown); }
     .pg-charge b { flex-shrink:0; font-size:19px; font-weight:800; }
@@ -110,10 +123,12 @@
     .pg-foot b { font-size:12px; font-weight:600; }
     .pg-foot small { margin-top:1px; font-size:11px; color:var(--muted); }
     .pg-save { display:grid; place-items:center; width:36px; height:36px; flex-shrink:0; border-radius:50%; background:var(--peach); color:var(--accent); }
+    .pg-item video { display:block; width:100%; max-height:440px; background:#000; }
+    .pg-move { position:absolute; left:8px; top:8px; display:inline-flex; align-items:center; gap:5px; height:36px; padding:0 12px 0 10px; border:0; border-radius:18px; background:rgba(20,20,24,.72); color:#fff; font-size:11.5px; font-weight:700; }
     .pg-item audio { display:block; width:calc(100% - 16px); height:40px; margin:10px 8px 0; }
     .pg-note { display:grid; place-items:center; gap:8px; padding:14px; text-align:center; font-size:11.5px; line-height:1.45; color:var(--muted); }
     .pg-work { position:relative; display:grid; place-items:center; align-content:center; gap:10px; width:100%; aspect-ratio:1; background:linear-gradient(110deg, var(--bg) 35%, var(--peach) 50%, var(--bg) 65%) 0 0 / 260% 100%; animation:pg-load 1.5s linear infinite !important; font-size:12px; font-weight:600; color:var(--muted); }
-    .is-wide .pg-work { aspect-ratio:auto; min-height:64px; }
+    .is-wide .pg-work { aspect-ratio:auto; min-height:92px; padding:16px; text-align:center; }
     .pg-dots { display:flex; gap:5px; }
     .pg-dots i { width:8px; height:8px; border-radius:50%; background:var(--blue); animation:pg-dot 1s ease-in-out infinite !important; }
     .pg-dots i:nth-child(2) { animation-delay:.15s !important; } .pg-dots i:nth-child(3) { animation-delay:.3s !important; }
@@ -196,6 +211,26 @@
                     </div>
                 </div>
 
+                {{-- Video: only from pictures made here --}}
+                <div class="pg-part" data-part="video" hidden>
+                    <div>
+                        <p class="pg-label">{{ __('Choose one of your pictures') }}</p>
+                        <div class="pg-strip" id="pg-strip" role="group" aria-label="{{ __('Your pictures') }}"></div>
+                        <div class="pg-first" id="pg-first" hidden>
+                            <span>{{ __('You need a picture first. Make one here, then bring it to life.') }}</span>
+                            <button type="button" id="pg-first-go">{{ __('Create picture') }}</button>
+                        </div>
+                    </div>
+                    <div>
+                        <p class="pg-label">{{ __('Movement') }} <small>{{ __('About 5 seconds, no sound') }}</small></p>
+                        <button type="button" class="pg-box" data-open="move" aria-haspopup="dialog"></button>
+                    </div>
+                    <div>
+                        <label class="pg-label" for="pg-extra">{{ __('What should happen?') }} <small>{{ __('Optional') }}</small></label>
+                        <textarea id="pg-extra" maxlength="500" style="min-height:70px" placeholder="{{ __('Example: steam rises from the rice') }}"></textarea>
+                    </div>
+                </div>
+
                 {{-- Background --}}
                 <div class="pg-part" data-part="background" hidden>
                     <div>
@@ -260,6 +295,7 @@
     <div class="pgs-body" id="pgs-body"></div>
 </dialog>
 <template id="pg-down-ico">{!! $line('<path d="m6 9 6 6 6-6"/>', 15) !!}</template>
+<template id="pg-film-ico">{!! $line($icons['video'], 14) !!}</template>
 <template id="pg-no-ico">{!! $line('<path d="M12 7.500v5.500M12 16.500v.2"/><circle cx="12" cy="12" r="9"/>', 16) !!}</template>
 <template id="pg-save-ico">{!! $line($down, 17) !!}</template>
 @endsection
@@ -269,6 +305,10 @@
     $who    = fn (array $names) => collect($names)->map(fn ($name, $code) => ['v' => $code, 'name' => $name, 'sub' => in_array($name, $female, true) ? __('Female') : __('Male'), 'face' => mb_substr($name, 0, 1)])->values();
     $pgData = [
         'lists' => [
+            'move' => ['title' => __('Movement'), 'rows' => collect([
+                'calm' => [__('Gentle'), __('Small natural movement')], 'zoom' => [__('Zoom in'), __('Camera moves closer')], 'slide' => [__('Slide'), __('Camera moves left to right')],
+                'orbit' => [__('Circle'), __('Camera goes around it')], 'lively' => [__('Lively'), __('More movement')],
+            ])->only($moves)->map(fn ($m, $k) => ['v' => $k, 'name' => $m[0], 'sub' => $m[1], 'face' => mb_substr($m[0], 0, 1)])->values()],
             'size' => ['title' => __('Shape'), 'rows' => [
                 ['v' => 'square_hd',      'name' => __('Square'), 'sub' => __('Logo'),      'shape' => [14, 14]],
                 ['v' => 'portrait_4_3',   'name' => __('Post'),   'sub' => __('Instagram'),     'shape' => [12, 16]],
@@ -299,7 +339,8 @@
         'prices' => $prices, 'balance' => $balance, 'symbol' => $symbol, 'made' => $made, 'max' => $maxText,
         'urls' => ['make' => route('playground.make'), 'status' => url('/playground/items')],
         't' => [
-            'wallet' => __('Wallet: :p'), 'short' => __('You need :gap more in your wallet.'), 'needText' => __('Type what you want'), 'needPhoto' => __('Choose a photo'), 'needSay' => __('Type some text'),
+            'wallet' => __('Wallet: :p'), 'short' => __('You need :gap more in your wallet.'), 'needText' => __('Type what you want'), 'needPhoto' => __('Choose a photo'), 'needSay' => __('Type some text'), 'needPic' => __('Choose a picture'), 'animate' => __('Animate'), 'makingVideo' => __('Making your video. This can take a few minutes.'),
+            'ruleVideo' => __('Works with pictures you made here. Do not use it to copy a real person.'),
             'create' => __('Create'), 'starting' => __('Starting…'), 'making' => __('Making it…'), 'long' => __('Still working…'), 'letters' => __(':n of :m'),
             'ruleImage' => __('Do not make nude pictures, fake receipts or IDs, or pictures of real people without their permission.'),
             'ruleBack' => __('Your photo is only used to make this. It is not saved on our site.'),
@@ -316,7 +357,9 @@
 (function () {
     var cfg = window.PLAY, t = cfg.t, balance = cfg.balance, prices = cfg.prices;
     var $ = function (id) { return document.getElementById(id); };
-    var form = $('pg-form'), grid = $('pg-grid');
+    var form = $('pg-form'), grid = $('pg-grid'), source = null;
+    var pics = cfg.made.filter(isPic);
+    function isPic(o) { return o.status === 'done' && o.tool.indexOf('image') === 0; }
 
     function num(n) { return Number(n).toLocaleString('en-US'); }
     function cash(n) { return cfg.symbol + num(n); }
@@ -335,10 +378,12 @@
 
     /* ── What you made ── */
     function card(o) {
-        var wide = o.tool === 'voice', box = el('div', 'pg-item' + (wide ? ' is-wide' : ''));
+        var wide = o.tool === 'voice' || o.tool === 'video', box = el('div', 'pg-item' + (wide ? ' is-wide' : ''));
         box.dataset.ref = o.ref; box.dataset.tool = o.tool;
         if (o.status === 'making') {
-            var w = el('div', 'pg-work'), dots = el('div', 'pg-dots'); dots.append(el('i'), el('i'), el('i')); w.append(dots, el('span', null, t.making)); box.append(w);
+            var w = el('div', 'pg-work'), dots = el('div', 'pg-dots'); dots.append(el('i'), el('i'), el('i')); w.append(dots, el('span', null, o.tool === 'video' ? t.makingVideo : t.making)); box.append(w);
+        } else if (o.status === 'done' && o.tool === 'video') {
+            var v = el('video'); v.controls = true; v.playsInline = true; v.loop = true; v.preload = 'metadata'; v.src = o.url; box.append(v);
         } else if (o.status === 'done' && wide) {
             var a = el('audio'); a.controls = true; a.preload = 'none'; a.src = o.url; box.append(a);
         } else if (o.status === 'done') {
@@ -347,6 +392,10 @@
             img.onload = function () { link.classList.remove('is-wait'); };
             img.onerror = function () { link.classList.remove('is-wait'); link.replaceChildren(el('span', 'pg-note', t.tapOpen)); };
             img.src = o.url + '?small=1'; link.append(img); box.append(link);
+            if (o.tool.indexOf('image') === 0 && form && prices.video !== null) {
+                var go = el('button', 'pg-move'); go.type = 'button'; go.append(document.importNode($('pg-film-ico').content, true), el('span', null, t.animate));
+                go.addEventListener('click', function () { source = o.ref; setTool('video'); form.scrollIntoView({ block: 'start', behavior: 'smooth' }); }); box.append(go);
+            }
         } else {   // not made, or removed after 30 days
             var slim = el('div', 'pg-slim'), face = el('span', 'pg-face'), say = el('span');
             slim.dataset.ref = o.ref; face.append(document.importNode($('pg-no-ico').content, true));
@@ -364,6 +413,7 @@
     function put(o) {
         var old = grid.querySelector('[data-ref="' + o.ref + '"]'), now = card(o);
         if (old) old.replaceWith(now); else grid.prepend(now);
+        if (isPic(o) && !pics.some(function (p) { return p.ref === o.ref; })) { pics.unshift(o); if (form) drawStrip(); }
         empty(); return now;
     }
     function watch(ref) {
@@ -389,17 +439,17 @@
 
     /* ── Choosing ── */
     var tool = null, pick = { size: 'square_hd', quality: prices.image !== null ? 'image' : 'image_hd', say: prices.voice !== null ? 'voice' : 'voice_hd', speed: '1' }, photo = null, busy = false, unsure = null;
-    var bad = $('pg-bad'), words = { image: $('pg-prompt'), voice: $('pg-say') };
+    var bad = $('pg-bad'), words = { image: $('pg-prompt'), voice: $('pg-say'), video: $('pg-extra') };
     function sku() { return tool === 'image' ? pick.quality : tool === 'voice' ? pick.say : tool; }
     function text() { return words[tool] ? words[tool].value.trim() : ''; }
     function price(key, units) { return prices[key] === null || !units ? null : Math.floor((units * prices[key] + 999999) / 1000000) + prices.flat; }   // same whole-number sum as the server
-    function units() { return tool === 'voice' ? Array.from(text()).length : tool === 'background' ? (photo ? 1 : 0) : (Array.from(text()).length > 1 ? 1 : 0); }
+    function units() { return tool === 'voice' ? Array.from(text()).length : tool === 'background' ? (photo ? 1 : 0) : tool === 'video' ? (source ? 1 : 0) : (Array.from(text()).length > 1 ? 1 : 0); }
     function oops(msg) { bad.textContent = msg || ''; bad.hidden = !msg; }
 
     function draw() {
         var n = units(), total = price(sku(), n), show = total !== null ? total : tool === 'voice' ? 0 : price(sku(), 1) || 0, short = total !== null && total > balance;
         form.querySelectorAll('[data-total]').forEach(function (x) { x.textContent = cash(show); });
-        var note = short ? fill(t.short, { gap: cash(Math.ceil(total - balance)) }) : n ? fill(t.wallet, { p: cash(Math.floor(balance)) }) : tool === 'background' ? t.needPhoto : tool === 'voice' ? t.needSay : t.needText;
+        var note = short ? fill(t.short, { gap: cash(Math.ceil(total - balance)) }) : n ? fill(t.wallet, { p: cash(Math.floor(balance)) }) : tool === 'background' ? t.needPhoto : tool === 'video' ? t.needPic : tool === 'voice' ? t.needSay : t.needText;
         form.querySelectorAll('[data-note]').forEach(function (x) { x.textContent = note; });
         $('pg-go').disabled = busy || total === null; $('pg-go').hidden = short; $('pg-fund').hidden = !short;
         $('pg-go-text').textContent = busy ? t.starting : t.create;
@@ -410,11 +460,24 @@
         });
         $('pg-count').textContent = fill(t.letters, { n: num(Array.from(words.voice.value.trim()).length), m: num(cfg.max) });
     }
+    function drawStrip() {
+        if (source && !pics.some(function (p) { return p.ref === source; })) source = null;
+        $('pg-strip').replaceChildren.apply($('pg-strip'), pics.map(function (p) {
+            var b = el('button'), img = el('img'); b.type = 'button'; b.setAttribute('aria-label', p.label); b.setAttribute('aria-pressed', p.ref === source ? 'true' : 'false');
+            img.alt = ''; img.loading = 'lazy'; img.src = p.url + '?small=1'; b.append(img);
+            b.addEventListener('click', function () { source = p.ref; oops(''); drawStrip(); draw(); });
+            return b;
+        }));
+        $('pg-strip').hidden = !pics.length; $('pg-first').hidden = !!pics.length;
+    }
     function setTool(k) {
         tool = k; oops('');
         form.querySelectorAll('.pg-tab').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.tool === k ? 'true' : 'false'); });
         form.querySelectorAll('[data-part]').forEach(function (p) { p.hidden = p.dataset.part !== k; });
-        $('pg-rule').textContent = k === 'image' ? t.ruleImage : k === 'voice' ? t.ruleVoice : t.ruleBack;
+        $('pg-rule').textContent = k === 'image' ? t.ruleImage : k === 'voice' ? t.ruleVoice : k === 'video' ? t.ruleVideo : t.ruleBack;
+        if (k === 'video') drawStrip();
+        var tab = form.querySelector('.pg-tab[aria-pressed="true"]'), row = tab.parentNode;
+        if (row.scrollWidth > row.clientWidth) row.scrollTo({ left: tab.offsetLeft - row.offsetLeft - (row.clientWidth - tab.offsetWidth) / 2, behavior: 'smooth' });
         draw();
     }
     form.querySelectorAll('.pg-tab').forEach(function (b) { b.addEventListener('click', function () { setTool(b.dataset.tool); }); });
@@ -449,7 +512,8 @@
     form.querySelectorAll('[data-open]').forEach(function (b) { b.addEventListener('click', function () { openList(b.dataset.open); }); });
     $('pgs-x').addEventListener('click', function () { sheet.close(); });
     sheet.addEventListener('click', function (e) { if (e.target === sheet) sheet.close(); });
-    [words.image, words.voice].forEach(function (w) { w.addEventListener('input', function () { oops(''); draw(); }); });
+    $('pg-first-go').addEventListener('click', function () { var b = form.querySelector('[data-tool="image"]'); if (b) b.click(); });
+    [words.image, words.voice, words.video].forEach(function (w) { w.addEventListener('input', function () { oops(''); draw(); }); });
 
     /* Photo: made smaller on the phone first, so it uploads fast */
     var drop = $('pg-drop'), seen = null, reads = 0;
@@ -486,6 +550,7 @@
         var order = { tool: sku(), expected: total };
         if (tool === 'image') { order.text = text(); order.size = pick.size; }
         if (tool === 'voice') { order.text = text(); order.voice = pick['name_' + pick.say]; order.speed = pick.speed; }
+        if (tool === 'video') { order.source = source; order.move = pick.move; if (text()) order.text = text(); }
         var same = JSON.stringify([order, tool === 'background' ? photo.size + '/' + reads : 0]);
         // The last try had no answer and nothing changed: use its id again, so it can never be paid twice.
         order.request_id = unsure && unsure.same === same ? unsure.id : id();
@@ -507,7 +572,9 @@
             oops(r.http === 419 || r.http === 401 ? t.session : r.http === 413 ? t.big : r.http === 429 && !j.code ? t.slow : first || j.message || t.oops); draw();
         }).catch(function () { busy = false; unsure = { same: same, id: order.request_id }; oops(t.net); draw(); });
     });
-    setTool(form.querySelector('.pg-tab').dataset.tool);
+    // A link can open one tool directly: /playground?tool=video
+    var want = new URLSearchParams(location.search).get('tool'), tabs = [].slice.call(form.querySelectorAll('.pg-tab'));
+    setTool((tabs.filter(function (b) { return b.dataset.tool === want; })[0] || tabs[0]).dataset.tool);
 })();
 </script>
 @endverbatim
