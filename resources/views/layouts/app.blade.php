@@ -429,13 +429,11 @@
         __('Services') => [
             ['label' => __('Numbers'),         'route' => 'numbers.index',      'art' => 'phone',  'c' => '#d9562a'],
             ['label' => __('Logs store'),      'route' => 'logs.index',         'art' => 'bag',    'c' => '#8a4a31'],
-            // Opens the logs store for now. Change the route when it has its own page.
-            ['label' => __('Buy socials'),     'route' => 'logs.index',         'art' => 'key',    'c' => '#e8894f', 'alias' => true],
+            ['label' => __('Proxies'),        'route' => 'proxies.index',     'art' => 'net',    'c' => '#8a4a31'],
             // These show "Soon" until a route with that name exists, then become links by themselves.
             ['label' => __('Telegram'),       'route' => 'telegram.index',    'art' => 'plane',  'c' => '#d9562a'],
             ['label' => __('Grow followers'), 'route' => 'followers.index',   'art' => 'grow',   'c' => '#e0693c'],
             ['label' => __('Playground'),     'route' => 'playground.index',  'art' => 'spark',  'c' => '#e8894f'],
-            ['label' => __('Proxies'),        'route' => 'proxies.index',     'art' => 'net',    'c' => '#8a4a31'],
             ['label' => __('Tickets'),        'route' => 'tickets.index',     'art' => 'ticket', 'c' => '#a65a3c'],
             ['label' => __('Tracking'),       'route' => 'tracking.index',    'art' => 'track',  'c' => '#c07f40'],
         ],
