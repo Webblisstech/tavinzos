@@ -129,8 +129,9 @@ class GrowApi
     /** One provider row, or null when we do not sell it. */
     private static function read(array $row): ?array
     {
-        $name = trim((string) preg_replace('/\s+/', ' ', strip_tags((string) ($row['name'] ?? ''))));
-        $cat  = (string) ($row['category'] ?? '');
+        $text = fn ($v) => trim((string) preg_replace('/\s+/', ' ', strip_tags(html_entity_decode((string) $v, ENT_QUOTES | ENT_HTML5, 'UTF-8'))));
+        $name = $text($row['name'] ?? '');
+        $cat  = $text($row['category'] ?? '');
         $rate = (float) ($row['rate'] ?? 0);
         $min  = max(1, (int) ($row['min'] ?? 1));
         $max  = min(1000000, (int) ($row['max'] ?? 0));
@@ -150,7 +151,7 @@ class GrowApi
             return null;
         }
 
-        $cat = mb_substr(self::clean(trim((string) preg_replace('/\s+/', ' ', strip_tags($cat)))), 0, 120);
+        $cat = mb_substr(self::clean($cat), 0, 120);
         $cat = $cat === 'Service' ? self::PLATFORMS[$platform][0] : $cat;
 
         return [
@@ -166,6 +167,7 @@ class GrowApi
             'cat_code' => substr(hash_hmac('sha256', 'cat|' . $platform . '|' . $cat, self::key()), 0, 12),
             'ng'       => (bool) preg_match('/nigeria|naija|\x{1F1F3}\x{1F1EC}/iu', $name . ' ' . $cat),
             'desc'     => self::describe((string) ($row['desc'] ?? $row['description'] ?? ''), $platform),
+            'refill'   => filter_var($row['refill'] ?? false, FILTER_VALIDATE_BOOL),
             'time'     => self::time($row['average_time'] ?? $row['avg_time'] ?? null),
         ];
     }
@@ -222,6 +224,85 @@ class GrowApi
         }, preg_split('/\R/', $text) ?: []), fn ($line) => preg_match('/[\p{L}\p{N}]/u', $line));
 
         return mb_substr(implode("\n", $lines), 0, 700);
+    }
+
+    /**
+     * Your own descriptions, typed in Admin, Settings, Followers:
+     *
+     *   # TikTok: Nigerian Services        a category, a service name, or a service number
+     *   Starts in 0-5 minutes
+     *   Average time: 2 hours
+     *
+     *   # all                              everything without its own text
+     *
+     * Several # lines directly under each other share the text below them.
+     *
+     * The closest match wins: number, service name, category, then "all".
+     *
+     * @return array{desc: string, time: string}
+     */
+    public static function about(array $s): array
+    {
+        $raw   = (string) self::setting('followers.notes', '');
+        $notes = self::$notes[md5($raw)] ??= self::parse($raw);
+
+        foreach (['n:' . $s['id'], self::plain($s['name']), self::plain($s['cat']), 'all'] as $key) {
+            if ($key !== '' && isset($notes[$key])) {
+                return ['desc' => $notes[$key]['desc'] ?: $s['desc'], 'time' => $notes[$key]['time'] ?: $s['time']];
+            }
+        }
+
+        return ['desc' => $s['desc'], 'time' => $s['time']];
+    }
+
+    private static array $notes = [];
+
+    private static function parse(string $raw): array
+    {
+        $out  = [];
+        $keys = [];
+        $head = false;   // the line above was a # line, so this one shares its text
+
+        foreach (preg_split('/\R/', strip_tags($raw)) ?: [] as $line) {
+            $line = trim($line);
+
+            if (str_starts_with($line, '#')) {
+                $title = trim($line, "# \t");
+                $key   = ctype_digit($title) ? 'n:' . $title : self::plain($title);
+                $keys  = $head ? $keys : [];
+
+                if ($key !== '') {
+                    $keys[]    = $key;
+                    $out[$key] = ['desc' => '', 'time' => ''];
+                }
+
+                $head = true;
+                continue;
+            }
+
+            $head = false;
+
+            // A copied line with the provider's name in it is left out.
+            if (! $keys || $line === '' || self::hideBrand($line) !== $line) {
+                continue;
+            }
+
+            foreach ($keys as $key) {
+                if (preg_match('/^average time\s*:?-?\s*(.+)$/i', $line, $m)) {
+                    $out[$key]['time'] = mb_substr($m[1], 0, 40);
+                } else {
+                    $out[$key]['desc'] = mb_substr(ltrim($out[$key]['desc'] . "\n" . $line), 0, 700);
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /** Letters and numbers only, so emojis, capitals and spaces do not matter. */
+    private static function plain(string $text): string
+    {
+        return trim((string) preg_replace('/[^\p{L}\p{N}]+/u', ' ', mb_strtolower($text)));
     }
 
     /** "161" (minutes) or "2 hours 41 minutes". Empty when the provider does not say. */

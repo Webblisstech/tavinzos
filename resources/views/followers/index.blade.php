@@ -255,6 +255,7 @@
                         <p class="gr-desc-text is-cut" id="gr-desc"></p>
                         <button type="button" id="gr-desc-more" hidden>{{ __('Read more') }}</button>
                         <p><span>{{ __('Link example:') }}</span> <b id="gr-eg" style="font-weight:600"></b></p>
+                        <p><span>{{ __('Refill:') }}</span> <b id="gr-refill" style="font-weight:600"></b></p>
                         <p id="gr-time" hidden><span>{{ __('Average time:') }}</span> <b id="gr-time-v" style="font-weight:600"></b></p>
                     </div>
                 </div>
@@ -362,7 +363,7 @@
             'loadFail' => __('Could not load the services.'), 'retry' => __('Try again'), 'wallet' => __('Wallet: :p'), 'short' => __('You need :gap more in your wallet.'),
             'pickPack' => __('Choose a service'), 'pack' => __('Package'), 'low' => __('Lowest price'), 'change' => __('Change'), 'choose' => __('Choose'),
             'all' => __('Search all services'), 'cats' => __('Category'), 'svcs' => __('Service'), 'phCat' => __('Search categories'), 'phSvc' => __('Search this category'), 'phAll' => __('Try: tiktok likes'),
-            'type' => __('Type a word to search every platform, like "tiktok likes" or "nigerian".'), 'inAll' => __('Search all services'), 'packs' => __(':n services'), 'pack1' => __('1 service'), 'seeMore' => __('Read more'), 'seeLess' => __('Read less'), 'found' => __(':n found'), 'some' => __(':s of :n'), 'none' => __('Nothing matches ":q". Try fewer words.'), 'refill' => __('Refill'), 'more' => __('Show more'),
+            'type' => __('Type a word to search every platform, like "tiktok likes" or "nigerian".'), 'inAll' => __('Search all services'), 'packs' => __(':n services'), 'pack1' => __('1 service'), 'seeMore' => __('Read more'), 'seeLess' => __('Read less'), 'found' => __(':n found'), 'some' => __(':s of :n'), 'none' => __('Nothing matches ":q". Try fewer words.'), 'refill' => __('Refill'), 'yes' => __('Yes'), 'no2' => __('No'), 'more' => __('Show more'),
             'pickQty' => __('Type how many'), 'outOf' => __('This service allows :min to :max'),
             'hintPage' => __('Link to the page or channel. It must be public.'), 'hintPost' => __('Link to the post or video. It must be public.'),
             'badLink' => __('Paste a full :name link.'),
@@ -486,6 +487,7 @@
         text.textContent = about; text.hidden = !about; text.classList.add('is-cut'); more.textContent = t.seeMore; more.hidden = !(about && text.scrollHeight > text.clientHeight + 2);
         $('gr-eg').parentNode.hidden = /example|\.com\/|t\.me\//i.test(s.desc || '');
         $('gr-eg').textContent = (examples[s.platform] || [plat.hosts[0] + '/…'])[s.goal === 'followers' ? 0 : 1] || plat.hosts[0] + '/…';
+        $('gr-refill').textContent = s.refill ? t.yes : t.no2;
         $('gr-time').hidden = !s.time; $('gr-time-v').textContent = s.time || '';
     }
     function pick(s, isLowest) {

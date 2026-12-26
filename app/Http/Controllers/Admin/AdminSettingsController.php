@@ -99,6 +99,7 @@ class AdminSettingsController extends Controller
         'followers.markup_mode'      => ['string', 'Followers', 'Profit type', 'percent: added to the cost. flat: the same naira amount on every order.', 'select:percent,flat'],
         'followers.markup_value'     => ['float',  'Followers', 'Profit value', 'e.g. 35 for 35 percent, or 500 for ₦500 flat. Change this too when you change the type.', 'number'],
         'followers.rate'             => ['float',  'Followers', 'Exchange rate', '0 = automatic: naira stays as it is, dollars use the main USD rate. For any other currency, type how many naira one unit is worth.', 'number'],
+        'followers.notes'            => ['string', 'Followers', 'Service descriptions', 'Start each one with # and the category, service name or service number. Write the text under it. Use # all for every other service.', 'textarea'],
         'followers.ig_user_id'       => ['string', 'Followers', 'Instagram account ID', 'Optional, to check that an Instagram account is real. The number of your own business account, not the username.', 'text'],
         'followers.ig_token'         => ['secret', 'Followers', 'Instagram access token', 'Optional. From your own Meta developer app. Never shown to customers.', 'secret'],
 
@@ -189,6 +190,11 @@ class AdminSettingsController extends Controller
             // A blank secret means "keep the current value" — don't overwrite.
             if ($type === 'secret' && ($raw === null || trim((string) $raw) === '')) {
                 continue;
+            }
+
+            // An emptied text box arrives as null: save it as empty.
+            if ($input === 'textarea' && $raw === null && $request->exists($this->field($key))) {
+                $raw = '';
             }
 
             // Skip untouched non-bool fields that came back null (not rendered).

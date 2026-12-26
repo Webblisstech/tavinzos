@@ -83,7 +83,7 @@
             <div class="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2">
                 @foreach ($fields as $f)
                     @php $name = str_replace('.', '__', $f['key']); @endphp
-                    <div class="@if (Str::startsWith($f['input'], 'toggle')) sm:col-span-2 @endif">
+                    <div class="@if (in_array($f['input'], ['toggle', 'textarea'], true)) sm:col-span-2 @endif">
                         @if ($f['input'] === 'toggle')
                             <label class="flex items-start justify-between gap-4 rounded-xl border border-ink-200 p-3.5 dark:border-ink-800">
                                 <span>
@@ -112,6 +112,10 @@
                                     <input id="{{ $name }}" name="{{ $name }}" value="{{ $cval }}" data-color-hex maxlength="7"
                                            class="h-11 w-full rounded-xl border-ink-300 font-mono text-[13.5px] uppercase dark:border-ink-700 dark:bg-ink-900">
                                 </div>
+                            @elseif ($f['input'] === 'textarea')
+                                <textarea id="{{ $name }}" name="{{ $name }}" rows="{{ $f['key'] === 'followers.notes' ? 14 : 4 }}"
+                                          @if ($f['key'] === 'followers.notes') placeholder="# TikTok: Nigerian Services&#10;Starts in 0-5 minutes.&#10;Average time: 2 hours&#10;&#10;# all&#10;Keep your account public until it is done." @endif
+                                          class="mt-1.5 w-full rounded-xl border-ink-300 p-3 text-[13.5px] leading-relaxed dark:border-ink-700 dark:bg-ink-900">{{ $f['value'] }}</textarea>
                             @elseif ($f['input'] === 'secret')
                                 <input id="{{ $name }}" name="{{ $name }}" type="password" autocomplete="off"
                                        placeholder="{{ ($f['is_set'] ?? false) ? __('•••••••• (set — leave blank to keep)') : __('Not set') }}"
