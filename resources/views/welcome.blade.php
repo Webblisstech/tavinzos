@@ -563,7 +563,7 @@
     items.forEach(function (n) { io.observe(n); });
 })();
 </script>
-
+<script src="https://blissbot.net/widget.js" data-key="wk_xfpvldtu8sic06qwpxlgtxkj4ad1" async></script>
 @stack('scripts')
 </body>
 </html>
