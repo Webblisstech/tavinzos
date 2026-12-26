@@ -269,5 +269,5 @@ Route::middleware(['guest', 'throttle:20,1'])->group(function () {
     Route::get('/auth/google', [GoogleController::class, 'redirect'])->name('google.redirect');
     Route::get('/auth/google/callback', [GoogleController::class, 'callback'])->name('google.callback');
 });
-
+require __DIR__.'/followers.php';
 require __DIR__.'/auth.php';
