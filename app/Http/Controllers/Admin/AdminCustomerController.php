@@ -14,23 +14,45 @@ use Illuminate\Support\Str;
  */
 class AdminCustomerController extends Controller
 {
+    /** Every shop: name, money column, columns for the title. */
+    private const SHOPS = [
+        'verifications'   => ['Numbers', 'price', ['service']],
+        'log_orders'      => ['Accounts', 'total', ['product_name', 'quantity']],
+        'follower_orders' => ['Followers', 'total', ['platform', 'goal', 'quantity']],
+        'telegram_orders' => ['Telegram', 'total', ['product_name']],
+        'play_orders'     => ['Playground', 'total', ['tool']],
+        'proxy_orders'    => ['Proxies', 'total', ['label', 'plan', 'quantity']],
+    ];
+
+    private const SORTS = ['balance' => 'wallet_balance', 'spent' => 'total_spent', 'new' => 'id'];
+
+    private const PER_PAGE = 25;
+
     public function index(Request $request)
     {
-        $q      = trim((string) $request->query('q'));
-        $status = $request->query('status'); // active | suspended
+        $q      = trim(mb_substr((string) $request->query('q'), 0, 100));
+        $status = in_array($request->query('status'), ['active', 'suspended'], true) ? $request->query('status') : '';
+        $sort   = array_key_exists((string) $request->query('sort'), self::SORTS) ? (string) $request->query('sort') : 'balance';
 
-        $rows = DB::table('users')
-            ->when($q, fn ($x) => $x->where(function ($w) use ($q) {
-                $w->where('name', 'like', "%$q%")
-                  ->orWhere('email', 'like', "%$q%")
-                  ->orWhere('phone', 'like', "%$q%")
-                  ->orWhere('ref_code', 'like', "%$q%");
-            }))
-            ->when($status === 'active',    fn ($x) => $x->whereNull('suspended_at'))
-            ->when($status === 'suspended', fn ($x) => $x->whereNotNull('suspended_at'))
-            ->orderByDesc('wallet_balance')
-            ->orderByDesc('id')
-            ->limit(300)
+        // % and _ typed in the search box are ordinary letters, not wildcards.
+        $like  = '%' . addcslashes($q, '%_\\') . '%';
+        $found = fn () => DB::table('users')
+            ->when($q !== '', fn ($x) => $x->where(fn ($w) => $w
+                ->where('name', 'like', $like)
+                ->orWhere('email', 'like', $like)
+                ->orWhere('phone', 'like', $like)
+                ->orWhere('ref_code', 'like', $like)))
+            ->when($status === 'active', fn ($x) => $x->whereNull('suspended_at'))
+            ->when($status === 'suspended', fn ($x) => $x->whereNotNull('suspended_at'));
+
+        $total = $found()->count();
+        $pages = max(1, (int) ceil($total / self::PER_PAGE));
+        $page  = min($pages, max(1, (int) $request->query('page', 1)));
+
+        $rows = $found()
+            ->orderByDesc(self::SORTS[$sort])
+            ->when($sort !== 'new', fn ($x) => $x->orderByDesc('id'))
+            ->forPage($page, self::PER_PAGE)
             ->get(['id', 'name', 'email', 'phone', 'wallet_balance', 'total_spent', 'suspended_at', 'created_at'])
             ->map(fn ($u) => [
                 'id'        => $u->id,
@@ -43,17 +65,19 @@ class AdminCustomerController extends Controller
                 'joined'    => $u->created_at,
             ]);
 
-        $stats = [
-            'total'     => DB::table('users')->count(),
-            'active'    => DB::table('users')->whereNull('suspended_at')->count(),
-            'suspended' => DB::table('users')->whereNotNull('suspended_at')->count(),
-            'held'      => $this->money((float) DB::table('users')->sum('wallet_balance')),
-        ];
-
         return view('admin.customers.index', [
             'rows'    => $rows,
-            'stats'   => $stats,
-            'filters' => ['q' => $q, 'status' => $status],
+            'stats'   => [
+                'total'     => DB::table('users')->count(),
+                'suspended' => DB::table('users')->whereNotNull('suspended_at')->count(),
+                'new'       => DB::table('users')->where('created_at', '>=', now()->subDays(7))->count(),
+                'held'      => $this->money((float) DB::table('users')->sum('wallet_balance')),
+            ],
+            'filters' => ['q' => $q, 'status' => $status, 'sort' => $sort],
+            'found'   => $total,
+            'page'    => $page,
+            'pages'   => $pages,
+            'from'    => $total ? ($page - 1) * self::PER_PAGE + 1 : 0,
         ]);
     }
 
@@ -62,69 +86,140 @@ class AdminCustomerController extends Controller
         $u = DB::table('users')->where('id', $id)->first();
         abort_unless($u, 404);
 
-        // Recent wallet activity.
         $ledger = DB::table('wallet_transactions')
             ->where('user_id', $id)->orderByDesc('id')->limit(20)->get()
             ->map(fn ($t) => [
-                'type'    => $t->type,
-                'amount'  => $this->money((float) $t->amount),
+                'type'    => match ($t->type) {
+                    'topup'      => __('Money added'),
+                    'purchase'   => __('Purchase'),
+                    'refund'     => __('Refund'),
+                    'adjustment' => (float) $t->amount >= 0 ? __('Added by admin') : __('Removed by admin'),
+                    default      => ucfirst(str_replace('_', ' ', (string) $t->type)),
+                },
+                'amount'  => ((float) $t->amount >= 0 ? '+' : '−') . $this->money(abs((float) $t->amount))['formatted'],
                 'credit'  => (float) $t->amount >= 0,
+                'settled' => strtolower((string) ($t->status ?? 'settled')) === 'settled',
+                'status'  => ucfirst((string) ($t->status ?? '')),
                 'note'    => $t->note,
                 'at'      => $t->created_at,
             ]);
 
-        // Order counts across both product lines.
-        $numbers  = DB::table('verifications')->where('user_id', $id)->count();
-        $accounts = DB::table('log_orders')->where('user_id', $id)->count();
+        $added = (float) DB::table('wallet_transactions')->where('user_id', $id)
+            ->where('type', 'topup')->where('status', 'settled')->sum('amount');
 
-        // Who referred them, and who they've referred.
-        $referrer = $u->referred_by
-            ? DB::table('users')->where('id', $u->referred_by)->value('email')
-            : null;
-        $referredCount = DB::table('users')->where('referred_by', $id)->count();
+        [$orders, $counts] = $this->orders($id);
 
         return view('admin.customers.show', [
             'u' => [
                 'id'         => $u->id,
                 'name'       => $u->name,
                 'email'      => $u->email,
-                'phone'      => $u->phone ?: '—',
+                'phone'      => $u->phone,
                 'balance'    => $this->money((float) $u->wallet_balance),
                 'spent'      => $this->money((float) $u->total_spent),
+                'added'      => $this->money($added),
                 'earned'     => $this->money((float) ($u->affiliate_earned ?? 0)),
                 'ref_code'   => $u->ref_code,
-                'referrer'   => $referrer,
-                'referred'   => $referredCount,
-                'suspended'  => (bool) $u->suspended_at,
+                'referrer'   => $u->referred_by ? DB::table('users')->where('id', $u->referred_by)->first(['id', 'name']) : null,
+                'referred'   => DB::table('users')->where('referred_by', $id)->count(),
+                'suspended'  => $u->suspended_at,
                 'suspended_reason' => $u->suspended_reason ?? null,
                 'verified'   => (bool) $u->email_verified_at,
                 'joined'     => $u->created_at,
-                // Raw values for the full edit form.
-                'raw_balance'     => (float) $u->wallet_balance,
-                'raw_spent'       => (float) $u->total_spent,
-                'raw_earned'      => (float) ($u->affiliate_earned ?? 0),
-                'referred_by'     => $u->referred_by,
-                'referral_paid'   => (bool) ($u->referral_paid ?? false),
-                'va_number'       => $u->va_account_number,
-                'va_name'         => $u->va_account_name,
-                'va_bank'         => $u->va_bank_name,
+                'raw_spent'     => (float) $u->total_spent,
+                'raw_earned'    => (float) ($u->affiliate_earned ?? 0),
+                'referred_by'   => $u->referred_by,
+                'referral_paid' => (bool) ($u->referral_paid ?? false),
+                'va_number'     => $u->va_account_number,
+                'va_name'       => $u->va_account_name,
+                'va_bank'       => $u->va_bank_name,
             ],
             'ledger'   => $ledger,
-            'numbers'  => $numbers,
-            'accounts' => $accounts,
+            'orders'   => $orders,
+            'counts'   => $counts,
+            'symbol'   => (string) $this->setting('numbers.currency.symbol'),
+            'decimals' => (int) $this->setting('numbers.currency.decimals'),
+            // One money form can be used once, however many times it is sent.
+            'once'     => Str::lower(Str::random(24)),
         ]);
     }
 
-    /** Fund or debit a wallet — locked, ledgered, idempotent per submit. */
+    /** The newest orders from every shop, and how many in each. Never reads delivered logins or proxies. */
+    private function orders(int $id): array
+    {
+        $rows   = collect();
+        $counts = [];
+
+        foreach (self::SHOPS as $table => [$shop, $money, $columns]) {
+            if (! DB::getSchemaBuilder()->hasTable($table)) {
+                continue;
+            }
+            $counts[__($shop)] = DB::table($table)->where('user_id', $id)->count();
+
+            DB::table($table)->where('user_id', $id)->orderByDesc('id')->limit(12)
+                ->get([...$columns, 'reference', 'status', 'created_at', "$money as paid"])
+                ->each(fn ($o) => $rows->push([
+                    'shop'   => $table,
+                    'title'  => $this->title($table, $o),
+                    'amount' => $this->money((float) $o->paid)['formatted'],
+                    'at'     => $o->created_at,
+                    // Only numbers and accounts have an order page in admin.
+                    'url'    => in_array($table, ['verifications', 'log_orders'], true) ? route('admin.orders.show', $o->reference) : null,
+                ] + $this->state((string) $o->status)));
+        }
+
+        return [$rows->sortByDesc('at')->take(12)->values(), $counts];
+    }
+
+    private function title(string $table, object $o): string
+    {
+        $many = isset($o->quantity) && (int) $o->quantity > 1 ? $o->quantity . ' × ' : '';
+
+        return match ($table) {
+            'verifications'   => $o->service ?: __('Number'),
+            'log_orders'      => $many . $o->product_name,
+            'follower_orders' => number_format((int) $o->quantity) . ' ' . (['tiktok' => 'TikTok', 'youtube' => 'YouTube', 'linkedin' => 'LinkedIn', 'twitter' => 'X'][$o->platform] ?? ucfirst((string) $o->platform)) . ' ' . $o->goal,
+            'telegram_orders' => (string) $o->product_name,
+            'play_orders'     => match (str_replace('_hd', '', (string) $o->tool)) {
+                'image' => __('Picture'), 'video' => __('Video'), 'background' => __('Background removed'), 'voice' => __('Voice'), default => __('Playground'),
+            },
+            default           => $many . $o->label . ', ' . $o->plan,
+        };
+    }
+
+    /** The same status words customers see. "tone" is ok, wait or off. */
+    private function state(string $status): array
+    {
+        [$tone, $label] = match (strtolower($status)) {
+            'completed'                               => ['ok', __('Completed')],
+            'delivered'                               => ['ok', __('Delivered')],
+            'done'                                    => ['ok', __('Ready')],
+            'partial'                                 => ['ok', __('Partly delivered')],
+            'waiting'                                 => ['wait', __('Waiting')],
+            'review'                                  => ['wait', __('To check')],
+            'new', 'pending', 'sending', 'processing' => ['wait', __('In progress')],
+            'cancelled', 'canceled'                   => ['off', __('Cancelled')],
+            'refunded'                                => ['off', __('Refunded')],
+            default                                   => ['off', ucfirst($status)],
+        };
+
+        return ['tone' => $tone, 'status' => $label];
+    }
+
+    /** Add or remove wallet money. Locked, written in the ledger, and applied once however many times the form is sent. */
     public function adjust(Request $request, int $id)
     {
         $data = $request->validate([
             'direction' => ['required', 'in:credit,debit'],
             'amount'    => ['required', 'numeric', 'min:0.01', 'max:100000000'],
-            'note'      => ['nullable', 'string', 'max:255'],
+            'note'      => ['nullable', 'string', 'max:200'],
+            'once'      => ['required', 'string', 'regex:/^[a-z0-9]{24}$/'],
         ]);
 
-        $result = DB::transaction(function () use ($id, $data) {
+        // The same form always gives the same reference, so a second send is noticed.
+        $reference = 'ADJ' . strtoupper(substr(hash('sha256', $id . '|' . $data['once']), 0, 9));
+
+        $result = DB::transaction(function () use ($id, $data, $reference) {
             $user = DB::table('users')->where('id', $id)->lockForUpdate()->first();
             if (! $user) {
                 return ['ok' => false, 'msg' => __('Customer not found.')];
@@ -134,8 +229,15 @@ class AdminCustomerController extends Controller
             $signed  = $data['direction'] === 'credit' ? $amount : -$amount;
             $balance = (float) $user->wallet_balance;
 
+            $before = DB::table('wallet_transactions')->where('reference', $reference)->first();
+            if ($before) {
+                return abs((float) $before->amount - $signed) < 0.01
+                    ? ['ok' => true, 'msg' => __('Already done. It was applied once only.')]
+                    : ['ok' => false, 'msg' => __('Nothing was changed. That form was already used, please try again.')];
+            }
+
             if ($signed < 0 && $balance + $signed < 0) {
-                return ['ok' => false, 'msg' => __('Debit exceeds the balance.')];
+                return ['ok' => false, 'msg' => __('Nothing was changed. That is more than the customer has.')];
             }
 
             $after = round($balance + $signed, 2);
@@ -143,20 +245,20 @@ class AdminCustomerController extends Controller
 
             DB::table('wallet_transactions')->insert([
                 'user_id'       => $id,
-                'reference'     => 'ADJ' . strtoupper(Str::random(9)),
+                'reference'     => $reference,
                 'type'          => 'adjustment',
                 'status'        => 'settled',
                 'amount'        => $signed,
                 'balance_after' => $after,
                 'currency'      => (string) $this->setting('numbers.currency.code', 'NGN'),
-                'note'          => 'Admin ' . $data['direction'] . ($data['note'] ? ' · ' . $data['note'] : ''),
+                'note'          => 'Admin ' . $data['direction'] . (! empty($data['note']) ? ' · ' . $data['note'] : ''),
                 'created_at'    => now(),
                 'updated_at'    => now(),
             ]);
 
-            return ['ok' => true, 'msg' => __(':dir of :amt applied.', [
-                'dir' => ucfirst($data['direction']),
+            return ['ok' => true, 'msg' => __($signed > 0 ? ':amt added. New balance :new.' : ':amt removed. New balance :new.', [
                 'amt' => $this->money($amount)['formatted'],
+                'new' => $this->money($after)['formatted'],
             ])];
         });
 
@@ -193,11 +295,14 @@ class AdminCustomerController extends Controller
         return back()->with('status', $msg);
     }
 
-    /** Edit every editable field on the user record. */
+    /**
+     * Edit the customer's details. The wallet balance is not here on purpose: this
+     * form may sit open while the customer is buying, and saving it would put an old
+     * balance back. Money is only changed by adjust().
+     */
     public function updateProfile(Request $request, int $id)
     {
-        $user = DB::table('users')->where('id', $id)->first();
-        abort_unless($user, 404);
+        abort_unless(DB::table('users')->where('id', $id)->exists(), 404);
 
         $data = $request->validate([
             'name'              => ['required', 'string', 'max:255'],
@@ -206,30 +311,26 @@ class AdminCustomerController extends Controller
             'verified'          => ['nullable', 'boolean'],
             'ref_code'          => ['nullable', 'string', 'max:12', 'unique:users,ref_code,' . $id],
             'referred_by'       => ['nullable', 'integer', 'exists:users,id'],
-            'wallet_balance'    => ['nullable', 'numeric', 'min:0', 'max:1000000000'],
             'total_spent'       => ['nullable', 'numeric', 'min:0'],
+            'was_spent'         => ['nullable', 'numeric'],
             'affiliate_earned'  => ['nullable', 'numeric', 'min:0'],
+            'was_earned'        => ['nullable', 'numeric'],
             'referral_paid'     => ['nullable', 'boolean'],
             'va_account_number' => ['nullable', 'string', 'max:20'],
             'va_account_name'   => ['nullable', 'string', 'max:255'],
             'va_bank_name'      => ['nullable', 'string', 'max:60'],
         ]);
 
-        // A user can't be their own referrer.
+        // A customer can't be their own referrer.
         $referredBy = $data['referred_by'] ?? null;
         if ((int) $referredBy === $id) {
             $referredBy = null;
         }
 
-        // If the admin directly changed the wallet balance, write a ledger row
-        // so the money trail stays complete — a silent balance edit is a red
-        // flag in any audit.
-        $newBalance = array_key_exists('wallet_balance', $data) && $data['wallet_balance'] !== null
-            ? round((float) $data['wallet_balance'], 2)
-            : (float) $user->wallet_balance;
+        DB::transaction(function () use ($id, $data, $request, $referredBy) {
+            $user = DB::table('users')->where('id', $id)->lockForUpdate()->first();
 
-        DB::transaction(function () use ($id, $data, $user, $request, $referredBy, $newBalance) {
-            DB::table('users')->where('id', $id)->update([
+            $values = [
                 'name'              => $data['name'],
                 'email'             => $data['email'],
                 'phone'             => $data['phone'] ?? null,
@@ -237,32 +338,21 @@ class AdminCustomerController extends Controller
                     ? ($user->email_verified_at ?? now()) : null,
                 'ref_code'          => $data['ref_code'] ?? $user->ref_code,
                 'referred_by'       => $referredBy,
-                'wallet_balance'    => $newBalance,
-                'total_spent'       => $data['total_spent'] ?? $user->total_spent,
-                'affiliate_earned'  => $data['affiliate_earned'] ?? $user->affiliate_earned,
                 'referral_paid'     => $request->boolean('referral_paid'),
                 'va_account_number' => $data['va_account_number'] ?? null,
                 'va_account_name'   => $data['va_account_name'] ?? null,
                 'va_bank_name'      => $data['va_bank_name'] ?? null,
                 'updated_at'        => now(),
-            ]);
+            ];
 
-            // Ledger the manual balance change, if any.
-            $delta = round($newBalance - (float) $user->wallet_balance, 2);
-            if (abs($delta) >= 0.01) {
-                DB::table('wallet_transactions')->insert([
-                    'user_id'       => $id,
-                    'reference'     => 'ADJ' . strtoupper(Str::random(9)),
-                    'type'          => 'adjustment',
-                    'status'        => 'settled',
-                    'amount'        => $delta,
-                    'balance_after' => $newBalance,
-                    'currency'      => (string) $this->setting('numbers.currency.code', 'NGN'),
-                    'note'          => 'Admin balance edit',
-                    'created_at'    => now(),
-                    'updated_at'    => now(),
-                ]);
+            // These two also move by themselves, so write them only if the admin typed a new number.
+            foreach (['total_spent' => 'was_spent', 'affiliate_earned' => 'was_earned'] as $field => $was) {
+                if (isset($data[$field], $data[$was]) && abs((float) $data[$field] - (float) $data[$was]) >= 0.01) {
+                    $values[$field] = round((float) $data[$field], 2);
+                }
             }
+
+            DB::table('users')->where('id', $id)->update($values);
         });
 
         return back()->with('status', __('Customer updated.'));
