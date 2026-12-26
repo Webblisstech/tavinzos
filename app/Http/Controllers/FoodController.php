@@ -28,18 +28,14 @@ class FoodController extends Controller
     public function generate(Request $request, FoodBrand $brand)
     {
         $data = $request->validate([
-            'mode'     => 'nullable|in:withdrawal,deposit',
+            'mode'     => 'nullable|in:withdrawal,deposit,balance',
+            'balance'  => 'nullable|string|max:30',
             'coin'     => 'nullable|string|max:20',
             'quantity' => 'nullable|string|max:50',
             'network'  => 'nullable|string|max:50',
             'fee'      => 'nullable|string|max:50',
             'to'       => 'nullable|string|max:255',
             'from'     => 'nullable|string|max:255',
-            'amount'         => 'nullable|numeric|min:0',
-            'currency'       => 'nullable|string|max:10',
-            'transaction_id' => 'nullable|string|max:100',
-            'date'           => 'nullable|date',
-            'note'           => 'nullable|string|max:255',
         ]);
 
         if (stripos($brand->name, 'binance') !== false) {
