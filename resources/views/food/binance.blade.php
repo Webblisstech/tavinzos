@@ -32,6 +32,7 @@
         'ERC20' => 'Ethereum (ERC20)',
         'TRC20' => 'TRON (TRC20)',
         'BEP20' => 'BNB Smart Chain (BEP20)',
+        'BSC' => 'BSC',
         'SOL' => 'Solana',
         'POLYGON' => 'Polygon',
         'ARBITRUM' => 'Arbitrum One',
@@ -59,7 +60,6 @@
     @media (max-width: 900px) {
         .bn-wrap { grid-template-columns: 1fr; }
     }
-
     .bn-form { background: #fff; padding: 0 0 32px; }
     .bn-header {
         background: #f0b90b;
@@ -68,126 +68,61 @@
         color: #1e2329;
     }
     .bn-logo {
-        width: 56px;
-        height: 56px;
-        margin: 0 auto 12px;
-        background: #1e2329;
-        border-radius: 14px;
-        display: grid;
-        place-items: center;
+        width: 56px; height: 56px; margin: 0 auto 12px;
+        background: #1e2329; border-radius: 14px;
+        display: grid; place-items: center;
     }
     .bn-logo svg { width: 32px; height: 32px; }
     .bn-header h1 { margin: 0; font-size: 22px; font-weight: 600; }
     .bn-header p { margin: 6px 0 0; font-size: 13px; opacity: .7; }
-
     .bn-fields { padding: 24px 28px 0; }
     .bn-field { margin-bottom: 18px; }
     .bn-field label {
-        display: block;
-        font-size: 13px;
-        font-weight: 600;
-        color: #1e2329;
-        margin-bottom: 6px;
+        display: block; font-size: 13px; font-weight: 600;
+        color: #1e2329; margin-bottom: 6px;
     }
     .bn-field label span { color: #f6465d; }
-    .bn-field input,
-    .bn-field select {
-        width: 100%;
-        padding: 12px 14px;
-        border: 1px solid #eaecef;
-        border-radius: 8px;
-        font-size: 14px;
-        background: #fff;
-        color: #1e2329;
-        appearance: none;
+    .bn-field input, .bn-field select {
+        width: 100%; padding: 12px 14px;
+        border: 1px solid #eaecef; border-radius: 8px;
+        font-size: 14px; background: #fff; color: #1e2329;
     }
     .bn-field select {
+        appearance: none;
         background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23666' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
         background-repeat: no-repeat;
         background-position: right 14px center;
         padding-right: 36px;
     }
-    .bn-field input:focus,
-    .bn-field select:focus {
-        outline: none;
-        border-color: #f0b90b;
+    .bn-field input:focus, .bn-field select:focus { outline: none; border-color: #f0b90b; }
+    .bn-modes { display: flex; gap: 8px; }
+    .bn-modes label {
+        flex: 1; display: flex; align-items: center; justify-content: center;
+        padding: 12px; border: 1px solid #eaecef; border-radius: 8px;
+        cursor: pointer; font-weight: 600; margin: 0;
     }
+    .bn-modes input { margin-right: 6px; }
     .bn-submit {
-        width: 100%;
-        margin-top: 8px;
-        padding: 14px;
-        background: #f0b90b;
-        border: 0;
-        border-radius: 8px;
-        font-size: 15px;
-        font-weight: 600;
-        color: #1e2329;
-        cursor: pointer;
+        width: 100%; margin-top: 8px; padding: 14px;
+        background: #f0b90b; border: 0; border-radius: 8px;
+        font-size: 15px; font-weight: 600; color: #1e2329; cursor: pointer;
     }
     .bn-submit:hover { background: #d9a60a; }
-
-    .bn-preview {
-        background: #0b0e11;
-        color: #eaecef;
-        padding: 28px 24px;
-        min-height: 500px;
-    }
+    .bn-preview { background: #0b0e11; color: #eaecef; padding: 28px 24px; min-height: 500px; }
     .bn-preview-head {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        font-size: 12px;
-        color: #848e9c;
-        margin-bottom: 20px;
+        display: flex; justify-content: space-between; align-items: center;
+        font-size: 12px; color: #848e9c; margin-bottom: 20px;
     }
-    .bn-preview-card {
-        background: #1e2329;
-        border-radius: 12px;
-        padding: 24px 20px;
-    }
-    .bn-preview-title {
-        text-align: center;
-        font-size: 16px;
-        font-weight: 600;
-        margin-bottom: 20px;
-    }
-    .bn-amount {
-        text-align: center;
-        font-size: 32px;
-        font-weight: 600;
-        margin-bottom: 6px;
-    }
+    .bn-preview-card { background: #1e2329; border-radius: 12px; padding: 24px 20px; }
+    .bn-preview-title { text-align: center; font-size: 16px; font-weight: 600; margin-bottom: 20px; }
+    .bn-amount { text-align: center; font-size: 32px; font-weight: 600; margin-bottom: 6px; }
     .bn-status {
-        text-align: center;
-        font-size: 13px;
-        color: #0ecb81;
-        margin-bottom: 16px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 6px;
+        text-align: center; font-size: 13px; color: #0ecb81; margin-bottom: 16px;
+        display: flex; align-items: center; justify-content: center; gap: 6px;
     }
-    .bn-status::before {
-        content: "";
-        width: 8px;
-        height: 8px;
-        background: #0ecb81;
-        border-radius: 50%;
-    }
-    .bn-note {
-        text-align: center;
-        font-size: 12px;
-        color: #848e9c;
-        margin-bottom: 24px;
-        line-height: 1.5;
-    }
-    .bn-row {
-        display: flex;
-        justify-content: space-between;
-        padding: 10px 0;
-        border-bottom: 1px solid #2b3139;
-        font-size: 13px;
-    }
+    .bn-status::before { content: ""; width: 8px; height: 8px; background: #0ecb81; border-radius: 50%; }
+    .bn-note { text-align: center; font-size: 12px; color: #848e9c; margin-bottom: 24px; line-height: 1.5; }
+    .bn-row { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #2b3139; font-size: 13px; }
     .bn-row:last-child { border-bottom: 0; }
     .bn-row span:first-child { color: #848e9c; }
     .bn-row span:last-child { font-weight: 500; text-align: right; max-width: 60%; word-break: break-all; }
@@ -205,6 +140,20 @@
 
         <form method="POST" action="{{ route('food.generate', $brand) }}" class="bn-fields" id="bnForm">
             @csrf
+
+            <div class="bn-field">
+                <label>Type</label>
+                <div class="bn-modes">
+                    <label>
+                        <input type="radio" name="mode" value="withdrawal" checked>
+                        Withdrawal
+                    </label>
+                    <label>
+                        <input type="radio" name="mode" value="deposit">
+                        Deposit
+                    </label>
+                </div>
+            </div>
 
             <div class="bn-field">
                 <label>Coin <span>*</span></label>
@@ -251,53 +200,27 @@
     <div class="bn-preview">
         <div class="bn-preview-head">
             <span>BINANCE RECEIPT</span>
-            <span>Subject: Binance receipt</span>
+            <span id="prevModeLabel">Withdrawal</span>
         </div>
-
         <div class="bn-preview-card">
-            <div class="bn-preview-title">Withdrawal Details</div>
-
+            <div class="bn-preview-title" id="prevTitle">Withdrawal Details</div>
             <div class="bn-amount" id="prevAmount">-0.00 BTC</div>
             <div class="bn-status">Completed</div>
-
-            <div class="bn-note">
-                Crypto transferred out of Binance. Please contact the recipient platform for your transaction receipt.
-            </div>
-
-            <div class="bn-row">
-                <span>Coin</span>
-                <span id="prevCoin">BTC</span>
-            </div>
-            <div class="bn-row">
-                <span>Network</span>
-                <span id="prevNetwork">Bitcoin</span>
-            </div>
-            <div class="bn-row">
-                <span>Address</span>
-                <span id="prevTo">—</span>
-            </div>
-            <div class="bn-row">
-                <span>Amount</span>
-                <span id="prevQty">0.00 BTC</span>
-            </div>
-            <div class="bn-row">
-                <span>Network fee</span>
-                <span id="prevFee">0.0001 BTC</span>
-            </div>
-            <div class="bn-row">
-                <span>Wallet</span>
-                <span>Spot Wallet</span>
-            </div>
-            <div class="bn-row">
-                <span>Date</span>
-                <span>{{ now()->format('Y-m-d H:i:s') }}</span>
-            </div>
+            <div class="bn-note">Crypto transferred out of Binance.</div>
+            <div class="bn-row"><span>Coin</span><span id="prevCoin">BTC</span></div>
+            <div class="bn-row"><span>Network</span><span id="prevNetwork">Bitcoin</span></div>
+            <div class="bn-row"><span>Address</span><span id="prevTo">—</span></div>
+            <div class="bn-row"><span>Amount</span><span id="prevQty">0.00 BTC</span></div>
+            <div class="bn-row"><span>Network fee</span><span id="prevFee">0.0001 BTC</span></div>
+            <div class="bn-row"><span>Wallet</span><span>Spot Wallet</span></div>
+            <div class="bn-row"><span>Date</span><span>{{ now()->format('Y-m-d H:i:s') }}</span></div>
         </div>
     </div>
 </div>
 
 <script>
 (function () {
+    var modes = document.querySelectorAll('input[name="mode"]');
     var coin = document.getElementById('bnCoin');
     var qty = document.getElementById('bnQty');
     var network = document.getElementById('bnNetwork');
@@ -305,13 +228,17 @@
     var to = document.getElementById('bnTo');
 
     function update() {
+        var mode = document.querySelector('input[name="mode"]:checked').value;
         var c = coin.value;
         var q = qty.value || '0';
         var n = network.options[network.selectedIndex].text;
         var f = fee.value || '0';
         var addr = to.value || '—';
+        var isDeposit = mode === 'deposit';
 
-        document.getElementById('prevAmount').textContent = '-' + q + ' ' + c;
+        document.getElementById('prevModeLabel').textContent = isDeposit ? 'Deposit' : 'Withdrawal';
+        document.getElementById('prevTitle').textContent = isDeposit ? 'Deposit Details' : 'Withdrawal Details';
+        document.getElementById('prevAmount').textContent = (isDeposit ? '' : '-') + q + ' ' + c;
         document.getElementById('prevCoin').textContent = c;
         document.getElementById('prevNetwork').textContent = n;
         document.getElementById('prevTo').textContent = addr;
@@ -319,11 +246,11 @@
         document.getElementById('prevFee').textContent = f + ' ' + c;
     }
 
+    modes.forEach(function (m) { m.addEventListener('change', update); });
     [coin, qty, network, fee, to].forEach(function (el) {
         el.addEventListener('input', update);
         el.addEventListener('change', update);
     });
-
     update();
 })();
 </script>
