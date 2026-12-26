@@ -5,92 +5,96 @@
 @section('content')
 @php
     $mode = $data['mode'] ?? 'withdrawal';
+    $theme = $data['theme'] ?? 'dark';
+    $isLight = $theme === 'light';
     $isDeposit = $mode === 'deposit';
     $isBalance = $mode === 'balance';
     $coin = $data['coin'] ?? 'USDT';
     $qty = $data['quantity'] ?? '0';
     $network = $data['network'] ?? 'BSC';
     $to = $data['to'] ?? '—';
-    $fee = $data['fee'] ?? '0';
-    $balance = $data['balance'] ?? '3001.16';
-    $txid = '0x' . bin2hex(random_bytes(16)) . bin2hex(random_bytes(16));
+    $balance = $data['balance'] ?? '0.12212324';
+    $txid = '0x' . bin2hex(random_bytes(20));
     $date = now()->format('Y-m-d H:i:s');
+    $bg = $isLight ? '#fff' : '#1e2329';
+    $fg = $isLight ? '#1e2329' : '#eaecef';
+    $muted = $isLight ? '#707a8a' : '#848e9c';
+    $line = $isLight ? '#eaecef' : '#2b3139';
+    $card = $isLight ? '#f5f5f5' : '#2b3139';
 @endphp
 
 <style>
     .bnr {
         max-width: 420px;
         margin: 0 auto;
-        background: #1e2329;
-        color: #eaecef;
+        background: {{ $bg }};
+        color: {{ $fg }};
         min-height: 100vh;
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
-    @media (min-width: 600px) {
-        .bnr { margin: 20px auto; border-radius: 12px; overflow: hidden; }
-    }
     .bnr-top {
         display: flex; align-items: center; justify-content: space-between;
-        padding: 14px 16px; border-bottom: 1px solid #2b3139;
+        padding: 14px 16px; border-bottom: 1px solid {{ $line }};
     }
-    .bnr-top a { color: #eaecef; text-decoration: none; font-size: 20px; }
+    .bnr-top a { color: {{ $fg }}; text-decoration: none; font-size: 20px; }
     .bnr-top h1 { margin: 0; font-size: 16px; font-weight: 600; }
     .bnr-body { padding: 16px; }
-    @media (min-width: 600px) { .bnr-body { padding: 20px; } }
 
-    /* Balance */
-    .bn-tabs {
-        display: flex; gap: 14px; padding-bottom: 10px;
-        font-size: 13px; color: #848e9c; overflow-x: auto; white-space: nowrap;
-    }
-    .bn-tabs .active { color: #eaecef; font-weight: 600; }
-    .bn-total-label { font-size: 13px; color: #848e9c; }
-    .bn-total { font-size: 28px; font-weight: 600; margin: 4px 0; }
-    @media (min-width: 400px) { .bn-total { font-size: 32px; } }
-    .bn-pnl { font-size: 13px; color: #0ecb81; }
-    .bn-btns { display: flex; gap: 10px; margin: 14px 0; }
-    .bn-btn {
-        flex: 1; padding: 12px; border-radius: 8px; text-align: center;
-        font-weight: 600; font-size: 14px; border: 0;
-    }
-    .bn-btn.yellow { background: #f0b90b; color: #1e2329; }
-    .bn-btn.dark { background: #2b3139; color: #eaecef; }
-    .bn-notice {
+    /* Balance light style */
+    .bal-search {
+        background: {{ $card }}; border-radius: 20px; padding: 10px 14px;
+        font-size: 13px; color: {{ $muted }}; margin-bottom: 16px;
         display: flex; align-items: center; gap: 8px;
-        padding: 10px 0; font-size: 13px; color: #848e9c;
-        border-bottom: 1px solid #2b3139;
     }
-    .bn-notice .dot { width: 6px; height: 6px; background: #0ecb81; border-radius: 50%; flex-shrink: 0; }
-    .bn-acc-tabs { display: flex; gap: 16px; margin: 14px 0 6px; font-size: 15px; }
-    .bn-acc-tabs .active { font-weight: 600; border-bottom: 2px solid #f0b90b; padding-bottom: 4px; }
-    .bn-row-bal {
-        display: flex; justify-content: space-between; align-items: center;
-        padding: 12px 0; border-bottom: 1px solid #2b3139;
+    .bal-total-label { font-size: 13px; color: {{ $muted }}; }
+    .bal-total {
+        font-size: 32px; font-weight: 700; margin: 4px 0;
+        display: flex; align-items: center; justify-content: space-between;
     }
-    .bn-row-bal .name { font-size: 15px; }
-    .bn-row-bal .sub { font-size: 12px; color: #848e9c; margin-top: 2px; }
-    .bn-row-bal .amt { font-size: 15px; font-weight: 500; text-align: right; }
-    .bn-row-bal .pnl { font-size: 12px; color: #0ecb81; }
+    .bal-add {
+        background: #f0b90b; color: #1e2329; border: 0; border-radius: 8px;
+        padding: 10px 16px; font-weight: 600; font-size: 13px;
+    }
+    .bal-pnl { font-size: 13px; color: #0ecb81; margin-bottom: 16px; }
+    .bal-reward {
+        background: {{ $card }}; border-radius: 12px; padding: 14px;
+        display: flex; align-items: center; gap: 12px; margin-bottom: 12px;
+    }
+    .bal-reward-icon {
+        width: 36px; height: 36px; border-radius: 50%;
+        background: #0ecb81; display: grid; place-items: center; color: #fff; font-weight: 700;
+    }
+    .bal-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+    .bal-card {
+        background: {{ $card }}; border-radius: 12px; padding: 14px;
+    }
+    .bal-card h3 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+    .bal-card p { margin: 0; font-size: 12px; color: {{ $muted }}; }
+    .bal-earn { background: {{ $card }}; border-radius: 12px; padding: 14px; }
+    .bal-earn-row {
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 10px 0; border-bottom: 1px solid {{ $line }};
+    }
+    .bal-earn-row:last-child { border-bottom: 0; }
+    .bal-sub {
+        background: {{ $isLight ? '#eaecef' : '#3a4149' }}; border-radius: 6px;
+        padding: 6px 12px; font-size: 12px; font-weight: 600;
+    }
 
     /* Receipt */
-    .bnr-label { text-align: center; font-size: 13px; color: #848e9c; margin-bottom: 4px; }
-    .bnr-amount { text-align: center; font-size: 30px; font-weight: 600; margin-bottom: 6px; }
-    @media (min-width: 400px) { .bnr-amount { font-size: 34px; } }
-    .bnr-status {
-        text-align: center; font-size: 14px; color: #0ecb81; margin-bottom: 12px;
-        display: flex; align-items: center; justify-content: center; gap: 6px;
+    .rcpt-amt { text-align: center; font-size: 32px; font-weight: 700; margin: 8px 0; }
+    .rcpt-status { text-align: center; color: #0ecb81; font-size: 14px; margin-bottom: 12px; }
+    .rcpt-note { text-align: center; font-size: 13px; color: {{ $muted }}; margin-bottom: 16px; }
+    .rcpt-row {
+        display: flex; justify-content: space-between; padding: 10px 0;
+        border-bottom: 1px solid {{ $line }}; font-size: 14px;
     }
-    .bnr-note { text-align: center; font-size: 13px; color: #848e9c; line-height: 1.4; margin-bottom: 6px; }
-    .bnr-link { text-align: center; font-size: 13px; color: #f0b90b; margin-bottom: 20px; }
-    .bnr-divider { height: 1px; background: #2b3139; margin: 6px 0 12px; }
-    .bnr-row { display: flex; justify-content: space-between; align-items: flex-start; padding: 10px 0; font-size: 14px; }
-    .bnr-row .label { color: #848e9c; flex-shrink: 0; }
-    .bnr-row .value { text-align: right; max-width: 58%; word-break: break-all; font-weight: 500; }
-    .bnr-row .yellow { color: #f0b90b; }
-    .bnr-actions { margin-top: 24px; text-align: center; }
-    .bnr-actions button {
-        padding: 12px 28px; background: #f0b90b; color: #1e2329;
-        border: 0; border-radius: 8px; font-weight: 600; font-size: 14px; cursor: pointer;
+    .rcpt-row .l { color: {{ $muted }}; }
+    .rcpt-row .v { text-align: right; max-width: 55%; word-break: break-all; }
+    .rcpt-actions { margin-top: 20px; text-align: center; }
+    .rcpt-actions button {
+        padding: 12px 24px; background: #f0b90b; color: #1e2329;
+        border: 0; border-radius: 8px; font-weight: 600; cursor: pointer;
     }
 </style>
 
@@ -103,83 +107,73 @@
 
     <div class="bnr-body">
         @if($isBalance)
-            <div class="bn-tabs">
-                <span class="active">Overview</span>
-                <span>Spot</span>
-                <span>Funding</span>
-                <span>Earn</span>
-                <span>Futures</span>
+            <div class="bal-search">🔍 AT is a top gainer</div>
+
+            <div class="bal-total-label">Est. Total Value (USD)</div>
+            <div class="bal-total">
+                <span>${{ $balance }}</span>
+                <button class="bal-add">Add Funds</button>
+            </div>
+            <div class="bal-pnl">Today's PNL +$0.00031486(+0.26%)</div>
+
+            <div class="bal-reward">
+                <div class="bal-reward-icon">T</div>
+                <div style="flex:1;font-size:13px;">Claim 0.1 USDC Token Voucher — start Spot trading</div>
+                <span style="background:{{ $card }};padding:6px 12px;border-radius:6px;font-size:12px;">Go</span>
             </div>
 
-            <div class="bn-total-label">Total Balance</div>
-            <div class="bn-total">${{ number_format((float)$balance, 2) }} <span style="font-size:15px;font-weight:500;">USD</span></div>
-            <div class="bn-pnl">Today's PNL +$0.001815(+0.00%)</div>
-
-            <div class="bn-btns">
-                <button class="bn-btn yellow">Deposit</button>
-                <button class="bn-btn dark">Buy</button>
-            </div>
-
-            <div class="bn-notice">
-                <span class="dot"></span>
-                <span>The deposit of USDT is completed</span>
-                <span style="margin-left:auto;">Yesterday</span>
-            </div>
-
-            <div class="bn-acc-tabs">
-                <span class="active">Account</span>
-                <span style="color:#848e9c;">Crypto</span>
-            </div>
-
-            <div class="bn-row-bal">
-                <div>
-                    <div class="name">Spot</div>
-                    <div class="sub">Daily PNL%</div>
+            <div class="bal-cards">
+                <div class="bal-card">
+                    <h3>Receive</h3>
+                    <p>Receive Funds from Binance User</p>
                 </div>
-                <div class="amt">
-                    ${{ number_format((float)$balance, 2) }}
-                    <div class="pnl">+$0.001815(+0.00%)</div>
+                <div class="bal-card">
+                    <h3>Convert</h3>
+                    <p>1 BTC ≈ 49,841 USDT</p>
                 </div>
             </div>
-            <div class="bn-row-bal"><div class="name">Funding</div><div class="amt">0.00</div></div>
-            <div class="bn-row-bal"><div class="name">Earn</div><div class="amt">0.00</div></div>
-            <div class="bn-row-bal"><div class="name">Cross Margin</div><div class="amt">0.00</div></div>
-            <div class="bn-row-bal"><div class="name">Isolated Margin</div><div class="amt">0.00</div></div>
+
+            <div class="bal-earn">
+                <div style="font-weight:600;margin-bottom:8px;">Earn</div>
+                <div class="bal-earn-row">
+                    <span>USDC</span>
+                    <span style="color:#0ecb81;">4.89% APR</span>
+                    <span class="bal-sub">Subscribe</span>
+                </div>
+                <div class="bal-earn-row">
+                    <span>USDT</span>
+                    <span style="color:#0ecb81;">4.57% APR</span>
+                    <span class="bal-sub">Subscribe</span>
+                </div>
+                <div class="bal-earn-row">
+                    <span>SOL</span>
+                    <span style="color:#0ecb81;">3.9% APR</span>
+                    <span class="bal-sub">Subscribe</span>
+                </div>
+            </div>
 
         @else
-            <div class="bnr-label">{{ $isDeposit ? 'Quantity' : 'Amount' }}</div>
-            <div class="bnr-amount">{{ $qty }} {{ $coin }}</div>
-            <div class="bnr-status">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="#0ecb81"><path d="M9 16.2L4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2z"/></svg>
-                {{ $isDeposit ? 'Succeeded' : 'Completed' }}
-            </div>
-
+            <div style="text-align:center;font-size:13px;color:{{ $muted }};">{{ $isDeposit ? 'Quantity' : 'Amount' }}</div>
+            <div class="rcpt-amt">{{ $qty }} {{ $coin }}</div>
+            <div class="rcpt-status">✓ {{ $isDeposit ? 'Succeeded' : 'Completed' }}</div>
             @if(!$isDeposit)
-                <div class="bnr-note">Crypto transferred out of Binance. Please contact the recipient platform for your transaction receipt.</div>
-                <div class="bnr-link">Why hasn't my withdrawal arrived?</div>
+                <div class="rcpt-note">Crypto transferred out of Binance.</div>
             @endif
 
-            <div class="bnr-divider"></div>
-
             @if($isDeposit)
-                <div class="bnr-row"><span class="label">Deposit Account</span><span class="value">Funding Account</span></div>
-                <div class="bnr-row"><span class="label">Chain Type</span><span class="value">{{ $network }}</span></div>
-                <div class="bnr-row"><span class="label">Time</span><span class="value">{{ $date }}</span></div>
-                <div class="bnr-row"><span class="label">Deposit Address</span><span class="value">{{ $to }}</span></div>
-                <div class="bnr-row"><span class="label">Transaction Hash</span><span class="value">{{ $txid }}</span></div>
+                <div class="rcpt-row"><span class="l">Chain Type</span><span class="v">{{ $network }}</span></div>
+                <div class="rcpt-row"><span class="l">Time</span><span class="v">{{ $date }}</span></div>
+                <div class="rcpt-row"><span class="l">Deposit Address</span><span class="v">{{ $to }}</span></div>
+                <div class="rcpt-row"><span class="l">Tx Hash</span><span class="v">{{ $txid }}</span></div>
             @else
-                <div class="bnr-row"><span class="label">Confirmations</span><span class="value">20 / 15</span></div>
-                <div class="bnr-row"><span class="label">Network</span><span class="value">{{ $network }}</span></div>
-                <div class="bnr-row"><span class="label">Withdrawal Wallet</span><span class="value">Spot Wallet</span></div>
-                <div class="bnr-row"><span class="label">Address</span><span class="value">{{ $to }}</span></div>
-                <div class="bnr-row"><span class="label"></span><span class="value yellow">Save Address</span></div>
-                <div class="bnr-row"><span class="label">Txid</span><span class="value" style="text-decoration:underline;">{{ $txid }}</span></div>
-                <div class="bnr-row"><span class="label">Network fee</span><span class="value">{{ $fee }} {{ $coin }}</span></div>
-                <div class="bnr-row"><span class="label">Date</span><span class="value">{{ $date }}</span></div>
+                <div class="rcpt-row"><span class="l">Network</span><span class="v">{{ $network }}</span></div>
+                <div class="rcpt-row"><span class="l">Address</span><span class="v">{{ $to }}</span></div>
+                <div class="rcpt-row"><span class="l">Txid</span><span class="v">{{ $txid }}</span></div>
+                <div class="rcpt-row"><span class="l">Date</span><span class="v">{{ $date }}</span></div>
             @endif
         @endif
 
-        <div class="bnr-actions">
+        <div class="rcpt-actions">
             <button onclick="window.print()">Print / Save</button>
         </div>
     </div>

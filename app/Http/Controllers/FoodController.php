@@ -29,6 +29,7 @@ class FoodController extends Controller
     {
         $data = $request->validate([
             'mode'     => 'nullable|in:withdrawal,deposit,balance',
+            'theme'    => 'nullable|in:dark,light',
             'balance'  => 'nullable|string|max:30',
             'coin'     => 'nullable|string|max:20',
             'quantity' => 'nullable|string|max:50',
