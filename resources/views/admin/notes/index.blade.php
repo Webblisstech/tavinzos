@@ -13,6 +13,7 @@
 <style>
 .nt{--o:#d24417;--od:#b53a13;--ot:#fbeae4;--s:#fff;--l:#e8e8ea;--i:#17171a;--m:#66666e;--f:#f6f6f7;--ok:#1d7a50;color:var(--i);font-size:13px;line-height:1.5}
 .dark .nt{--o:#e8602f;--od:#f07a4e;--ot:#3a2219;--s:#1a1a1d;--l:#303036;--i:#f3f3f5;--m:#a3a3ad;--f:#242428;--ok:#5cc795}
+.nt{scroll-margin-top:76px}
 .nt *{box-sizing:border-box}
 .nt [hidden]{display:none!important}
 .nt svg{width:16px!important;height:16px!important;min-width:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -67,7 +68,7 @@
 .nt-hold span{display:grid;place-items:center;width:58px;height:58px;border-radius:20px;background:var(--ot);color:var(--o)}
 .nt-hold span svg{width:26px!important;height:26px!important}
 .nt-hold b{color:var(--i);font-size:15px}
-.nt-toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:90;display:flex;align-items:center;gap:14px;max-width:calc(100vw - 32px);background:#241712;color:#fff;border-radius:99px;padding:8px 10px 8px 18px;box-shadow:0 10px 30px rgba(0,0,0,.25);animation:nt-in .25s both}
+.nt-toast{position:fixed;left:50%;bottom:calc(24px + var(--ad-bar,0px) + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:90;display:flex;align-items:center;gap:14px;max-width:calc(100vw - 32px);background:#241712;color:#fff;border-radius:99px;padding:8px 10px 8px 18px;box-shadow:0 10px 30px rgba(0,0,0,.25);animation:nt-in .25s both}
 .nt-toast button{border:0;background:transparent;color:#ffb394;font-weight:700;min-height:36px;padding:0 10px}
 @keyframes nt-in{from{opacity:0;translate:0 8px}}
 @media(max-width:899px){.nt-grid{grid-template-columns:minmax(0,1fr)}.nt-pad{display:none;position:static}.nt.is-open .nt-pad{display:block;animation:nt-in .25s both}.nt.is-open .nt-side{display:none}.nt-back{display:grid}.nt-bar{padding-left:10px}.nt-body{font-size:16px}}
@@ -212,7 +213,7 @@ window.NT = {!! \Illuminate\Support\Js::from([
     }
     function show_(uid, quiet) {
         const was = open; open = uid; drawNote(); drawList();
-        if (uid && !quiet && innerWidth < 900) { if (!was) history.pushState({ nt: 1 }, ''); scrollTo(0, 0); }
+        if (uid && !quiet && innerWidth < 900) { if (!was) history.pushState({ nt: 1 }, ''); root.scrollIntoView({ block: 'start' }); }
     }
     // Leaving a note that never got any words just forgets it.
     function leave() { const n = notes.get(open); if (n && !n.version && !n.title && !n.body && !W(open).busy) { clearTimeout(W(open).timer); notes.delete(open); work.delete(open); } }
@@ -302,6 +303,8 @@ window.NT = {!! \Illuminate\Support\Js::from([
     addEventListener('beforeunload', e => { flush(); if ([...work.values()].some(w => w.dirty || w.busy)) { e.preventDefault(); e.returnValue = ''; } });
     if (history.state && history.state.nt) history.replaceState(null, '');
     drawList(); drawNote();
+    // Opened from "Write a note"
+    if (new URLSearchParams(location.search).has('new')) { history.replaceState(null, '', location.pathname); add(); }
 })();
 </script>
 @endverbatim
