@@ -12,136 +12,152 @@
 
 <style>
     /* ═════ Logs store ═════
-       Every colour comes from layouts/app.blade.php (--blue, --accent, --night, --peach, --mint …),
+       Every colour comes from layouts/app.blade.php (--blue, --accent, --peach, --mint …),
        so changing the brand colour there changes this page too, in light and dark. */
     .lg { min-width:0; color:var(--ink); --bad:#b91c1c; --bad-t:rgba(220,38,38,.09); }
     .dark .lg { --bad:#fca5a5; --bad-t:rgba(248,113,113,.14); }
     .lg, .lg * { box-sizing:border-box; }
     .lg[hidden], .lg [hidden] { display:none !important; }
-    .lg-num { font-variant-numeric:tabular-nums; letter-spacing:-.025em; }
-    .lg button:focus-visible, .lg a:focus-visible, .lg input:focus-visible + span, .lg-row:has(input:focus-visible) { outline:3px solid var(--accent); outline-offset:2px; }
+    .lg-num { font-variant-numeric:tabular-nums; letter-spacing:-.02em; }
+    .lg button:focus-visible, .lg a:focus-visible, .lg input:focus-visible + span, .lg-row:has(input:focus-visible) { outline:2px solid var(--accent); outline-offset:2px; }
 
-    /* ── Top card: same dark card and bars as the wallet ── */
-    .lg-hero { position:relative; isolation:isolate; overflow:hidden; padding:18px 16px 16px; border-radius:22px; background:var(--night); color:#fff; }
-    .lg-hero h2 { max-width:15em; margin:0 0 16px; padding-right:64px; color:#fff; font-size:19px; font-weight:800; line-height:1.25; letter-spacing:-.03em; text-wrap:balance; }
-    .lg-hero .app-bars { right:-14px; bottom:-6px; width:130px !important; height:108px !important; max-width:none !important; }
-    .lg-search { display:flex; align-items:center; gap:10px; height:50px; padding:0 18px; border-radius:999px; background:var(--surface); color:var(--ink); }
-    .dark .lg-search { background:var(--page); box-shadow:0 0 0 1px var(--line); }
-    .lg .lg-search:focus-within { box-shadow:0 0 0 3px var(--blue); }
-    .lg-search svg { flex-shrink:0; color:var(--accent); }
-    .lg-search input { flex:1; min-width:0; height:100%; padding:0; border:0; outline:0; background:transparent; color:var(--ink); font-size:16px; font-weight:500; box-shadow:none !important; }
-    .lg-search input::placeholder { color:var(--muted); opacity:1; font-weight:500; }
+    /* ── Intro + search ── */
+    .lg-top { display:grid; gap:10px; }
+    .lg-top p { margin:0; color:var(--muted); font-size:12px; line-height:1.45; }
+    .lg-search { display:flex; align-items:center; gap:9px; height:40px; padding:0 13px; border:1px solid var(--line); border-radius:12px; background:var(--bg); transition:border-color .2s; }
+    .lg .lg-search:focus-within { border-color:var(--accent); }
+    .lg-search svg { flex-shrink:0; color:var(--muted); }
+    .lg-search:focus-within svg { color:var(--accent); }
+    .lg-search input { flex:1; min-width:0; height:100%; padding:0; border:0; outline:0; background:transparent; color:var(--ink); font-size:12.5px; font-weight:500; box-shadow:none !important; }
+    .lg-search input::placeholder { color:var(--muted); opacity:1; }
+
+    /* ── Categories. Phones and tablets: tabs that stay on top. Computers: a list on the left. ── */
+    .lg-cats { position:sticky; top:0; z-index:5; display:flex; gap:18px; min-width:0; margin:4px -14px 14px; padding:0 14px; overflow-x:auto; border-bottom:1px solid var(--line); background:var(--page); scrollbar-width:none; }
+    .lg-cats::-webkit-scrollbar { display:none; }
+    .lg-cat { display:inline-flex; align-items:center; gap:6px; flex-shrink:0; height:42px; padding:0; border:0; border-bottom:2px solid transparent; background:transparent; color:var(--muted); font-size:12px; font-weight:600; white-space:nowrap; cursor:pointer; transition:color .2s, border-color .2s, background .2s; }
+    .lg-cat:hover { color:var(--ink); }
+    .lg-cat[aria-pressed="true"] { border-color:var(--accent); color:var(--accent); font-weight:700; }
+    .lg .lg-cat:focus-visible { outline-offset:-2px; }
+    .lg-cat-ico { display:grid; place-items:center; width:16px; height:16px; flex-shrink:0; color:var(--accent); }
+    .lg-cat-ico svg, .lg-cat-ico img { width:15px; height:15px; }
+    .lg-cat-name { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+    .lg-cat small { color:var(--muted); font-size:11px; font-weight:500; font-variant-numeric:tabular-nums; }
+    @media (max-width:374px) { .lg-cats { margin-left:-10px; margin-right:-10px; padding-left:10px; padding-right:10px; } }
     @media (min-width:640px) {
-        .lg-hero { padding:28px 28px 26px; border-radius:26px; }
-        .lg-hero h2 { font-size:25px; margin-bottom:20px; }
-        .lg-search { max-width:480px; }
-        .lg-hero .app-bars { right:22px; bottom:-34px; width:230px !important; height:192px !important; }
+        .lg-top { grid-template-columns:minmax(0,1fr) 280px; align-items:center; gap:20px; }
+        .lg-cats { margin:10px 0 18px; padding:0; }
     }
 
-    /* ── Category filter: stays in reach while you scroll on phones ── */
-    .lg-cats { position:sticky; top:0; z-index:5; display:flex; gap:7px; margin:6px -14px 6px; padding:10px 14px; overflow-x:auto; background:var(--page); scrollbar-width:none; }
-    .lg-cats::-webkit-scrollbar { display:none; }
-    .lg-cat { display:inline-flex; align-items:center; gap:7px; flex-shrink:0; max-width:80vw; height:40px; padding:0 14px 0 5px; border:1px solid var(--line); border-radius:999px;
-        background:var(--surface); color:var(--ink); font-size:12.5px; font-weight:600; white-space:nowrap; cursor:pointer; transition:border-color .2s, background .2s, transform .15s; }
-    .lg-cat.is-all { padding-left:16px; padding-right:16px; }
-    .lg-cat:hover { border-color:var(--accent); }
-    .lg-cat:active { transform:scale(.96); }
-    .lg-cat[aria-pressed="true"] { border-color:var(--accent); background:var(--blue-t); color:var(--accent); font-weight:700; }
-    .lg-cat-ico { display:grid; place-items:center; width:30px; height:30px; flex-shrink:0; overflow:hidden; border-radius:50%; background:var(--peach); color:var(--accent); }
-    .lg-cat-ico svg, .lg-cat-ico img { width:16px; height:16px; }
-    @media (min-width:640px) { .lg-cats { position:static; flex-wrap:wrap; margin:16px 0 22px; padding:0; overflow:visible; } }
+    /* ── Products: one panel per category, one line per product ── */
+    .lg-list { display:grid; grid-template-columns:minmax(0,1fr); align-content:start; gap:14px; min-width:0; scroll-margin-top:56px; container-type:inline-size; }
+    .lg-list.is-alone { margin-top:14px; }
+    .lg-section { min-width:0; overflow:hidden; border:1px solid var(--line); border-radius:16px; background:var(--surface); }
+    .lg-head { display:flex; align-items:center; gap:8px; height:38px; padding:0 12px; border-bottom:1px solid var(--line); background:var(--bg); }
+    .lg-head-ico { display:grid; place-items:center; width:16px; height:16px; flex-shrink:0; color:var(--accent); }
+    .lg-head-ico svg, .lg-head-ico img { width:16px; height:16px; }
+    .lg-head h3 { flex:1; min-width:0; margin:0; overflow:hidden; color:var(--ink); font-size:12.5px; font-weight:700; letter-spacing:-.01em; text-overflow:ellipsis; white-space:nowrap; }
+    .lg-count { flex-shrink:0; color:var(--muted); font-size:11px; font-weight:500; font-variant-numeric:tabular-nums; }
 
-    /* ── Sections ── */
-    .lg-list { display:grid; grid-template-columns:minmax(0,1fr); gap:24px; scroll-margin-top:66px; }
-    .lg-section { min-width:0; scroll-margin-top:66px; }
-    .lg-head { display:flex; align-items:center; gap:10px; margin:0 2px 10px; }
-    .lg-head-ico { display:grid; place-items:center; width:34px; height:34px; flex-shrink:0; overflow:hidden; border-radius:50%; background:var(--peach); color:var(--accent); }
-    .lg-head-ico svg, .lg-head-ico img { width:18px; height:18px; }
-    .lg-head h3 { min-width:0; margin:0; overflow:hidden; color:var(--ink); font-size:15.5px; font-weight:800; letter-spacing:-.025em; text-overflow:ellipsis; white-space:nowrap; }
-    .lg-count { flex-shrink:0; color:var(--muted); font-size:12.5px; font-weight:600; font-variant-numeric:tabular-nums; }
-
-    /* ── Products. Phones: one joined list. Tablets and up: cards. ── */
-    .lg-products { display:grid; grid-template-columns:minmax(0,1fr); gap:1px; overflow:hidden; border:1px solid var(--line); border-radius:20px; background:var(--line); }
-    .lg-item { display:grid; grid-template-columns:46px minmax(0,1fr) auto; align-items:center; gap:0 12px; min-width:0; padding:13px 12px; background:var(--surface); }
-    .lg-thumb { position:relative; width:46px; height:46px; }
-    .lg-thumb > img:first-child, .lg-thumb-ico { width:100%; height:100%; border-radius:14px; object-fit:cover; }
-    .lg-thumb-ico { display:grid; place-items:center; overflow:hidden; background:var(--peach); color:var(--accent); }
-    .lg-thumb-ico svg, .lg-thumb-ico img { width:23px; height:23px; }
-    .lg-thumb .lg-flag { position:absolute; right:-4px; bottom:-3px; width:20px; height:15px; border-radius:4px; object-fit:cover; box-shadow:0 0 0 2px var(--surface); }
+    .lg-item { position:relative; display:grid; grid-template-columns:34px minmax(0,1fr) auto; align-items:center; gap:0 11px; min-width:0; padding:10px 12px; transition:background .15s; }
+    .lg-item + .lg-item::before { content:""; position:absolute; top:0; left:57px; right:0; height:1px; background:var(--line); }
+    .lg-item:not(.is-out):active { background:var(--bg); }
+    @media (hover:hover) { .lg-item:not(.is-out):hover { background:var(--bg); } }
+    .lg-thumb { display:grid; place-items:center; width:34px; height:34px; overflow:hidden; border-radius:10px; background:var(--peach); color:var(--accent); }
+    .lg-thumb > img.lg-pic { width:100%; height:100%; object-fit:cover; }
+    .lg-thumb svg, .lg-thumb img:not(.lg-pic) { width:18px; height:18px; }
     .lg-info { min-width:0; }
-    .lg-name { display:-webkit-box; margin:0; overflow:hidden; color:var(--ink); font-size:13.5px; font-weight:700; line-height:1.35; word-break:break-word; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
-    .lg-meta { display:flex; flex-wrap:wrap; align-items:center; gap:2px 8px; margin-top:4px; }
-    .lg-country { color:var(--muted); font-size:11.5px; font-weight:500; }
-    .lg-pill { display:inline-flex; align-items:center; gap:5px; font-size:11.5px; font-weight:700; font-variant-numeric:tabular-nums; }
-    .lg-pill i { width:6px; height:6px; border-radius:50%; background:currentColor; }
+    .lg-name { display:-webkit-box; margin:0; overflow:hidden; color:var(--ink); font-size:12.5px; font-weight:600; line-height:1.35; word-break:break-word; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+    .lg-meta { display:flex; flex-wrap:wrap; align-items:center; gap:1px 9px; margin-top:3px; }
+    .lg-price { color:var(--ink); font-size:12.5px; font-weight:800; white-space:nowrap; }
+    .lg-country { display:inline-flex; align-items:center; gap:5px; min-width:0; color:var(--muted); font-size:11px; font-weight:500; }
+    .lg-country img { width:15px; height:11px; flex-shrink:0; border-radius:2px; object-fit:cover; }
+    .lg-pill { display:inline-flex; align-items:center; gap:5px; font-size:11px; font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap; }
+    .lg-pill i { width:5px; height:5px; border-radius:50%; background:currentColor; }
     .lg-pill.in  { color:var(--mint); }
     .lg-pill.pre { color:var(--accent); }
     .lg-pill.out { color:var(--muted); }
-    .lg-side { display:flex; flex-direction:column; align-items:flex-end; gap:7px; }
-    .lg-price { font-size:14.5px; font-weight:800; white-space:nowrap; }
-    .lg-buy { min-width:70px; height:36px; padding:0 16px; border:0; border-radius:999px; background:var(--blue); color:#fff; font-size:12.5px; font-weight:700; white-space:nowrap; cursor:pointer; transition:background .2s, transform .15s; }
-    .lg-buy:hover:not(:disabled) { background:var(--blue-2); }
-    .lg-buy:active:not(:disabled) { transform:scale(.95); }
-    .lg-buy.is-pre { background:var(--blue-t); color:var(--accent); }
-    .lg-buy.is-pre:hover:not(:disabled) { background:var(--peach-2); }
-    .lg-buy:disabled { background:var(--bg); color:var(--muted); cursor:not-allowed; }
-    .lg-item.is-out .lg-thumb, .lg-item.is-out .lg-price { opacity:.55; }
-    @media (min-width:768px) {
-        .lg-list { gap:32px; }
-        .lg-products { grid-template-columns:repeat(auto-fill, minmax(248px, 1fr)); gap:12px; overflow:visible; border:0; border-radius:0; background:none; }
-        .lg-item { grid-template-columns:46px minmax(0,1fr); grid-template-rows:1fr auto; align-items:start; padding:16px; border:1px solid var(--line); border-radius:20px; transition:border-color .2s; }
-        .lg-item:hover { border-color:var(--accent); }
-        .lg-side { grid-column:1 / -1; flex-direction:row; align-items:center; justify-content:space-between; margin-top:14px; padding-top:13px; border-top:1px solid var(--line); }
-        .lg-price { font-size:17px; }
+    .lg-buy { min-width:58px; height:30px; padding:0 13px; border:1px solid transparent; border-radius:999px; background:var(--blue-t); color:var(--accent); font-size:11.5px; font-weight:700; white-space:nowrap; cursor:pointer; transition:background .15s, color .15s; }
+    .lg-buy::after { content:""; position:absolute; inset:0; }   /* the whole line is tappable, not just the small button */
+    .lg-buy.is-pre { border-color:var(--line); background:var(--surface); }
+    .lg-buy:active:not(:disabled) { background:var(--blue); color:#fff; }
+    @media (hover:hover) { .lg-item:hover .lg-buy:not(:disabled) { background:var(--blue); border-color:transparent; color:#fff; } }
+    .lg-buy:disabled { padding:0; background:transparent; color:var(--muted); font-weight:600; cursor:not-allowed; }
+    .lg-item.is-out .lg-thumb, .lg-item.is-out .lg-name, .lg-item.is-out .lg-price { opacity:.6; }
+
+    /* Wide enough: every detail gets its own column, so prices and stock line up */
+    @container (min-width:640px) {
+        .lg-item { grid-template-columns:34px minmax(0,1fr) 112px 92px 96px 88px; padding:8px 14px; }
+        .lg-item + .lg-item::before { left:59px; }
+        .lg-head { padding:0 14px; }
+        .lg-info, .lg-meta { display:contents; }
+        .lg-item > *, .lg-info > *, .lg-meta > * { grid-row:1; }
+        .lg-name { grid-column:2; }
+        .lg-country { grid-column:3; }
+        .lg-pill { grid-column:4; }
+        .lg-price { grid-column:5; text-align:right; }
+        .lg-buy { grid-column:6; justify-self:end; }
     }
 
-    .lg-empty { padding:44px 20px; border-radius:20px; background:var(--bg); text-align:center; }
-    .lg-empty b { display:block; font-size:14.5px; font-weight:700; }
-    .lg-empty p { margin:4px 0 0; color:var(--muted); font-size:12.5px; }
+    @media (min-width:1024px) {
+        .lg-shop { display:grid; grid-template-columns:184px minmax(0,1fr); align-items:start; gap:18px 24px; }
+        .lg-shop > .lg-top { grid-column:1 / -1; }
+        .lg-shop.is-single { grid-template-columns:minmax(0,1fr); }
+        .lg-cats { flex-direction:column; gap:2px; max-height:calc(100dvh - 106px); margin:0; overflow:hidden auto; border:0; }
+        .lg-cat { width:100%; height:34px; gap:9px; padding:0 11px; border:0; border-radius:10px; text-align:left; }
+        .lg-cat:hover { background:var(--bg); }
+        .lg-cat[aria-pressed="true"] { background:var(--blue-t); }
+        .lg-cat-name { flex:1; }
+        .lg-list { scroll-margin-top:14px; }
+        .lg-list.is-alone { margin-top:0; }
+    }
+
+    .lg-empty { padding:34px 20px; border:1px dashed var(--line); border-radius:16px; text-align:center; }
+    .lg-empty b { display:block; font-size:12.5px; font-weight:700; }
+    .lg-empty p { margin:3px 0 0; color:var(--muted); font-size:11.5px; }
 
     /* ── Pop-ups (moved into <body> by the script): sheet on phones, centred box above ── */
     .lg-modal { position:fixed; inset:0; z-index:200; display:flex; align-items:flex-end; justify-content:center; }
     .lg-scrim { position:absolute; inset:0; background:rgba(8,8,12,.55); animation:lg-fade .25s ease-out; }
-    .lg-sheet { position:relative; display:flex; flex-direction:column; width:100%; max-height:92vh; max-height:92dvh; overflow:hidden; border-radius:26px 26px 0 0; background:var(--surface); animation:lg-up .38s var(--ease); }
+    .lg-sheet { position:relative; display:flex; flex-direction:column; width:100%; max-height:92vh; max-height:92dvh; overflow:hidden; border-radius:20px 20px 0 0; background:var(--surface); animation:lg-up .38s var(--ease); }
     .lg-sheet-head { display:flex; align-items:flex-start; gap:12px; flex-shrink:0; padding:18px 16px 14px; }
-    .lg-sheet-ico { display:grid; place-items:center; width:46px; height:46px; flex-shrink:0; overflow:hidden; border-radius:14px; background:var(--peach); color:var(--accent); font-size:13px; font-weight:800; }
+    .lg-sheet-ico { display:grid; place-items:center; width:38px; height:38px; flex-shrink:0; overflow:hidden; border-radius:14px; background:var(--peach); color:var(--accent); font-size:12px; font-weight:800; }
     .lg-sheet-ico img { width:100%; height:100%; object-fit:cover; }
-    .lg-sheet-head h3 { margin:0; color:var(--ink); font-size:16px; font-weight:800; line-height:1.3; letter-spacing:-.025em; word-break:break-word; }
+    .lg-sheet-head h3 { margin:0; color:var(--ink); font-size:13.5px; font-weight:800; line-height:1.3; letter-spacing:-.025em; word-break:break-word; }
     .lg-sheet-head p { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; margin:4px 0 0; }
-    .lg-sheet-sub { color:var(--muted); font-size:12.5px; line-height:1.45; }
-    .lg-chip-price { font-size:12.5px; font-weight:700; }
-    .lg-close { display:grid; place-items:center; width:38px; height:38px; flex-shrink:0; padding:0; border:1px solid var(--line); border-radius:50%; background:var(--bg); color:var(--ink); cursor:pointer; transition:background .2s; }
+    .lg-sheet-sub { color:var(--muted); font-size:11.5px; line-height:1.45; }
+    .lg-chip-price { font-size:11.5px; font-weight:700; }
+    .lg-close { display:grid; place-items:center; width:34px; height:34px; flex-shrink:0; padding:0; border:1px solid var(--line); border-radius:50%; background:var(--bg); color:var(--ink); cursor:pointer; transition:background .2s; }
     .lg-close:hover { background:var(--blue-t); color:var(--accent); }
     .lg-sheet-body { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:4px 16px 18px; }
     .lg-sheet-foot { flex-shrink:0; padding:14px 16px calc(16px + env(safe-area-inset-bottom, 0px)); border-top:1px solid var(--line); }
     @media (min-width:640px) {
         .lg-modal { align-items:center; padding:16px; }
-        .lg-sheet { max-width:440px; max-height:calc(100dvh - 32px); border-radius:26px; animation-name:lg-pop; animation-duration:.25s; }
-        .lg-sheet.is-wide { max-width:500px; }
+        .lg-sheet { max-width:400px; max-height:calc(100dvh - 32px); border-radius:20px; animation-name:lg-pop; animation-duration:.25s; }
+        .lg-sheet.is-wide { max-width:460px; }
         .lg-sheet-head { padding:20px 20px 14px; } .lg-sheet-body { padding:4px 20px 20px; } .lg-sheet-foot { padding:16px 20px 20px; }
     }
 
-    .lg-note { margin:0 0 16px; padding:12px 14px; border-radius:16px; background:var(--peach); color:var(--brown); font-size:12.5px; line-height:1.55; white-space:pre-line; word-break:break-word; }
-    .lg-label { display:flex; align-items:baseline; justify-content:space-between; gap:10px; margin:0 0 8px; color:var(--ink); font-size:13px; font-weight:700; }
-    .lg-label span { color:var(--muted); font-size:12px; font-weight:500; }
+    .lg-note { margin:0 0 16px; padding:12px 14px; border-radius:16px; background:var(--peach); color:var(--brown); font-size:11.5px; line-height:1.55; white-space:pre-line; word-break:break-word; }
+    .lg-label { display:flex; align-items:baseline; justify-content:space-between; gap:10px; margin:0 0 8px; color:var(--ink); font-size:12px; font-weight:700; }
+    .lg-label span { color:var(--muted); font-size:11px; font-weight:500; }
 
     .lg-seg { display:grid; grid-template-columns:1fr 1fr; gap:4px; margin-bottom:16px; padding:4px; border-radius:999px; background:var(--bg); }
-    .lg-seg button { height:38px; border:0; border-radius:999px; background:transparent; color:var(--muted); font-size:12.5px; font-weight:600; cursor:pointer; transition:background .2s, color .2s; }
+    .lg-seg button { height:32px; border:0; border-radius:999px; background:transparent; color:var(--muted); font-size:11.5px; font-weight:600; cursor:pointer; transition:background .2s, color .2s; }
     .lg-seg button.is-on { background:var(--surface); color:var(--accent); font-weight:700; box-shadow:0 0 0 1px var(--line); }
 
     .lg-stepper { display:flex; align-items:center; gap:8px; padding:5px; border:1px solid var(--line); border-radius:999px; }
     .lg-stepper:focus-within { border-color:var(--accent); }
-    .lg-stepper button { display:grid; place-items:center; width:44px; height:44px; flex-shrink:0; padding:0; border:0; border-radius:50%; background:var(--peach); color:var(--accent); font-size:21px; font-weight:700; line-height:1; cursor:pointer; transition:background .2s, transform .15s; }
+    .lg-stepper button { display:grid; place-items:center; width:36px; height:36px; flex-shrink:0; padding:0; border:0; border-radius:50%; background:var(--peach); color:var(--accent); font-size:17px; font-weight:700; line-height:1; cursor:pointer; transition:background .2s, transform .15s; }
     .lg-stepper button:hover { background:var(--peach-2); }
     .lg-stepper button:active { transform:scale(.92); }
-    .lg-stepper input { flex:1; min-width:0; height:44px; padding:0; border:0; outline:0; background:transparent; color:var(--ink); font-size:19px; font-weight:800; font-variant-numeric:tabular-nums; text-align:center; box-shadow:none !important; appearance:textfield; -moz-appearance:textfield; }
+    .lg-stepper input { flex:1; min-width:0; height:36px; padding:0; border:0; outline:0; background:transparent; color:var(--ink); font-size:15px; font-weight:800; font-variant-numeric:tabular-nums; text-align:center; box-shadow:none !important; appearance:textfield; -moz-appearance:textfield; }
     .lg-stepper input::-webkit-inner-spin-button, .lg-stepper input::-webkit-outer-spin-button { margin:0; -webkit-appearance:none; }
 
     .lg-deliv { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:16px; }
     .lg-deliv.is-foot { margin:0 0 12px; }
     .lg-deliv label { position:relative; cursor:pointer; }
     .lg-deliv input { position:absolute; opacity:0; pointer-events:none; }
-    .lg-deliv span { display:flex; align-items:center; justify-content:center; gap:7px; height:46px; border:1px solid var(--line); border-radius:15px; color:var(--ink); font-size:12.5px; font-weight:600; transition:border-color .2s, background .2s, color .2s; }
+    .lg-deliv span { display:flex; align-items:center; justify-content:center; gap:7px; height:40px; border:1px solid var(--line); border-radius:12px; color:var(--ink); font-size:11.5px; font-weight:600; transition:border-color .2s, background .2s, color .2s; }
     .lg-deliv svg { width:16px; height:16px; flex-shrink:0; }
     .lg-deliv input:checked + span { border-color:var(--accent); background:var(--blue-t); color:var(--accent); font-weight:700; }
 
@@ -159,49 +175,49 @@
     .lg-row.is-on .lg-check svg { opacity:1; }
     .lg-row-text { flex:1; min-width:0; }
     .lg-row-text b, .lg-row-text small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-    .lg-row-text b { font-size:13px; font-weight:700; }
-    .lg-row-text small { color:var(--muted); font-size:11.5px; }
-    .lg-peek { flex-shrink:0; padding:8px 12px; border-radius:999px; background:var(--peach); color:var(--brown); font-size:11.5px; font-weight:700; text-decoration:none; }
+    .lg-row-text b { font-size:12px; font-weight:700; }
+    .lg-row-text small { color:var(--muted); font-size:11px; }
+    .lg-peek { flex-shrink:0; padding:8px 12px; border-radius:999px; background:var(--peach); color:var(--brown); font-size:11px; font-weight:700; text-decoration:none; }
     .lg-peek:hover { background:var(--peach-2); }
-    .lg-info-msg { margin:0; padding:26px 10px; color:var(--muted); font-size:12.5px; text-align:center; }
+    .lg-info-msg { margin:0; padding:26px 10px; color:var(--muted); font-size:11.5px; text-align:center; }
     .lg-info-msg.bad { color:var(--bad); }
 
-    .lg-error { margin:14px 0 0; padding:11px 14px; border-radius:15px; background:var(--bad-t); color:var(--bad); font-size:12.5px; font-weight:600; line-height:1.45; }
+    .lg-error { margin:14px 0 0; padding:11px 14px; border-radius:15px; background:var(--bad-t); color:var(--bad); font-size:11.5px; font-weight:600; line-height:1.45; }
     .lg-error.is-foot { margin:0 0 12px; }
     .lg-total { display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin-bottom:12px; }
-    .lg-total > span { color:var(--muted); font-size:13px; font-weight:600; }
+    .lg-total > span { color:var(--muted); font-size:12px; font-weight:600; }
     .lg-total > span b { color:var(--ink); font-weight:700; }
-    .lg-total > b { font-size:22px; font-weight:800; }
+    .lg-total > b { font-size:17px; font-weight:800; }
 
     /* Buttons */
     .lg-cta, .lg-ghost, .lg-primary, .lg-group { display:flex; align-items:center; justify-content:center; gap:8px; border-radius:999px; font-weight:700; text-decoration:none; cursor:pointer; transition:background .2s, transform .15s; }
-    .lg-cta { width:100%; height:50px; border:0; background:var(--blue); color:#fff; font-size:14.5px; }
+    .lg-cta { width:100%; height:42px; border:0; background:var(--blue); color:#fff; font-size:12.5px; }
     .lg-cta:hover:not(:disabled), .lg-primary:hover { background:var(--blue-2); }
     .lg-cta:active:not(:disabled), .lg-ghost:active, .lg-primary:active { transform:scale(.98); }
     .lg-cta:disabled { background:var(--bg); color:var(--muted); cursor:not-allowed; }
     .lg-cta.is-busy:disabled { background:var(--blue); color:#fff; }
     .lg-cta.is-busy::before { content:""; width:17px; height:17px; border:2.5px solid rgba(255,255,255,.4); border-top-color:#fff; border-radius:50%; animation:lg-spin .7s linear infinite; }
-    .lg-ghost, .lg-primary { flex:1; height:46px; font-size:13px; }
+    .lg-ghost, .lg-primary { flex:1; height:40px; font-size:12px; }
     .lg-ghost { border:1px solid var(--line); background:var(--surface); color:var(--ink); }
     .lg-ghost:hover { border-color:var(--accent); color:var(--accent); }
     .lg-primary { background:var(--blue); color:#fff; }
-    .lg-group { height:46px; margin-top:8px; background:var(--peach); color:var(--brown); font-size:13px; }
+    .lg-group { height:40px; margin-top:8px; background:var(--peach); color:var(--brown); font-size:12px; }
     .lg-group:hover { background:var(--peach-2); }
     .lg-pair { display:flex; gap:8px; }
 
     /* Receipt */
-    .lg-success { display:grid; place-items:center; width:46px; height:46px; flex-shrink:0; border-radius:50%; background:var(--mint-t); color:var(--mint); }
+    .lg-success { display:grid; place-items:center; width:38px; height:38px; flex-shrink:0; border-radius:50%; background:var(--mint-t); color:var(--mint); }
     .lg-acc { overflow:hidden; border:1px solid var(--line); border-radius:16px; }
     .lg-acc + .lg-acc { margin-top:8px; }
     .lg-acc-head { display:flex; align-items:center; justify-content:space-between; padding:7px 7px 7px 14px; background:var(--bg); }
-    .lg-acc-head span { color:var(--muted); font-size:12px; font-weight:700; }
-    .lg-acc-head button { height:32px; padding:0 13px; border:0; border-radius:999px; background:var(--blue-t); color:var(--accent); font-size:12px; font-weight:700; cursor:pointer; }
-    .lg-acc pre { max-height:160px; margin:0; padding:11px 14px; overflow:auto; color:var(--ink); font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12.5px; line-height:1.55; white-space:pre-wrap; word-break:break-all; }
+    .lg-acc-head span { color:var(--muted); font-size:11px; font-weight:700; }
+    .lg-acc-head button { height:32px; padding:0 13px; border:0; border-radius:999px; background:var(--blue-t); color:var(--accent); font-size:11px; font-weight:700; cursor:pointer; }
+    .lg-acc pre { max-height:160px; margin:0; padding:11px 14px; overflow:auto; color:var(--ink); font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:11.5px; line-height:1.55; white-space:pre-wrap; word-break:break-all; }
     .lg-file { padding:22px 16px 16px; border-radius:18px; background:var(--bg); text-align:center; }
-    .lg-file b { display:block; font-size:14.5px; font-weight:700; }
-    .lg-file p { margin:4px 0 16px; color:var(--muted); font-size:12.5px; }
+    .lg-file b { display:block; font-size:12.5px; font-weight:700; }
+    .lg-file p { margin:4px 0 16px; color:var(--muted); font-size:11.5px; }
 
-    .lg.lg-toast { position:fixed; left:50%; bottom:calc(var(--tabbar) + 24px + env(safe-area-inset-bottom, 0px)); z-index:210; width:max-content; max-width:calc(100% - 32px); padding:12px 18px; border-radius:999px; background:var(--night-2); color:#fff; font-size:13px; font-weight:600; transform:translateX(-50%); animation:lg-fade .2s ease-out; }
+    .lg.lg-toast { position:fixed; left:50%; bottom:calc(var(--tabbar) + 24px + env(safe-area-inset-bottom, 0px)); z-index:210; width:max-content; max-width:calc(100% - 32px); padding:12px 18px; border-radius:999px; background:var(--night-2); color:#fff; font-size:12px; font-weight:600; transform:translateX(-50%); animation:lg-fade .2s ease-out; }
     .lg.lg-toast.is-error { background:#b91c1c; }
 
     @keyframes lg-fade { from { opacity:0; } }
@@ -211,55 +227,52 @@
 
     /* Very small phones */
     @media (max-width:374px) {
-        .lg-cats { margin-left:-10px; margin-right:-10px; padding-left:10px; padding-right:10px; }
-        .lg-item { grid-template-columns:40px minmax(0,1fr) auto; gap:0 10px; padding:12px 10px; }
-        .lg-thumb { width:40px; height:40px; }
-        .lg-name { font-size:12.5px; }
-        .lg-price { font-size:13px; }
-        .lg-buy { min-width:0; padding:0 13px; }
-        .lg-deliv span { gap:5px; font-size:11.5px; }
+        .lg-item { padding:9px 10px; gap:0 9px; }
+        .lg-item + .lg-item::before { left:53px; }
+        .lg-buy { min-width:0; padding:0 11px; }
+        .lg-deliv span { gap:5px; font-size:11px; }
     }
 </style>
 
 <div class="lg">
     @include('partials.banners', ['class' => 'mb-4'])
 
-    <div class="lg-hero">
-        <svg class="app-bars" viewBox="0 0 120 100" aria-hidden="true"><rect x="0" y="58" width="24" height="60" rx="12"/><rect x="32" y="36" width="24" height="80" rx="12"/><rect x="64" y="10" width="24" height="110" rx="12"/><circle class="app-bars-dot" cx="108" cy="8" r="17"/></svg>
-        <h2>{{ __('Ready-made accounts, delivered the instant you buy.') }}</h2>
-        <label for="product-search" class="sr-only">{{ __('Search products') }}</label>
-        <div class="lg-search">
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
-            <input id="product-search" type="search" autocomplete="off" placeholder="{{ __('Search :n products…', ['n' => number_format($productCount)]) }}">
+    <div class="lg-shop {{ count($groups) > 1 ? '' : 'is-single' }}">
+        <div class="lg-top">
+            <p>{{ __('Ready-made accounts, delivered the instant you buy.') }}</p>
+            <div class="lg-search">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+                <input id="product-search" type="search" autocomplete="off" aria-label="{{ __('Search products') }}" placeholder="{{ __('Search :n products…', ['n' => number_format($productCount)]) }}">
+            </div>
         </div>
-    </div>
 
-    {{-- Category filter --}}
-    @if (count($groups) > 1)
-        <div class="lg-cats" role="group" aria-label="{{ __('Categories') }}">
-            <button type="button" class="lg-cat is-all" data-cat="" aria-pressed="true">{{ __('All') }}</button>
-            @foreach ($groups as $g)
-                <button type="button" class="lg-cat" data-cat="{{ $loop->index }}" aria-pressed="false">
-                    <span class="lg-cat-ico">@include('partials.brand-icon', ['icon' => $g['icon'] ?? '', 'class' => 'h-4 w-4'])</span>
-                    {{ $g['name'] }}
+        {{-- Category filter --}}
+        @if (count($groups) > 1)
+            <div class="lg-cats" role="group" aria-label="{{ __('Categories') }}">
+                <button type="button" class="lg-cat" data-cat="" aria-pressed="true">
+                    <span class="lg-cat-name">{{ __('All') }}</span>
+                    <small>{{ number_format($productCount) }}</small>
                 </button>
-            @endforeach
-        </div>
-    @else
-        <div style="height:18px"></div>
-    @endif
+                @foreach ($groups as $g)
+                    <button type="button" class="lg-cat" data-cat="{{ $loop->index }}" aria-pressed="false">
+                        <span class="lg-cat-ico">@include('partials.brand-icon', ['icon' => $g['icon'] ?? '', 'class' => 'h-4 w-4'])</span>
+                        <span class="lg-cat-name">{{ $g['name'] }}</span>
+                        <small>{{ count($g['products']) }}</small>
+                    </button>
+                @endforeach
+            </div>
+        @endif
 
-    {{-- Products --}}
-    <div id="product-list" class="lg-list">
-        @forelse ($groups as $g)
-            <section data-group="{{ $loop->index }}" id="cat-{{ Str::slug($g['name']) }}" class="lg-section">
-                <div class="lg-head">
-                    <span class="lg-head-ico">@include('partials.brand-icon', ['icon' => $g['icon'] ?? '', 'class' => 'h-4 w-4'])</span>
-                    <h3>{{ $g['name'] }}</h3>
-                    <span class="lg-count">{{ count($g['products']) }}</span>
-                </div>
+        {{-- Products --}}
+        <div id="product-list" class="lg-list {{ count($groups) > 1 ? '' : 'is-alone' }}">
+            @forelse ($groups as $g)
+                <section data-group="{{ $loop->index }}" id="cat-{{ Str::slug($g['name']) }}" class="lg-section">
+                    <div class="lg-head">
+                        <span class="lg-head-ico">@include('partials.brand-icon', ['icon' => $g['icon'] ?? '', 'class' => 'h-4 w-4'])</span>
+                        <h3>{{ $g['name'] }}</h3>
+                        <span class="lg-count">{{ count($g['products']) }}</span>
+                    </div>
 
-                <div class="lg-products">
                     @foreach ($g['products'] as $p)
                         @php
                             $pre  = $p['pre_order'] && $p['stock'] === 0;
@@ -268,51 +281,45 @@
                         <article class="lg-item {{ $out ? 'is-out' : '' }}" data-name="{{ Str::lower($p['name']) }}">
                             <span class="lg-thumb">
                                 @if (! empty($p['image']))
-                                    <img src="{{ $p['image'] }}" alt="" loading="lazy">
+                                    <img class="lg-pic" src="{{ $p['image'] }}" alt="" loading="lazy">
                                 @else
-                                    <span class="lg-thumb-ico">@include('partials.brand-icon', ['icon' => $p['icon'] ?? '', 'class' => 'h-6 w-6'])</span>
-                                @endif
-                                @if ($p['flag'])
-                                    <img class="lg-flag" src="https://flagcdn.com/w40/{{ $p['flag'] }}.png" alt="" loading="lazy">
+                                    @include('partials.brand-icon', ['icon' => $p['icon'] ?? '', 'class' => 'h-5 w-5'])
                                 @endif
                             </span>
 
                             <div class="lg-info">
                                 <p class="lg-name">{{ $p['name'] }}</p>
                                 <div class="lg-meta">
-                                    @if ($pre)
-                                        <span class="lg-pill pre"><i></i>{{ __('Pre-order') }}</span>
-                                    @elseif ($out)
-                                        <span class="lg-pill out">{{ __('Sold out') }}</span>
-                                    @else
+                                    <span class="lg-price lg-num">{{ $p['price']['formatted'] }}</span>
+                                    @if (! $pre && ! $out)
                                         <span class="lg-pill in"><i></i>{{ number_format($p['stock']) }} {{ __('in stock') }}</span>
                                     @endif
-                                    @if ($p['country'])
-                                        <span class="lg-country">{{ $p['country'] }}</span>
+                                    @if ($p['flag'] || $p['country'])
+                                        <span class="lg-country">
+                                            @if ($p['flag'])<img src="https://flagcdn.com/w40/{{ $p['flag'] }}.png" alt="" loading="lazy">@endif
+                                            {{ $p['country'] }}
+                                        </span>
                                     @endif
                                 </div>
                             </div>
 
-                            <div class="lg-side">
-                                <span class="lg-price lg-num">{{ $p['price']['formatted'] }}</span>
-                                <button type="button" class="lg-buy {{ $pre ? 'is-pre' : '' }}" data-buy="{{ $p['slug'] }}" @disabled($out)>
-                                    {{ $pre ? __('Pre-order') : ($out ? __('Sold out') : __('Buy')) }}
-                                </button>
-                            </div>
+                            <button type="button" class="lg-buy {{ $pre ? 'is-pre' : '' }}" data-buy="{{ $p['slug'] }}" aria-label="{{ $pre ? __('Pre-order') : ($out ? __('Sold out') : __('Buy')) }}: {{ $p['name'] }}" @disabled($out)>
+                                {{ $pre ? __('Pre-order') : ($out ? __('Sold out') : __('Buy')) }}
+                            </button>
                         </article>
                     @endforeach
+                </section>
+            @empty
+                <div class="lg-empty">
+                    <b>{{ __('Nothing listed yet') }}</b>
+                    <p>{{ __('Check back soon — stock is added regularly.') }}</p>
                 </div>
-            </section>
-        @empty
-            <div class="lg-empty">
-                <b>{{ __('Nothing listed yet') }}</b>
-                <p>{{ __('Check back soon — stock is added regularly.') }}</p>
-            </div>
-        @endforelse
+            @endforelse
 
-        <div id="no-match" class="lg-empty" hidden>
-            <b>{{ __('No products match your search') }}</b>
-            <p>{{ __('Try a shorter word, like the platform name.') }}</p>
+            <div id="no-match" class="lg-empty" hidden>
+                <b>{{ __('No products match your search') }}</b>
+                <p>{{ __('Try a shorter word, like the platform name.') }}</p>
+            </div>
         </div>
     </div>
 </div>
@@ -583,7 +590,7 @@
         pickCat(c.dataset.cat);
         filter();
         const list = $('product-list');
-        if (list.getBoundingClientRect().top < 60) list.scrollIntoView({ block: 'start' });
+        if (list.getBoundingClientRect().top < 104) list.scrollIntoView({ block: 'start' });
     }));
 
     /* ── Selectable account rows (shared by modal + picker) ─────── */
