@@ -17,6 +17,7 @@ class FollowersController extends Controller
     {
         return view('followers.index', [
             'menu'    => $this->menu(),
+            'cats'    => $this->categories(),
             'balance' => (float) $request->user()->wallet_balance,
             'symbol'  => (string) config('services.numbers.currency.symbol', '₦'),
             'orders'  => DB::table('follower_orders')->where('user_id', $request->user()->id)
@@ -24,18 +25,18 @@ class FollowersController extends Controller
         ]);
     }
 
-    /** Packages for one platform and goal, cheapest first. */
+    /** Packages in one category, or a search through all of them. Cheapest first. */
     public function services(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'platform' => ['required', 'string', 'in:' . implode(',', array_keys(GrowApi::PLATFORMS))],
-            'goal'     => ['required', 'string', 'in:' . implode(',', array_keys(GrowApi::GOALS))],
+            'cat'      => ['nullable', 'string', 'regex:/^[a-f0-9]{12}$/'],
+            'platform' => ['nullable', 'string', 'in:' . implode(',', array_keys(GrowApi::PLATFORMS))],
+            'q'        => ['nullable', 'string', 'max:60'],
+            'refill'   => ['nullable', 'in:0,1'],
         ]);
 
-        return response()->json(['success' => true, 'data' => [
-            'flat'     => GrowShop::flat(),
-            'services' => $this->packages($data['platform'], $data['goal']),
-        ]]);
+        return response()->json(['success' => true, 'data' => ['flat' => GrowShop::flat()]
+            + $this->packages((string) ($data['cat'] ?? ''), (string) ($data['platform'] ?? ''), trim((string) ($data['q'] ?? '')), (bool) ($data['refill'] ?? false))]);
     }
 
     /** Shown under the link box before paying. It helps the customer; it never blocks an order. */
@@ -102,7 +103,8 @@ class FollowersController extends Controller
             // Never charge a different amount from the one the customer agreed to.
             if ($total !== (int) $data['expected']) {
                 return $this->fail(__('The price has just changed to :p. Please check it and try again.', ['p' => $this->cash($total)]), 'PRICE_CHANGED', 409, [
-                    'flat' => GrowShop::flat(), 'services' => $this->packages($service['platform'], $service['goal']),
+                    'flat' => GrowShop::flat(),
+                    'micro' => GrowShop::micro($service, (float) GrowShop::rate()),
                 ]);
             }
 
@@ -164,19 +166,62 @@ class FollowersController extends Controller
         return $menu;
     }
 
-    private function packages(string $platform, string $goal): array
+    /** Categories in the provider's order: [code, name, platform, is Nigerian, how many packages]. */
+    private function categories(): array
     {
-        $rate = GrowShop::rate();
-        if (! $rate) {
-            return [];
+        $cats = [];
+
+        foreach (GrowShop::rate() ? GrowApi::services() : [] as $s) {
+            $cats[$s['cat_code']] ??= ['code' => $s['cat_code'], 'name' => $s['cat'], 'platform' => $s['platform'], 'ng' => false, 'n' => 0];
+            $cats[$s['cat_code']]['n']++;
+            $cats[$s['cat_code']]['ng'] = $cats[$s['cat_code']]['ng'] || $s['ng'];
         }
 
-        $list = array_filter(GrowApi::services(), fn ($s) => $s['platform'] === $platform && $s['goal'] === $goal);
-        usort($list, fn ($a, $b) => $a['rate'] <=> $b['rate']);
+        return array_values($cats);
+    }
 
-        return array_map(fn ($s) => [
-            'code' => $s['code'], 'name' => $s['name'], 'min' => $s['min'], 'max' => $s['max'], 'micro' => GrowShop::micro($s, $rate),
-        ], array_slice($list, 0, 80));
+    /** @return array{services: array, total: int} The first ones, and how many there are in all. */
+    private function packages(string $cat, string $platform, string $q = '', bool $refill = false): array
+    {
+        $rate  = GrowShop::rate();
+        $words = array_slice(array_values(array_filter(preg_split('/\s+/', strtolower($q)), 'strlen')), 0, 6);
+
+        if (! $rate || (! $words && $cat === '')) {
+            return ['services' => [], 'total' => 0];
+        }
+
+        $list = array_filter(GrowApi::services(), fn ($s) => ($words ? $this->matches($s, $words) : $s['cat_code'] === $cat)
+            && (! $refill || $this->hasRefill($s['name'])));
+
+        // In a search, the platform the customer is on comes first.
+        usort($list, fn ($a, $b) => [$a['platform'] !== $platform, $a['rate']] <=> [$b['platform'] !== $platform, $b['rate']]);
+
+        return ['total' => count($list), 'services' => array_map(fn ($s) => [
+            'code' => $s['code'], 'name' => $s['name'], 'platform' => $s['platform'], 'goal' => $s['goal'], 'cat' => $s['cat_code'],
+            'min' => $s['min'], 'max' => $s['max'], 'micro' => GrowShop::micro($s, $rate), 'refill' => $this->hasRefill($s['name']),
+            'desc' => $s['desc'], 'time' => $s['time'],
+        ], array_slice($list, 0, $words ? 60 : 200))];
+    }
+
+    /** Every word must start a word in the name, the category, the platform or the goal: "tik lik" finds TikTok Likes. */
+    private function matches(array $s, array $words): bool
+    {
+        $also = ['instagram' => 'ig insta', 'facebook' => 'fb', 'youtube' => 'yt', 'twitter' => 'twitter', 'telegram' => 'tg'][$s['platform']] ?? '';
+        $goal = $s['goal'] === 'followers' ? (['youtube' => 'subscribers', 'telegram' => 'members'][$s['platform']] ?? 'followers') : $s['goal'];
+        $text = strtolower($s['name'] . ' ' . $s['cat'] . ' ' . GrowApi::PLATFORMS[$s['platform']][0] . ' ' . $also . ' ' . $goal);
+
+        foreach ($words as $word) {
+            if (! preg_match('/(?<![a-z0-9])' . preg_quote($word, '/') . '/', $text)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private function hasRefill(string $name): bool
+    {
+        return (bool) preg_match('/refill/i', $name) && ! preg_match('/\b(no|non|not|without|0)\b[\s\-:]*refill|refill\s*[:\-]?\s*(no\b|❌)/iu', $name);
     }
 
     /** A full link on the right website. For followers, "@name" works too on some platforms. */

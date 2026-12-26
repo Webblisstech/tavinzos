@@ -3,6 +3,46 @@
 @section('title', 'Binance Receipt')
 
 @section('content')
+@php
+    $coins = [
+        'BTC' => 'Bitcoin',
+        'ETH' => 'Ethereum',
+        'USDT' => 'Tether',
+        'BNB' => 'BNB',
+        'SOL' => 'Solana',
+        'XRP' => 'XRP',
+        'USDC' => 'USD Coin',
+        'ADA' => 'Cardano',
+        'DOGE' => 'Dogecoin',
+        'TRX' => 'TRON',
+        'TON' => 'Toncoin',
+        'DOT' => 'Polkadot',
+        'MATIC' => 'Polygon',
+        'LTC' => 'Litecoin',
+        'AVAX' => 'Avalanche',
+        'SHIB' => 'Shiba Inu',
+        'LINK' => 'Chainlink',
+        'BCH' => 'Bitcoin Cash',
+        'UNI' => 'Uniswap',
+        'ATOM' => 'Cosmos',
+    ];
+
+    $networks = [
+        'Bitcoin' => 'Bitcoin',
+        'ERC20' => 'Ethereum (ERC20)',
+        'TRC20' => 'TRON (TRC20)',
+        'BEP20' => 'BNB Smart Chain (BEP20)',
+        'SOL' => 'Solana',
+        'POLYGON' => 'Polygon',
+        'ARBITRUM' => 'Arbitrum One',
+        'OPTIMISM' => 'Optimism',
+        'AVAXC' => 'Avalanche C-Chain',
+        'BASE' => 'Base',
+        'TON' => 'TON',
+        'Lightning' => 'Lightning Network',
+    ];
+@endphp
+
 <style>
     .bn-wrap {
         display: grid;
@@ -20,11 +60,7 @@
         .bn-wrap { grid-template-columns: 1fr; }
     }
 
-    /* Left form */
-    .bn-form {
-        background: #fff;
-        padding: 0 0 32px;
-    }
+    .bn-form { background: #fff; padding: 0 0 32px; }
     .bn-header {
         background: #f0b90b;
         padding: 32px 28px 28px;
@@ -63,6 +99,13 @@
         font-size: 14px;
         background: #fff;
         color: #1e2329;
+        appearance: none;
+    }
+    .bn-field select {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23666' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right 14px center;
+        padding-right: 36px;
     }
     .bn-field input:focus,
     .bn-field select:focus {
@@ -83,7 +126,6 @@
     }
     .bn-submit:hover { background: #d9a60a; }
 
-    /* Right preview */
     .bn-preview {
         background: #0b0e11;
         color: #eaecef;
@@ -108,10 +150,6 @@
         font-size: 16px;
         font-weight: 600;
         margin-bottom: 20px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
     }
     .bn-amount {
         text-align: center;
@@ -156,7 +194,6 @@
 </style>
 
 <div class="bn-wrap">
-    {{-- Left: Form --}}
     <div class="bn-form">
         <div class="bn-header">
             <div class="bn-logo">
@@ -166,44 +203,51 @@
             <p>Fill a Binance-styled transaction receipt</p>
         </div>
 
-        <form method="POST" action="{{ route('food.generate', $brand) }}" class="bn-fields">
+        <form method="POST" action="{{ route('food.generate', $brand) }}" class="bn-fields" id="bnForm">
             @csrf
 
             <div class="bn-field">
                 <label>Coin <span>*</span></label>
-                <input type="text" name="coin" value="{{ old('coin', 'BTC') }}" required>
+                <select name="coin" id="bnCoin" required>
+                    @foreach($coins as $symbol => $name)
+                        <option value="{{ $symbol }}" @selected(old('coin', 'BTC') === $symbol)>{{ $symbol }} — {{ $name }}</option>
+                    @endforeach
+                </select>
             </div>
 
             <div class="bn-field">
                 <label>Quantity <span>*</span></label>
-                <input type="text" name="quantity" value="{{ old('quantity', '0.00') }}" required>
+                <input type="text" name="quantity" id="bnQty" value="{{ old('quantity', '0.00') }}" required>
             </div>
 
             <div class="bn-field">
                 <label>Network <span>*</span></label>
-                <input type="text" name="network" value="{{ old('network', 'Bitcoin') }}" required>
+                <select name="network" id="bnNetwork" required>
+                    @foreach($networks as $key => $label)
+                        <option value="{{ $key }}" @selected(old('network', 'Bitcoin') === $key)>{{ $label }}</option>
+                    @endforeach
+                </select>
             </div>
 
             <div class="bn-field">
                 <label>Network fee</label>
-                <input type="text" name="fee" value="{{ old('fee', '0.0001') }}">
+                <input type="text" name="fee" id="bnFee" value="{{ old('fee', '0.0001') }}">
             </div>
 
             <div class="bn-field">
                 <label>Receiver's wallet address <span>*</span></label>
-                <input type="text" name="to" placeholder="0x... or bc1..." value="{{ old('to') }}" required>
+                <input type="text" name="to" id="bnTo" placeholder="0x... or bc1..." value="{{ old('to') }}" required>
             </div>
 
             <div class="bn-field">
                 <label>Sender's wallet address</label>
-                <input type="text" name="from" placeholder="0x... or bc1... — shows as the From address" value="{{ old('from') }}">
+                <input type="text" name="from" id="bnFrom" placeholder="0x... or bc1..." value="{{ old('from') }}">
             </div>
 
             <button type="submit" class="bn-submit">Generate Binance receipt</button>
         </form>
     </div>
 
-    {{-- Right: Preview --}}
     <div class="bn-preview">
         <div class="bn-preview-head">
             <span>BINANCE RECEIPT</span>
@@ -211,11 +255,9 @@
         </div>
 
         <div class="bn-preview-card">
-            <div class="bn-preview-title">
-                ← Withdrawal Details
-            </div>
+            <div class="bn-preview-title">Withdrawal Details</div>
 
-            <div class="bn-amount">-{{ old('quantity', '0') }} {{ old('coin', 'BTC') }}</div>
+            <div class="bn-amount" id="prevAmount">-0.00 BTC</div>
             <div class="bn-status">Completed</div>
 
             <div class="bn-note">
@@ -224,23 +266,23 @@
 
             <div class="bn-row">
                 <span>Coin</span>
-                <span>{{ old('coin', 'BTC') }}</span>
+                <span id="prevCoin">BTC</span>
             </div>
             <div class="bn-row">
                 <span>Network</span>
-                <span>{{ old('network', 'Bitcoin') }}</span>
+                <span id="prevNetwork">Bitcoin</span>
             </div>
             <div class="bn-row">
                 <span>Address</span>
-                <span>{{ old('to', '—') }}</span>
+                <span id="prevTo">—</span>
             </div>
             <div class="bn-row">
                 <span>Amount</span>
-                <span>{{ old('quantity', '0') }} {{ old('coin', 'BTC') }}</span>
+                <span id="prevQty">0.00 BTC</span>
             </div>
             <div class="bn-row">
                 <span>Network fee</span>
-                <span>{{ old('fee', '0.0001') }} {{ old('coin', 'BTC') }}</span>
+                <span id="prevFee">0.0001 BTC</span>
             </div>
             <div class="bn-row">
                 <span>Wallet</span>
@@ -253,4 +295,36 @@
         </div>
     </div>
 </div>
+
+<script>
+(function () {
+    var coin = document.getElementById('bnCoin');
+    var qty = document.getElementById('bnQty');
+    var network = document.getElementById('bnNetwork');
+    var fee = document.getElementById('bnFee');
+    var to = document.getElementById('bnTo');
+
+    function update() {
+        var c = coin.value;
+        var q = qty.value || '0';
+        var n = network.options[network.selectedIndex].text;
+        var f = fee.value || '0';
+        var addr = to.value || '—';
+
+        document.getElementById('prevAmount').textContent = '-' + q + ' ' + c;
+        document.getElementById('prevCoin').textContent = c;
+        document.getElementById('prevNetwork').textContent = n;
+        document.getElementById('prevTo').textContent = addr;
+        document.getElementById('prevQty').textContent = q + ' ' + c;
+        document.getElementById('prevFee').textContent = f + ' ' + c;
+    }
+
+    [coin, qty, network, fee, to].forEach(function (el) {
+        el.addEventListener('input', update);
+        el.addEventListener('change', update);
+    });
+
+    update();
+})();
+</script>
 @endsection

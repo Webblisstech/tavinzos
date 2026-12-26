@@ -26,10 +26,7 @@
     .gr button, .grs button, .grd button { font-family:inherit; -webkit-tap-highlight-color:transparent; touch-action:manipulation; cursor:pointer; }
     .gr-num { font-variant-numeric:tabular-nums; letter-spacing:-.02em; }
     .gr-form { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; min-width:0; }
-    .gr-form > *, .gr-side { animation:gr-rise .5s var(--ease) backwards; }
-    .gr-form > *:nth-child(2) { animation-delay:.05s; }
-    .gr-form > *:nth-child(3) { animation-delay:.1s; }
-    .gr-form > *:nth-child(4) { animation-delay:.15s; }
+    .gr-form, .gr-side { animation:gr-rise .5s var(--ease) backwards; }
     .gr-side { animation-delay:.2s; }
     @media (max-width:1023px) { .app-wa { display:none; } }   /* would cover the pay button; still in More */
 
@@ -41,65 +38,55 @@
         .gr-hist { display:none; }
     }
 
-    /* Search */
-    .gr-find { display:flex; align-items:center; gap:9px; width:100%; height:46px; padding:0 15px; border:1px solid var(--line); border-radius:23px; background:var(--surface); color:var(--muted); font-size:13px; font-weight:500; text-align:left; transition:border-color .2s, transform .15s; }
-    .gr-find:hover { border-color:var(--blue); }
-    .gr-find:active { transform:scale(.985); }
-    .gr-find svg { color:var(--accent); }
+    /* Tabs: all, Nigerian, then each platform. Swipe sideways on phones */
+    .gr-card { min-width:0; padding:13px 13px 15px; border:1px solid var(--line); border-radius:24px; background:var(--surface); }
+    .gr-tabs { display:flex; gap:7px; margin:0 -13px 11px; padding:0 13px; overflow-x:auto; scrollbar-width:none; }
+    .gr-tabs::-webkit-scrollbar { display:none; }
+    @media (min-width:640px) { .gr-tabs { flex-wrap:wrap; margin:0 0 11px; padding:0; } }
+    .gr-tab { display:inline-flex; align-items:center; gap:7px; flex-shrink:0; height:38px; padding:0 14px 0 8px; border:1px solid var(--line); border-radius:19px; background:transparent; color:var(--muted); font-size:12.5px; font-weight:600; white-space:nowrap; transition:background .2s, color .2s, border-color .2s, transform .15s; }
+    .gr-tab:active { transform:scale(.96); }
+    .gr-tab[aria-pressed="true"] { border-color:transparent; background:var(--peach, var(--blue-t)); color:var(--accent); font-weight:700; }
+    .gr-logo { display:grid; place-items:center; width:24px; height:24px; flex-shrink:0; border-radius:50%; overflow:hidden; }
+    .gr-logo svg, .gr-logo img { width:14px !important; height:14px !important; }
+    .gr-logo.is-line { color:var(--accent); }
+    .gr-logo.is-line svg { width:17px !important; height:17px !important; }
+    .gr-logo.is-flag { background:linear-gradient(90deg, #2f9155 33%, #fff 33% 67%, #2f9155 67%); box-shadow:inset 0 0 0 1px rgba(0,0,0,.08); }
+    .gr-logo.has-logo { box-shadow:inset 0 0 0 1px rgba(255,255,255,.16); }
 
-    /* Platforms: round, like stories */
-    .gr-plats { display:flex; gap:4px; margin:0 -14px; padding:2px 10px; overflow-x:auto; scrollbar-width:none; scroll-padding:10px; }
-    .gr-plats::-webkit-scrollbar { display:none; }
-    @media (max-width:374px) { .gr-plats { margin:0 -10px; padding:2px 6px; } }   /* matches the layout's side space */
-    @media (min-width:640px) { .gr-plats { flex-wrap:wrap; margin:0; padding:0; } }
-    .gr-plat { flex:0 0 68px; min-width:0; padding:3px 0 2px; border:0; background:transparent; color:var(--muted); font-size:11px; font-weight:600; text-align:center; }
-    .gr-plat > span { position:relative; display:grid; place-items:center; width:52px; height:52px; margin:0 auto 5px; border-radius:50%; background:var(--surface); box-shadow:inset 0 0 0 1px var(--line); transition:transform .3s var(--ease); }
-    .gr-plat > span::after { content:""; position:absolute; inset:-3.5px; border:2.5px solid var(--blue); border-radius:50%; opacity:0; transform:scale(.8); transition:opacity .2s, transform .35s var(--ease); }
-    .gr-plat:active > span { transform:scale(.92); }
-    .gr-plat[aria-pressed="true"] { color:var(--ink); font-weight:700; }
-    .gr-plat[aria-pressed="true"] > span { transform:scale(.94); }
-    .gr-plat[aria-pressed="true"] > span::after { opacity:1; transform:none; }
-    .gr-plat > span.has-logo, .grs-ico.has-logo { box-shadow:inset 0 0 0 1px rgba(255,255,255,.16); }
-    .gr-plat > span svg, .gr-plat > span img { width:24px !important; height:24px !important; }
-
-    /* The order card */
-    .gr-card { min-width:0; border:1px solid var(--line); border-radius:22px; background:var(--surface); }
-    .gr-goals { display:flex; padding:0 6px; border-bottom:1px solid var(--line); }
-    .gr-goals button { position:relative; flex:1; min-width:0; height:44px; padding:0 2px; border:0; background:transparent; color:var(--muted); font-size:12.5px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; transition:color .2s; }
-    .gr-goals button::after { content:""; position:absolute; left:22%; right:22%; bottom:0; height:3px; border-radius:3px 3px 0 0; background:var(--blue); transform:scaleX(0); transition:transform .3s var(--ease); }
-    .gr-goals button[aria-pressed="true"] { color:var(--ink); font-weight:700; }
-    .gr-goals button[aria-pressed="true"]::after { transform:none; }
-    .gr-body { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; padding:12px; }
-
-    /* Chosen package */
-    .gr-pack { display:block; width:100%; min-width:0; min-height:84px; padding:11px 13px; border:1.5px solid var(--blue); border-radius:16px; background:linear-gradient(var(--blue-t), var(--blue-t)), var(--surface); color:var(--ink); text-align:left; transition:transform .15s; }
-    .gr-pack:active { transform:scale(.985); }
-    .gr-pack.is-off { border-color:var(--line); background:var(--bg); }
-    .gr-pack-top { display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:11.5px; font-weight:600; color:var(--muted); }
-    .gr-pack-top em { display:inline-flex; align-items:center; gap:3px; font-style:normal; font-weight:700; color:var(--accent); }
-    .gr-pack-in { display:flex; align-items:flex-end; gap:12px; margin-top:4px; }
-    .gr-pack-in > span:first-child { flex:1; min-width:0; }
-    .gr-pack.is-new .gr-pack-in { animation:gr-in .35s var(--ease); }
-    .gr-name { display:block; font-size:13px; font-weight:700; line-height:1.4; overflow-wrap:anywhere; }
-    .gr-info { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; margin-top:1px; font-size:11.5px; line-height:1.45; color:var(--muted); overflow-wrap:anywhere; }
-    .gr-pack .gr-info { -webkit-line-clamp:4; }
-    .gr-price { flex-shrink:0; text-align:right; font-size:14px; font-weight:800; line-height:1.3; }
-    .gr-price small { display:block; font-size:10.5px; font-weight:500; letter-spacing:0; color:var(--muted); }
-    .gr-wait { height:14px; margin-top:9px; border-radius:7px; background:linear-gradient(100deg, var(--line) 35%, var(--surface) 50%, var(--line) 65%) 0 0 / 260% 100%; animation:gr-load 1.2s linear infinite !important; }
-
-    /* Fields: the label lives inside the box. 16px typed text, so iPhones do not zoom */
-    .gr-field { display:flex; align-items:center; gap:8px; min-height:56px; padding:0 8px 0 14px; border:1.5px solid transparent; border-radius:16px; background:var(--bg); cursor:text; transition:border-color .2s, box-shadow .2s; }
+    /* Fields */
+    .gr-body { display:grid; grid-template-columns:minmax(0,1fr); gap:11px; }
+    .gr .gr-label { display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin:0 0 5px 2px; font-size:12.5px; font-weight:700; letter-spacing:-.01em; line-height:1.4; color:var(--ink); }
+    .gr-label small { font-size:11.5px; font-weight:500; letter-spacing:0; color:var(--muted); }
+    .gr-field, .gr-pickbox { display:flex; align-items:center; gap:9px; width:100%; min-width:0; min-height:46px; padding:0 8px 0 13px; border:1.5px solid var(--line); border-radius:15px; background:var(--surface); color:var(--ink); text-align:left; transition:border-color .2s, box-shadow .2s, transform .15s; }
     .gr-field:focus-within { border-color:var(--blue); box-shadow:0 0 0 4px var(--blue-t); }
     .gr-field.is-bad { border-color:var(--blue); animation:gr-shake .4s ease; }
-    .gr-field > span { flex:1; min-width:0; padding:7px 0 5px; }
-    .gr .gr-field label { display:flex; justify-content:space-between; gap:8px; margin:0; font-size:11px; font-weight:600; letter-spacing:0; line-height:1.4; color:var(--muted); }
-    .gr-field label small { font-size:11px; font-weight:500; padding-right:6px; }
-    .gr .gr-field input { display:block; width:100%; height:24px; margin:0; padding:0; border:0; outline:0; background:transparent; box-shadow:none; color:var(--ink); font-size:16px; font-weight:600; }
-    .gr .gr-field input::placeholder { color:var(--muted); opacity:.75; font-size:14px; font-weight:400; }
-    .gr-paste { flex-shrink:0; height:36px; padding:0 13px; border:0; border-radius:18px; background:var(--surface); color:var(--ink); font-size:12px; font-weight:700; }
+    /* 16px typed text, so iPhones do not zoom */
+    .gr .gr-field input { flex:1; min-width:0; width:100%; height:43px; margin:0; padding:0; border:0; outline:0; background:transparent; box-shadow:none; color:var(--ink); font-size:16px; font-weight:600; }
+    .gr .gr-field input::placeholder { color:var(--muted); opacity:.8; font-size:13px; font-weight:400; }
+    .gr-find { color:var(--muted); font-size:13px; font-weight:500; }
+    .gr-find > svg { color:var(--accent); }
+    .gr-pickbox { padding:7px 11px 7px 13px; }
+    .gr-pickbox:active { transform:scale(.99); }
+    .gr-pickbox > svg { color:var(--muted); }
+    .gr-pickbox > .gr-in { flex:1; min-width:0; }
+    .gr-pickbox.is-new > .gr-in, .gr-pickbox.is-new > .gr-price { animation:gr-in .35s var(--ease); }
+    .gr-name { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; font-size:12.5px; font-weight:600; line-height:1.4; overflow-wrap:anywhere; }
+    .gr-info { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; margin-top:1px; font-size:11.5px; line-height:1.45; color:var(--muted); overflow-wrap:anywhere; }
+    .gr-price { flex-shrink:0; text-align:right; font-size:13px; font-weight:800; line-height:1.3; }
+    .gr-price small { display:block; font-size:10.5px; font-weight:500; letter-spacing:0; color:var(--muted); }
+    .gr-wait { display:block; width:70%; height:13px; border-radius:7px; background:linear-gradient(100deg, var(--line) 35%, var(--surface) 50%, var(--line) 65%) 0 0 / 260% 100%; animation:gr-load 1.2s linear infinite !important; }
+    .gr-paste { flex-shrink:0; height:34px; padding:0 13px; border:0; border-radius:17px; background:var(--peach, var(--blue-t)); color:var(--accent); font-size:12px; font-weight:700; }
     .gr-paste:active { transform:scale(.95); }
-    .gr-hint, .gr-bad { margin:6px 3px 0 !important; font-size:11.5px; line-height:1.45; color:var(--muted); }
+    .gr-hint, .gr-bad { margin:5px 2px 0 !important; font-size:11.5px; line-height:1.45; color:var(--muted); }
     .gr-bad { font-weight:600; color:var(--accent); }
+
+    /* Description */
+    .gr-desc { padding:10px 13px; border-radius:15px; background:var(--bg); font-size:12px; line-height:1.55; color:var(--ink); overflow-wrap:anywhere; }
+    .gr-desc-text { overflow:hidden; white-space:pre-line; }
+    .gr-desc-text.is-cut { display:-webkit-box; -webkit-line-clamp:5; -webkit-box-orient:vertical; }
+    .gr-desc button { height:34px; padding:0; border:0; background:transparent; color:var(--accent); font-size:12px; font-weight:700; }
+    .gr-desc p + p { margin-top:4px; }
+    .gr-desc p span { color:var(--muted); }
 
     /* Is this account real? */
     .gr-seen { display:flex; align-items:center; gap:10px; margin-top:6px; padding:7px 7px 7px 13px; border-radius:14px; background:var(--bg); animation:gr-in .3s var(--ease) both; }
@@ -119,20 +106,14 @@
     .gr-quick button:active { transform:scale(.95); }
     .gr-quick button[aria-pressed="true"] { border-color:var(--blue); background:var(--blue); color:#fff; font-weight:700; }
 
-    /* One big pay button that carries the total. It floats above the bottom nav once there is something to pay */
-    .gr-pay { z-index:5; }
-    .gr-pay.is-on { position:sticky; bottom:calc(var(--tabbar) + env(safe-area-inset-bottom, 0px) + 9px); }
-    @media (min-width:1024px) { .gr-pay.is-on { position:static; } }
-    @media (max-height:500px) and (max-width:1023px) { .gr-pay.is-on { position:static; } }
-    .gr .gr-go { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; min-height:58px; padding:8px 8px 8px 20px; border:0; border-radius:29px; background:var(--blue); color:#fff; text-align:left; box-shadow:0 12px 26px -12px var(--blue); transition:background .25s, transform .15s; }
+    /* Charge */
+    .gr-charge { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:54px; padding:8px 14px; border-radius:15px; background:var(--peach, var(--blue-t)); color:var(--brown, var(--ink)); }
+    .gr-charge b { flex-shrink:0; font-size:19px; font-weight:800; }
+    .gr-charge small { min-width:0; text-align:right; font-size:11.5px; font-weight:500; line-height:1.4; }
+    .gr .gr-go { display:flex; align-items:center; justify-content:center; width:100%; height:50px; padding:0 20px; border:0; border-radius:25px; background:var(--blue); color:#fff; font-size:14px; font-weight:700; transition:background .25s, color .25s, transform .15s; }
     .gr .gr-go:hover { background:var(--blue-2); }
     .gr .gr-go:active { transform:scale(.98); }
-    .gr .gr-go:disabled { background:var(--surface); color:var(--muted); box-shadow:inset 0 0 0 1px var(--line); cursor:not-allowed; transform:none; }
-    .gr-go > span:first-child { min-width:0; }
-    .gr-go b { display:block; font-size:17px; font-weight:800; line-height:1.25; }
-    .gr-go small { display:block; font-size:11.5px; font-weight:500; line-height:1.35; }
-    .gr-go > span:last-child { display:inline-flex; align-items:center; gap:5px; flex-shrink:0; height:42px; padding:0 17px; border-radius:21px; background:rgba(255,255,255,.18); font-size:13.5px; font-weight:700; }
-    .gr-go:disabled > span:last-child { background:var(--bg); }
+    .gr .gr-go:disabled { background:var(--bg); color:var(--muted); box-shadow:inset 0 0 0 1px var(--line); cursor:not-allowed; transform:none; }
 
     /* Orders */
     .gr-side { min-width:0; scroll-margin-top:12px; }
@@ -160,7 +141,7 @@
     /* Search sheet: tall on phones, a window on computers */
     .grs { position:fixed; inset:auto 0 0; width:100%; max-width:none; height:calc(100vh - 34px); height:calc(100dvh - 34px); max-height:none; margin:0; padding:0; border:0; border-radius:26px 26px 0 0; overflow:hidden; background:var(--bg); color:var(--ink); }
     .grs[open] { display:flex; flex-direction:column; animation:gr-up .38s var(--ease); }
-    .grs::backdrop, .grd::backdrop { background:rgba(8,12,28,.55); animation:gr-fade .25s ease; }
+    .grs::backdrop, .grd::backdrop { background:rgba(8,8,12,.55); animation:gr-fade .25s ease; }
     @media (min-width:640px) { .grs { inset:0; width:540px; height:min(680px, 88vh); margin:auto; border-radius:26px; } .grs[open] { animation-name:gr-rise; } }
     .grs-head { padding:14px 14px 10px; border-bottom:1px solid var(--line); background:var(--surface); }
     .grs-title { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:9px; }
@@ -210,7 +191,7 @@
     .grd-alt { display:block; width:100%; height:44px; margin-top:3px; border:0; background:transparent; color:var(--muted); font-size:13px; font-weight:700; }
 
     .gr button:focus-visible, .gr a:focus-visible, .grd button:focus-visible, .grs button:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
-    @media (max-width:359px) { .gr-body { padding:9px; } .gr-plat { flex-basis:62px; } .gr .gr-go { padding-left:16px; } .gr-go > span:last-child { padding:0 13px; } .gr-goals button { font-size:12px; } }
+    @media (max-width:359px) { .gr-card { padding:11px 10px 12px; } .gr-tabs { margin:0 -10px 10px; padding:0 10px; } }
 
     @keyframes gr-rise  { from { opacity:0; transform:translateY(12px); } }
     @keyframes gr-in    { from { opacity:0; transform:translateY(-4px); } }
@@ -234,71 +215,73 @@
             {{ __('This service will be back soon. Please check again in a few minutes.') }}
         </div>
     @else
-        <form class="gr-form" id="gr-form" novalidate>
-            <button type="button" class="gr-find" id="gr-find">{!! $line($search, 18) !!}{{ __('Search all packages') }}</button>
-
-            <div class="gr-plats" role="group" aria-label="{{ __('Platform') }}">
-                @foreach ($menu as $p)
-                    <button type="button" class="gr-plat" data-plat="{{ $p['key'] }}" aria-pressed="false">
-                        @if ($logo = $logos[$p['key']] ?? null)
-                            <span class="has-logo" style="background:{{ $logo[0] }};color:{{ $logo[1] }}"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="{{ $logo[2] }}"/></svg></span>
-                        @else
-                            <span>@include('partials.brand-icon', ['icon' => \App\Support\PlatformIcon::forText($p['label'] === 'X' ? 'Twitter' : $p['label']), 'class' => 'h-6 w-6'])</span>
-                        @endif
-                        {{ $p['label'] }}
-                    </button>
-                @endforeach
+        @php
+            $chevron = $line('<path d="m6 9 6 6 6-6"/>', 16);
+            $logoOf  = fn (string $key) => $logos[$key] ?? null;
+        @endphp
+        <form class="gr-form gr-card" id="gr-form" novalidate>
+            <div>
+                <div class="gr-tabs" id="gr-tabs" role="group" aria-label="{{ __('Platform') }}">
+                    <button type="button" class="gr-tab" data-tab="all" aria-pressed="true"><span class="gr-logo is-line">{!! $line('<rect x="4" y="4" width="6.500" height="6.500" rx="1.500"/><rect x="13.500" y="4" width="6.500" height="6.500" rx="1.500"/><rect x="4" y="13.500" width="6.500" height="6.500" rx="1.500"/><rect x="13.500" y="13.500" width="6.500" height="6.500" rx="1.500"/>', 17) !!}</span>{{ __('All services') }}</button>
+                    @if (in_array(true, array_column($cats, 'ng'), true))
+                        <button type="button" class="gr-tab" data-tab="ng" aria-pressed="false"><span class="gr-logo is-flag"></span>{{ __('Nigerian services') }}</button>
+                    @endif
+                    @foreach ($menu as $p)
+                        <button type="button" class="gr-tab" data-tab="{{ $p['key'] }}" aria-pressed="false">
+                            @if ($logo = $logoOf($p['key']))
+                                <span class="gr-logo has-logo" data-logo="{{ $p['key'] }}" style="background:{{ $logo[0] }};color:{{ $logo[1] }}"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="{{ $logo[2] }}"/></svg></span>
+                            @else
+                                <span class="gr-logo" data-logo="{{ $p['key'] }}">@include('partials.brand-icon', ['icon' => \App\Support\PlatformIcon::forText($p['label'] === 'X' ? 'Twitter' : $p['label']), 'class' => 'h-4 w-4'])</span>
+                            @endif
+                            {{ $p['label'] }}
+                        </button>
+                    @endforeach
+                </div>
+                <button type="button" class="gr-pickbox gr-find" id="gr-find">{!! $line($search, 17) !!}{{ __('Search all services') }}</button>
             </div>
 
-            <div class="gr-card">
-                <div class="gr-goals" id="gr-goals" role="group" aria-label="{{ __('What to grow') }}"></div>
-                <div class="gr-body">
-                    {{-- Package --}}
-                    <button type="button" class="gr-pack is-off" id="gr-pack">
-                        <span class="gr-pack-top"><span id="gr-pack-label">{{ __('Package') }}</span><em><span id="gr-pack-act"></span>{!! $line('<path d="m9 6 6 6-6 6"/>', 13) !!}</em></span>
-                        <span class="gr-pack-in" id="gr-pack-in"></span>
-                    </button>
-
-                    {{-- Link --}}
-                    <div>
-                        <div class="gr-field" id="gr-link-box">
-                            <span>
-                                <label for="gr-link">{{ __('Link') }} <small>{{ __('No password needed') }}</small></label>
-                                <input id="gr-link" type="url" inputmode="url" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done" maxlength="300" aria-describedby="gr-hint gr-bad">
-                            </span>
-                            <button type="button" class="gr-paste" id="gr-paste" hidden>{{ __('Paste') }}</button>
-                        </div>
-                        <p class="gr-bad" id="gr-bad" role="alert" hidden></p>
-                        <div class="gr-seen" id="gr-seen" aria-live="polite" hidden>
-                            <span><b id="gr-seen-name"></b><small id="gr-seen-sub"></small></span>
-                            <a id="gr-seen-open" target="_blank" rel="noopener noreferrer nofollow">{{ __('Open') }}</a>
-                        </div>
-                        <p class="gr-hint" id="gr-hint"></p>
-                    </div>
-
-                    {{-- How many --}}
-                    <div>
-                        <div class="gr-field">
-                            <span>
-                                <label for="gr-qty">{{ __('How many?') }} <small class="gr-num" id="gr-range"></small></label>
-                                <input id="gr-qty" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" maxlength="7" placeholder="{{ __('Type an amount') }}">
-                            </span>
-                        </div>
-                        <div class="gr-quick" id="gr-quick"></div>
+            <div class="gr-body">
+                <div>
+                    <p class="gr-label" id="gr-l-cat">{{ __('Category') }}</p>
+                    <button type="button" class="gr-pickbox" id="gr-cat" aria-labelledby="gr-l-cat gr-cat-in" aria-haspopup="dialog"><span id="gr-cat-logo" style="display:contents"></span><span class="gr-in" id="gr-cat-in"></span>{!! $chevron !!}</button>
+                </div>
+                <div>
+                    <p class="gr-label" id="gr-l-svc">{{ __('Service') }} <small id="gr-low" hidden>{{ __('Lowest price') }}</small></p>
+                    <button type="button" class="gr-pickbox" id="gr-pack" aria-labelledby="gr-l-svc gr-pack-in" aria-haspopup="dialog"><span class="gr-in" id="gr-pack-in"></span><span class="gr-price gr-num" id="gr-pack-price"></span>{!! $chevron !!}</button>
+                </div>
+                <div id="gr-about" hidden>
+                    <p class="gr-label">{{ __('Description') }}</p>
+                    <div class="gr-desc">
+                        <p class="gr-desc-text is-cut" id="gr-desc"></p>
+                        <button type="button" id="gr-desc-more" hidden>{{ __('Read more') }}</button>
+                        <p><span>{{ __('Link example:') }}</span> <b id="gr-eg" style="font-weight:600"></b></p>
+                        <p id="gr-time" hidden><span>{{ __('Average time:') }}</span> <b id="gr-time-v" style="font-weight:600"></b></p>
                     </div>
                 </div>
-            </div>
-
-            {{-- Pay --}}
-            <div class="gr-pay" id="gr-bar">
-                <button type="submit" class="gr-go" id="gr-next" disabled>
-                    <span><b class="gr-num gr-total"></b><small class="gr-note" aria-live="polite"></small></span>
-                    <span>{{ __('Continue') }}{!! $line('<path d="m9 6 6 6-6 6"/>', 15) !!}</span>
-                </button>
-                <a href="{{ route('wallet.index') }}" class="gr-go" id="gr-fund" hidden>
-                    <span><b class="gr-num gr-total"></b><small class="gr-note"></small></span>
-                    <span>{{ __('Add funds') }}</span>
-                </a>
+                <div>
+                    <label class="gr-label" for="gr-link">{{ __('Link') }} <small>{{ __('No password needed') }}</small></label>
+                    <div class="gr-field" id="gr-link-box">
+                        <input id="gr-link" type="url" inputmode="url" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done" maxlength="300" aria-describedby="gr-hint gr-bad">
+                        <button type="button" class="gr-paste" id="gr-paste" hidden>{{ __('Paste') }}</button>
+                    </div>
+                    <p class="gr-bad" id="gr-bad" role="alert" hidden></p>
+                    <div class="gr-seen" id="gr-seen" aria-live="polite" hidden>
+                        <span><b id="gr-seen-name"></b><small id="gr-seen-sub"></small></span>
+                        <a id="gr-seen-open" target="_blank" rel="noopener noreferrer nofollow">{{ __('Open') }}</a>
+                    </div>
+                    <p class="gr-hint" id="gr-hint"></p>
+                </div>
+                <div>
+                    <label class="gr-label" for="gr-qty">{{ __('Quantity') }} <small class="gr-num" id="gr-range"></small></label>
+                    <div class="gr-field"><input id="gr-qty" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" maxlength="7" placeholder="{{ __('Type an amount') }}"></div>
+                    <div class="gr-quick" id="gr-quick"></div>
+                </div>
+                <div>
+                    <p class="gr-label">{{ __('Charge') }}</p>
+                    <div class="gr-charge"><b class="gr-num gr-total"></b><small class="gr-note" aria-live="polite"></small></div>
+                </div>
+                <button type="submit" class="gr-go" id="gr-next" disabled>{{ __('Place order') }}</button>
+                <a href="{{ route('wallet.index') }}" class="gr-go" id="gr-fund" hidden>{{ __('Add funds') }}</a>
             </div>
         </form>
     @endif
@@ -334,10 +317,10 @@
         </div>
         <div class="grs-in">
             {!! $line($search, 18) !!}
-            <input id="grs-q" type="search" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search" maxlength="60" aria-label="{{ __('Search all packages') }}" placeholder="{{ __('Try: tiktok likes') }}">
+            <input id="grs-q" type="search" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search" maxlength="60" aria-label="{{ __('Search') }}">
             <button type="button" class="grs-clear" id="grs-clear" hidden>{{ __('Clear') }}</button>
         </div>
-        <div class="grs-tools">
+        <div class="grs-tools" id="grs-tools">
             <button type="button" data-refill="0" aria-pressed="true">{{ __('All') }}</button>
             <button type="button" data-refill="1" aria-pressed="false">{{ __('With refill') }}</button>
             <small class="gr-num" id="grs-count" aria-live="polite"></small>
@@ -352,7 +335,7 @@
     <p class="grd-text" id="grd-text" aria-live="polite"></p>
     <dl id="grd-list">
         <div><dt>{{ __('Order') }}</dt><dd id="grd-item"></dd></div>
-        <div><dt>{{ __('Package') }}</dt><dd id="grd-pack"></dd></div>
+        <div><dt>{{ __('Service') }}</dt><dd id="grd-pack"></dd></div>
         <div><dt>{{ __('Link') }}</dt><dd id="grd-to"></dd></div>
         <div><dt>{{ __('Total') }}</dt><dd class="gr-num" id="grd-total"></dd></div>
     </dl>
@@ -370,16 +353,17 @@
 @push('scripts')
 @php
     $grData = [
-        'menu' => $menu, 'balance' => $balance, 'symbol' => $symbol,
+        'menu' => $menu, 'cats' => $cats, 'balance' => $balance, 'symbol' => $symbol,
         'urls' => ['services' => route('followers.services'), 'buy' => route('followers.purchase'), 'check' => route('followers.check'), 'status' => url('/followers/orders')],
         't' => [
             'goal' => ['followers' => __('Followers'), 'likes' => __('Likes'), 'views' => __('Views'), 'shares' => __('Shares')],
             'subs' => __('Subscribers'), 'members' => __('Members'),
             'per' => __('for 1,000'), 'range' => __(':min to :max'), 'count' => __(':n available'), 'empty' => __('Nothing to show here right now. Try another option.'),
-            'loadFail' => __('Could not load the packages.'), 'retry' => __('Try again'), 'wallet' => __('Wallet: :p'), 'short' => __('You need :gap more in your wallet.'),
-            'pickPack' => __('Choose a package'), 'pack' => __('Package'), 'low' => __('Lowest price'), 'change' => __('Change'), 'choose' => __('Choose'),
-            'all' => __('All packages'), 'found' => __(':n found'), 'some' => __(':s of :n'), 'none' => __('No package matches ":q". Try fewer words.'), 'refill' => __('Refill'), 'more' => __('Show more'),
-            'pickQty' => __('Type how many'), 'outOf' => __('This package allows :min to :max'),
+            'loadFail' => __('Could not load the services.'), 'retry' => __('Try again'), 'wallet' => __('Wallet: :p'), 'short' => __('You need :gap more in your wallet.'),
+            'pickPack' => __('Choose a service'), 'pack' => __('Package'), 'low' => __('Lowest price'), 'change' => __('Change'), 'choose' => __('Choose'),
+            'all' => __('Search all services'), 'cats' => __('Category'), 'svcs' => __('Service'), 'phCat' => __('Search categories'), 'phSvc' => __('Search this category'), 'phAll' => __('Try: tiktok likes'),
+            'type' => __('Type a word to search every platform, like "tiktok likes" or "nigerian".'), 'inAll' => __('Search all services'), 'packs' => __(':n services'), 'pack1' => __('1 service'), 'seeMore' => __('Read more'), 'seeLess' => __('Read less'), 'found' => __(':n found'), 'some' => __(':s of :n'), 'none' => __('Nothing matches ":q". Try fewer words.'), 'refill' => __('Refill'), 'more' => __('Show more'),
+            'pickQty' => __('Type how many'), 'outOf' => __('This service allows :min to :max'),
             'hintPage' => __('Link to the page or channel. It must be public.'), 'hintPost' => __('Link to the post or video. It must be public.'),
             'badLink' => __('Paste a full :name link.'),
             'seenWait' => __('Checking…'), 'seenOk' => __('Found on :name'), 'seenFans' => __(':n followers'),
@@ -387,7 +371,7 @@
             'confirmUnsure' => __('We could not confirm this link. Pay only if you opened it and it is right.'),
             'confirm' => __('Check before you pay'), 'confirmText' => __('Keep the account public until it is done, and do not change the username or link.'),
             'pay' => __('Pay :p'), 'edit' => __('Go back'), 'busy' => __('Sending your order'), 'busyText' => __('Please keep this page open.'),
-            'sent' => __('Order received'), 'sentText' => __('It is in progress. Speed depends on the package, and you can follow it under Your orders.'),
+            'sent' => __('Order received'), 'sentText' => __('It is in progress. Speed depends on the service, and you can follow it under Your orders.'),
             'done' => __('Delivered'), 'doneText' => __('Your order is complete.'), 'no' => __('Order not completed'), 'back' => __('Your :p is back in your wallet.'),
             'review' => __('We are checking this order'), 'reviewText' => __('We did not get a clear answer yet, so our team is checking it. Please do not order it again.'),
             'net' => __('No connection. Tap to try again; you will not be charged twice.'), 'close' => __('Close'), 'again' => __('Done'),
@@ -470,39 +454,49 @@
     function priceTag(s) { var p = el('span', 'gr-price gr-num', cash(Math.floor((1000 * s.micro + 999999) / 1000000) + flat)); p.append(el('small', null, t.per)); return p; }
 
     /* Lists are asked for once and remembered */
-    function get(q, refill) {
-        var key = [plat.key, goal, refill ? 1 : 0, q.toLowerCase()].join('/');
+    function get(ask) {
+        var key = JSON.stringify(ask);
         if (saved[key]) return Promise.resolve(saved[key]);
-        return call(cfg.urls.services + '?' + new URLSearchParams({ platform: plat.key, goal: goal, q: q, refill: refill ? 1 : 0 })).then(function (r) {
+        return call(cfg.urls.services + '?' + new URLSearchParams(ask)).then(function (r) {
             if (!r.ok) throw new Error(r.http === 429 ? t.slow : t.loadFail);
             if (r.json.data.services.length) saved[key] = r.json.data;
             return r.json.data;
         });
     }
-
-    function drawPack(state) {   // wait, fail, empty, or the chosen package
-        var card = $('gr-pack'), wrap = $('gr-pack-in');
-        card.classList.toggle('is-off', !picked); card.classList.remove('is-new');
-        $('gr-pack-label').textContent = picked && lowest ? t.pack + ' · ' + t.low : t.pack;
-        $('gr-pack-act').textContent = state === 'fail' ? t.retry : picked ? t.change : t.choose;
-        failed = state === 'fail';
-        var main = el('span');
-        if (picked) {
-            var p = parts(picked.name);
-            main.append(el('span', 'gr-name', p[0])); if (p[1]) main.append(el('span', 'gr-info', p[1]));
-            wrap.replaceChildren(main, priceTag(picked)); void card.offsetWidth; card.classList.add('is-new');
-        } else if (state === 'wait') { main.append(el('span', 'gr-wait'), el('span', 'gr-wait')); main.lastChild.style.width = '60%'; main.childNodes.forEach(function (n) { n.style.display = 'block'; }); wrap.replaceChildren(main); }
-        else { main.append(el('span', 'gr-name', state === 'fail' ? t.loadFail : state === 'empty' ? t.empty : t.pickPack)); wrap.replaceChildren(main); }
+    function logo(key) {
+        var from = document.querySelector('[data-logo="' + key + '"]'); if (!from) return el('span');
+        var n = from.cloneNode(true); n.removeAttribute('data-logo'); return n;
     }
-    function pick(s, isLowest) { picked = s; lowest = !!isLowest; drawPack(); draw(); }
-    function load() {
-        var mine = ++loads;
-        picked = null; drawPack('wait'); draw();
-        get('', false).then(function (d) {
-            if (mine !== loads) return;   // they already moved on
-            flat = d.flat;
-            if (d.services.length) pick(d.services[0], true); else drawPack('empty');
-        }).catch(function () { if (mine === loads) drawPack('fail'); });
+    function redo(node) { node.classList.remove('is-new'); void node.offsetWidth; node.classList.add('is-new'); }
+
+    var examples = {
+        instagram: ['instagram.com/username', 'instagram.com/p/post-id'], tiktok: ['tiktok.com/@username', 'tiktok.com/@username/video/123'], facebook: ['facebook.com/pagename', 'facebook.com/pagename/posts/123'],
+        youtube: ['youtube.com/@channel', 'youtube.com/watch?v=video-id'], twitter: ['x.com/username', 'x.com/username/status/123'], telegram: ['t.me/channel', 't.me/channel/123'],
+        threads: ['threads.net/@username', 'threads.net/@username/post/123'], spotify: ['open.spotify.com/artist/id', 'open.spotify.com/track/id'], snapchat: ['snapchat.com/add/username', 'snapchat.com/spotlight/id'],
+        linkedin: ['linkedin.com/company/name', 'linkedin.com/posts/id'], twitch: ['twitch.tv/channel', 'twitch.tv/videos/123'],
+    };
+    function drawPack(state) {   // wait, fail, empty, or the chosen service
+        var wrap = $('gr-pack-in'), s = picked;
+        failed = state === 'fail';
+        $('gr-low').hidden = !(s && lowest); $('gr-pack-price').replaceChildren(); $('gr-about').hidden = !s;
+        if (!s) { wrap.replaceChildren(state === 'wait' ? el('span', 'gr-wait') : el('span', 'gr-name', state === 'fail' ? t.loadFail + ' ' + t.retry + '.' : state === 'empty' ? t.empty : t.pickPack)); return; }
+        wrap.replaceChildren(el('span', 'gr-name', s.name)); $('gr-pack-price').append.apply($('gr-pack-price'), priceTag(s).childNodes);
+        redo($('gr-pack'));
+        var text = $('gr-desc'), more = $('gr-desc-more'), about = s.desc || parts(s.name)[1].split(' · ').filter(Boolean).join('\n');
+        text.textContent = about; text.hidden = !about; text.classList.add('is-cut'); more.textContent = t.seeMore; more.hidden = !(about && text.scrollHeight > text.clientHeight + 2);
+        $('gr-eg').parentNode.hidden = /example|\.com\/|t\.me\//i.test(s.desc || '');
+        $('gr-eg').textContent = (examples[s.platform] || [plat.hosts[0] + '/…'])[s.goal === 'followers' ? 0 : 1] || plat.hosts[0] + '/…';
+        $('gr-time').hidden = !s.time; $('gr-time-v').textContent = s.time || '';
+    }
+    function pick(s, isLowest) {
+        var moved = !plat || plat.key !== s.platform || goal !== s.goal;
+        picked = s; lowest = !!isLowest; plat = platOf(s.platform); goal = s.goal;
+        drawPack(); draw();
+        if (!moved) return;
+        hint.textContent = goal === 'followers' ? t.hintPage : t.hintPost;
+        link.placeholder = plat.hosts[0] + '/…';
+        if (link.value.trim() && !goodLink()) { link.value = ''; $('gr-paste').hidden = !canPaste; }   // a link for something else
+        linkError(''); lookUp();
     }
 
     /* Is it real? Looks it up after typing stops, and never blocks paying. */
@@ -537,7 +531,7 @@
     // A quick check here; the server checks again.
     function goodLink() {
         var v = link.value.trim();
-        if (!v) return null;
+        if (!v || !plat) return null;
         if (goal === 'followers' && /^@?[A-Za-z0-9._]{2,30}$/.test(v) && !/\.(com|net|me|be|tv|watch)$/i.test(v)) return ['instagram', 'tiktok', 'twitter', 'telegram', 'threads'].indexOf(plat.key) > -1 ? v : null;
         try {
             var u = new URL(/^https?:\/\//i.test(v) ? v : 'https://' + v), h = u.hostname.toLowerCase();
@@ -545,27 +539,31 @@
         } catch (e) { return null; }
     }
 
-    function setGoal(g, chosen) {
-        goal = g;
-        $('gr-goals').querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.goal === g ? 'true' : 'false'); });
-        hint.textContent = g === 'followers' ? t.hintPage : t.hintPost;
-        link.placeholder = plat.hosts[0] + '/…';
-        linkError(''); lookUp();
-        if (chosen) { ++loads; pick(chosen); } else load();
-    }
-    function setPlat(key, g, chosen) {
-        plat = platOf(key);
-        document.querySelectorAll('[data-plat]').forEach(function (b) {
-            var on = b.dataset.plat === key, row = b.parentNode;
-            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    /* Tab → category → service */
+    var tab = 'all', cat = null;
+    function inTab(c, k) { return k === 'all' || (k === 'ng' ? c.ng : c.platform === k); }
+    function setTab(k, chosen, service) {
+        tab = k;
+        var row = $('gr-tabs');
+        row.querySelectorAll('.gr-tab').forEach(function (b) {
+            var on = b.dataset.tab === k; b.setAttribute('aria-pressed', on ? 'true' : 'false');
             if (on && row.scrollWidth > row.clientWidth) row.scrollTo({ left: b.offsetLeft - row.offsetLeft - (row.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' });
         });
-        var goals = $('gr-goals');
-        goals.replaceChildren.apply(goals, plat.goals.map(function (g) {
-            var b = el('button', null, goalName(g)); b.type = 'button'; b.dataset.goal = g; b.addEventListener('click', function () { if (goal !== g) setGoal(g); });
-            return b;
-        }));
-        setGoal(g || (plat.goals.indexOf(goal) > -1 ? goal : plat.goals[0]), chosen);
+        setCat(chosen || cfg.cats.filter(function (c) { return inTab(c, k); })[0], service);
+    }
+    function setCat(c, service) {
+        cat = c;
+        $('gr-cat-logo').replaceChildren(logo(c.platform)); $('gr-cat-in').replaceChildren(el('span', 'gr-name', c.name)); redo($('gr-cat'));
+        if (service) { ++loads; pick(service); } else load();
+    }
+    function load() {
+        var mine = ++loads;
+        picked = null; drawPack('wait'); draw();
+        get({ cat: cat.code }).then(function (d) {
+            if (mine !== loads) return;   // they already moved on
+            flat = d.flat;
+            if (d.services.length) pick(d.services[0], d.services.length > 1); else drawPack('empty');
+        }).catch(function () { if (mine === loads) drawPack('fail'); });
     }
     function draw() {
         var s = picked, total = price(s, qty), short = total !== null && total > balance, quick = $('gr-quick');
@@ -578,65 +576,91 @@
             return b;
         }));
         form.querySelectorAll('.gr-total').forEach(function (n) { n.textContent = cash(total || 0); });
-        $('gr-bar').classList.toggle('is-on', total !== null);
         $('gr-next').disabled = total === null; $('gr-next').hidden = short; $('gr-fund').hidden = !short;
         if (short) say(fill(t.short, { gap: cash(Math.ceil(total - balance)) }));
         else if (total !== null) say(fill(t.wallet, { p: cash(Math.floor(balance)) }));
         else if (s && qty) say(fill(t.outOf, { min: num(s.min), max: num(s.max) }));
         else say(s ? t.pickQty : t.pickPack);
     }
-    document.querySelectorAll('[data-plat]').forEach(function (b) { b.addEventListener('click', function () { if (plat.key !== b.dataset.plat) setPlat(b.dataset.plat); }); });
-    form.querySelectorAll('.gr-field').forEach(function (f) { f.addEventListener('click', function (e) { if (e.target === f || e.target.parentNode === f && e.target.tagName === 'SPAN') f.querySelector('input').focus(); }); });
+    $('gr-tabs').addEventListener('click', function (e) { var b = e.target.closest('.gr-tab'); if (b && b.dataset.tab !== tab) setTab(b.dataset.tab); });
+    $('gr-desc-more').addEventListener('click', function () { var cut = $('gr-desc').classList.toggle('is-cut'); this.textContent = cut ? t.seeMore : t.seeLess; });
 
-    /* ── Search sheet ── */
-    var q = $('grs-q'), body = $('grs-body'), refill = false, finds = 0, wait = null;
-    function rowFor(s, i) {
-        var p = platOf(s.platform), n = parts(s.name), b = el('button', 'grs-row'), ico = el('span', 'grs-ico'), main = el('span', 'grs-main'), foot = el('span', 'grs-foot gr-num');
-        b.type = 'button'; b.style.setProperty('--i', Math.min(i, 9)); b.setAttribute('aria-pressed', picked && picked.code === s.code ? 'true' : 'false');
-        var art = document.querySelector('[data-plat="' + s.platform + '"] > span').firstElementChild;
-        if (art) ico.append(art.cloneNode(true));
-        if (art && art.parentNode.classList.contains('has-logo')) { ico.classList.add('has-logo'); ico.style.background = art.parentNode.style.background; ico.style.color = art.parentNode.style.color; }
+    /* ── One sheet, three jobs: categories (cat), services in a category (svc), search everything (all) ── */
+    var q = $('grs-q'), body = $('grs-body'), mode = 'svc', refill = false, finds = 0, wait = null;
+    function words() { return q.value.trim().toLowerCase().split(/\s+/).filter(Boolean); }
+    function has(text, list) { text = ' ' + text.toLowerCase().replace(/[^a-z0-9]+/g, ' '); return list.every(function (w) { return text.indexOf(' ' + w.replace(/[^a-z0-9]+/g, '')) > -1; }); }
+    function rowBase(i, on, platform) {
+        var b = el('button', 'grs-row'), ico = logo(platform);
+        ico.classList.add('grs-ico'); b.type = 'button'; b.style.setProperty('--i', Math.min(i, 9)); b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.append(ico);
+        return b;
+    }
+    function catRow(c, i) {
+        var b = rowBase(i, cat === c, c.platform), main = el('span', 'grs-main');
+        main.append(el('span', 'gr-name', c.name), el('span', 'grs-foot gr-num', c.n === 1 ? t.pack1 : fill(t.packs, { n: num(c.n) }))); b.append(main);
+        b.addEventListener('click', function () { sheet.close(); setCat(c); });
+        return b;
+    }
+    function svcRow(s, i) {
+        var n = parts(s.name), b = rowBase(i, picked && picked.code === s.code, s.platform), main = el('span', 'grs-main'), foot = el('span', 'grs-foot gr-num');
         main.append(el('span', 'gr-name', n[0])); if (n[1]) main.append(el('span', 'gr-info', n[1]));
         if (s.refill) foot.append(el('i', null, t.refill));
-        foot.append(el('span', null, (q.value.trim() ? goalName(s.goal, p) + ' · ' : '') + range(s)));
-        main.append(foot); b.append(ico, main, priceTag(s));
+        foot.append(el('span', null, range(s))); main.append(foot); b.append(main, priceTag(s));
         b.addEventListener('click', function () {
-            if (s.platform !== plat.key) setPlat(s.platform, s.goal, s); else if (s.goal !== goal) setGoal(s.goal, s); else { ++loads; pick(s); }
-            if (link.value.trim() && !goodLink()) { link.value = ''; $('gr-paste').hidden = !canPaste; linkError(''); drawSeen(null); }   // a link from another website
             sheet.close();
+            var c = cfg.cats.filter(function (x) { return x.code === s.cat; })[0] || cat;
+            if (c === cat) { ++loads; pick(s); } else setTab(inTab(c, tab) ? tab : 'all', c, s);
         });
         return b;
     }
-    function fillSheet(d, from) {
-        flat = d.flat;
-        if (!from) body.replaceChildren();
-        body.append.apply(body, d.services.slice(from, from + 20).map(function (s, i) { return rowFor(s, i); }));
-        if (d.services.length > from + 20) {
+    function fillSheet(rows, make, total, from) {
+        if (!from) { body.replaceChildren(); body.scrollTop = 0; }
+        body.append.apply(body, rows.slice(from, from + 25).map(make));
+        if (rows.length > from + 25) {
             var more = el('button', 'gr-more', t.more); more.type = 'button';
-            more.addEventListener('click', function () { more.remove(); fillSheet(d, from + 20); }); body.append(more);
+            more.addEventListener('click', function () { more.remove(); fillSheet(rows, make, total, from + 25); }); body.append(more);
         }
-        if (!d.services.length) body.append(el('p', 'gr-none', q.value.trim() ? fill(t.none, { q: q.value.trim() }) : t.empty));
-        $('grs-count').textContent = !d.total ? '' : d.total > d.services.length ? fill(t.some, { s: d.services.length, n: num(d.total) }) : fill(t.found, { n: num(d.total) });
+        if (!rows.length) {
+            var no = el('div', 'gr-none', q.value.trim() ? fill(t.none, { q: q.value.trim() }) : t.empty); body.append(no);
+            if (mode === 'svc' && q.value.trim()) { var wide = el('button', 'gr-more', t.inAll); wide.type = 'button'; wide.addEventListener('click', function () { setMode('all'); find(); }); no.append(wide); }
+        }
+        $('grs-count').textContent = !total ? '' : total > rows.length ? fill(t.some, { s: rows.length, n: num(total) }) : fill(t.found, { n: num(total) });
     }
     function find() {
         clearTimeout(wait);
-        var mine = ++finds, v = q.value.trim();
-        $('grs-title').textContent = v ? t.all : plat.label + ' ' + goalName(goal).toLowerCase();
+        var mine = ++finds, w = words(), ask;
         $('grs-clear').hidden = !q.value; $('grs-count').textContent = '';
-        var slow = setTimeout(function () { if (mine === finds) { body.replaceChildren.apply(body, [0, 1, 2, 3, 4].map(function () { return el('div', 'grs-ghost'); })); } }, 120);
-        get(v, refill).then(function (d) { clearTimeout(slow); if (mine === finds) { body.scrollTop = 0; fillSheet(d, 0); } }).catch(function (e) {
+        if (mode === 'cat') {
+            var cats = cfg.cats.filter(function (c) { return inTab(c, tab) && has(c.name + ' ' + platOf(c.platform).label, w); });
+            return fillSheet(cats, catRow, cats.length, 0);
+        }
+        if (mode === 'all' && !w.length) return body.replaceChildren(el('p', 'gr-none', t.type));
+        ask = mode === 'all' ? { q: q.value.trim(), platform: plat ? plat.key : '', refill: refill ? 1 : 0 } : { cat: cat.code };
+        var slow = setTimeout(function () { if (mine === finds) body.replaceChildren.apply(body, [0, 1, 2, 3, 4].map(function () { return el('div', 'grs-ghost'); })); }, 120);
+        get(ask).then(function (d) {
+            clearTimeout(slow); if (mine !== finds) return;
+            flat = d.flat;
+            var rows = mode === 'all' ? d.services : d.services.filter(function (s) { return (!refill || s.refill) && has(s.name, w); });
+            fillSheet(rows, svcRow, mode === 'all' || (!refill && !w.length) ? d.total : rows.length, 0);
+        }).catch(function (e) {
             clearTimeout(slow); if (mine !== finds) return;
             var no = el('div', 'gr-none', e.message === t.slow ? t.slow : t.loadFail), again = el('button', 'gr-more', t.retry);
             again.type = 'button'; again.addEventListener('click', find); no.append(again); body.replaceChildren(no);
         });
     }
-    function openSheet(typing) { q.value = ''; setRefill(false); sheet.showModal(); find(); if (typing) q.focus(); }
+    function setMode(m) {
+        mode = m;
+        $('grs-title').textContent = m === 'cat' ? t.cats : m === 'svc' ? cat.name : t.all;
+        q.placeholder = m === 'cat' ? t.phCat : m === 'svc' ? t.phSvc : t.phAll;
+        sheet.querySelectorAll('[data-refill]').forEach(function (b) { b.hidden = m === 'cat'; });
+    }
     function setRefill(on) { refill = on; sheet.querySelectorAll('[data-refill]').forEach(function (b) { b.setAttribute('aria-pressed', (b.dataset.refill === '1') === on ? 'true' : 'false'); }); }
-    $('gr-find').addEventListener('click', function () { openSheet(true); });
-    $('gr-pack').addEventListener('click', function () { if (failed) load(); else openSheet(false); });
+    function openSheet(m) { q.value = ''; setRefill(false); setMode(m); sheet.showModal(); find(); if (m === 'all') q.focus(); }
+    $('gr-find').addEventListener('click', function () { openSheet('all'); });
+    $('gr-cat').addEventListener('click', function () { openSheet('cat'); });
+    $('gr-pack').addEventListener('click', function () { if (failed) load(); else openSheet('svc'); });
     $('grs-x').addEventListener('click', function () { sheet.close(); });
     $('grs-clear').addEventListener('click', function () { q.value = ''; q.focus(); find(); });
-    q.addEventListener('input', function () { ++finds; $('grs-clear').hidden = !q.value; clearTimeout(wait); wait = setTimeout(find, 300); });
+    q.addEventListener('input', function () { ++finds; $('grs-clear').hidden = !q.value; clearTimeout(wait); wait = setTimeout(find, mode === 'all' ? 300 : 80); });
     q.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); find(); q.blur(); } });
     sheet.querySelectorAll('[data-refill]').forEach(function (b) { b.addEventListener('click', function () { setRefill(b.dataset.refill === '1'); find(); }); });
     sheet.addEventListener('click', function (e) { if (e.target === sheet) sheet.close(); });
@@ -652,7 +676,7 @@
     });
     // Enter only closes the keyboard; paying always takes a tap on Continue.
     [link, input].forEach(function (n) { n.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); n.blur(); } }); });
-    setPlat(cfg.menu[0].key);
+    setTab('all');
 
     /* ── Paying ── */
     var order = null, busy = false, finished = false, unsure = null;
