@@ -35,11 +35,11 @@
 
     <style>
         /* Self-contained: no Tailwind rebuild needed */
-        .au { --brand:#d91f2c; --brand-2:#b41822; --brand-text:#c91b28; --bg:#f7f8fb; --card:#fff; --field:#fbfcfd;
-              --ink:#17181c; --muted:#5f6675; --line:#d9dde6; --glow:rgba(217,31,44,.13);
+        .au { --brand:#d24417; --brand-2:#b5390f; --brand-text:#bc3c10; --bg:#fbf9f7; --card:#fff; --field:#fdfbfa;
+              --ink:#1f1512; --muted:#6f625c; --line:#e6dbd4; --glow:rgba(210,68,23,.13);
               --ease:cubic-bezier(.2,.8,.2,1); }
-        .dark .au { color-scheme:dark; --brand-text:#ff7a82; --bg:#0d0b0c; --card:#171415; --field:#1e1a1b;
-                    --ink:#f6f1f1; --muted:#aaa0a1; --line:#383032; --glow:rgba(217,31,44,.24); }
+        .dark .au { color-scheme:dark; --brand-text:#ff9166; --bg:#140d0a; --card:#201612; --field:#291d18;
+                    --ink:#f6ede8; --muted:#b7a69c; --line:#43332b; --glow:rgba(210,68,23,.24); }
 
         body.au { margin:0; background:var(--bg); color:var(--ink); -webkit-font-smoothing:antialiased;
                   font-family:'Plus Jakarta Sans', system-ui, -apple-system, sans-serif; }
@@ -60,8 +60,8 @@
         /* Logo */
         .au-logo { display:flex; align-items:center; gap:10px; margin-bottom:22px; color:var(--brand-text); animation:au-rise .6s var(--ease) backwards; }
         .au-mark { display:grid; place-items:center; width:42px; height:42px; border-radius:13px; color:#fff;
-                   background:linear-gradient(145deg, #ec3b47, #951820); box-shadow:0 14px 26px -12px rgba(217,31,44,.7); }
-        .au-mark svg { width:25px; height:25px; }
+                   background:linear-gradient(145deg, #ee7444, #b5390f); box-shadow:0 14px 26px -12px rgba(210,68,23,.7); }
+        .au-mark svg { width:25px !important; height:25px !important; }
         .au-mark .bar { transform-box:fill-box; transform-origin:bottom; animation:au-bar .5s var(--ease) backwards; }
         .au-mark .bar:nth-of-type(1) { animation-delay:.35s; }
         .au-mark .bar:nth-of-type(2) { animation-delay:.45s; }
@@ -70,8 +70,8 @@
         .au-logo b { font-size:22px; font-weight:800; letter-spacing:-.035em; line-height:1; }
 
         /* Card */
-        .au-card { width:100%; max-width:400px; padding:30px 24px 26px; border:1px solid var(--line); border-radius:20px;
-                   background:var(--card); box-shadow:0 30px 60px -36px rgba(23,24,28,.28); animation:au-card .7s var(--ease) .08s backwards; }
+        .au-card { width:100%; max-width:400px; padding:30px 24px 26px; border:1px solid var(--line); border-radius:26px;
+                   background:var(--card); box-shadow:0 30px 60px -36px rgba(42,23,16,.28); animation:au-card .7s var(--ease) .08s backwards; }
         .au-card h1 { margin:0; text-align:center; font-size:24px; font-weight:700; letter-spacing:-.025em; line-height:1.1; color:var(--ink); }
         .au-sub { margin:6px 0 22px; text-align:center; font-size:13.5px; color:var(--muted); }
 
@@ -82,9 +82,9 @@
                      background:rgba(22,163,74,.1); color:#166534; }
         .dark .au-status { color:#86efac; }
 
-        .au-google { display:flex; align-items:center; justify-content:center; gap:10px; height:46px; border:1px solid var(--line); border-radius:12px;
+        .au-google { display:flex; align-items:center; justify-content:center; gap:10px; height:46px; border:1px solid var(--line); border-radius:999px;
                      background:var(--card); color:var(--ink); font-size:14px; font-weight:500; transition:border-color .2s, box-shadow .2s, transform .15s; }
-        .au-google:hover { border-color:#aeb5c4; box-shadow:0 10px 20px -14px rgba(23,24,28,.4); transform:translateY(-1px); }
+        .au-google:hover { border-color:#c2b1a7; box-shadow:0 10px 20px -14px rgba(42,23,16,.4); transform:translateY(-1px); }
         .au-google:active { transform:scale(.985); }
         .au-google svg { width:18px; height:18px; }
         .au-or { display:flex; align-items:center; gap:12px; margin:18px 0; font-size:12.5px; color:var(--muted); }
@@ -96,15 +96,15 @@
         .au-box { position:relative; display:block; }
         .au-lead { position:absolute; left:14px; top:50%; width:18px; height:18px; margin-top:-9px; color:var(--muted); pointer-events:none;
                    transition:color .2s, transform .35s cubic-bezier(.3,1.6,.5,1); }
-        .au .au-box input { display:block; width:100%; height:46px; margin:0; padding:0 14px 0 42px; border:1px solid var(--line); border-radius:12px; outline:0;
+        .au .au-box input { display:block; width:100%; height:46px; margin:0; padding:0 14px 0 42px; border:1px solid var(--line); border-radius:16px; outline:0;
                             background:var(--field); color:var(--ink); font-family:inherit; font-size:16px; font-weight:500; line-height:1.2; box-shadow:none;
                             transition:border-color .2s, box-shadow .2s, background .2s; }
         .au .au-box input.has-eye { padding-right:48px; }
         .au .au-box input::placeholder { font-size:14px; color:var(--muted); opacity:.75; font-weight:400; }
-        .au .au-box input:focus { border-color:var(--brand); background:var(--card); box-shadow:0 0 0 4px rgba(217,31,44,.13); }
+        .au .au-box input:focus { border-color:var(--brand); background:var(--card); box-shadow:0 0 0 4px rgba(210,68,23,.13); }
         .au-box:focus-within .au-lead { color:var(--brand-text); transform:scale(1.12); }
         .au .au-box input:-webkit-autofill { -webkit-text-fill-color:var(--ink); -webkit-box-shadow:0 0 0 60px var(--field) inset; caret-color:var(--ink); }
-        .au .au-box input:-webkit-autofill:focus { -webkit-box-shadow:0 0 0 60px var(--card) inset, 0 0 0 4px rgba(217,31,44,.13); }
+        .au .au-box input:-webkit-autofill:focus { -webkit-box-shadow:0 0 0 60px var(--card) inset, 0 0 0 4px rgba(210,68,23,.13); }
         .au-field.has-error .au-box { animation:au-shake .45s ease .7s; }
         .au .au-field.has-error input { border-color:var(--brand); }
         .au-error { margin:6px 0 0; font-size:12px; font-weight:500; color:var(--brand-text); }
@@ -127,10 +127,10 @@
         /* Button */
         .au-btn { position:relative; overflow:hidden; display:flex; align-items:center; justify-content:center; gap:10px; width:100%; height:48px; border:0; border-radius:999px;
                   background:var(--brand); color:#fff; font-family:inherit; font-size:14.5px; font-weight:600; line-height:1; cursor:pointer;
-                  box-shadow:0 18px 30px -16px rgba(217,31,44,.75); transition:background .2s, transform .15s, box-shadow .2s; }
+                  box-shadow:0 18px 30px -16px rgba(210,68,23,.75); transition:background .2s, transform .15s, box-shadow .2s; }
         .au-btn::after { content:""; position:absolute; top:0; bottom:0; left:-45%; width:32%; transform:skewX(-20deg);
                          background:linear-gradient(90deg, transparent, rgba(255,255,255,.32), transparent); animation:au-shine .9s ease-out 1.1s; }
-        .au-btn:hover { background:var(--brand-2); transform:translateY(-1px); box-shadow:0 22px 34px -16px rgba(217,31,44,.85); }
+        .au-btn:hover { background:var(--brand-2); transform:translateY(-1px); box-shadow:0 22px 34px -16px rgba(210,68,23,.85); }
         .au-btn:active { transform:scale(.985); }
         .au-btn:disabled { cursor:wait; transform:none; opacity:.88; }
         .au-btn i { display:none; width:19px; height:19px; border-radius:50%; border:2.5px solid rgba(255,255,255,.4); border-top-color:#fff; animation:au-spin .7s linear infinite; }
@@ -168,7 +168,7 @@
                 <path class="bar" d="M5 16.5v-2" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
                 <path class="bar" d="M9 16.5v-5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
                 <path class="bar" d="M13 16.5v-8" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
-                <g class="dot"><circle cx="18" cy="6.5" r="3.4" fill="currentColor"/><path d="m16.7 6.5 1 1 1.6-1.9" stroke="#D91F2C" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></g>
+                <g class="dot"><circle cx="18" cy="6.5" r="3.4" fill="currentColor"/><path d="m16.7 6.5 1 1 1.6-1.9" stroke="#D24417" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></g>
             </svg>
         </span>
         <b>{{ config('app.name', 'Tavinzos') }}</b>

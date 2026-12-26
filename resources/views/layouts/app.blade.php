@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-    <meta name="theme-color" content="#0b1020" media="(prefers-color-scheme: dark)">
+    <meta name="theme-color" content="#201612" media="(prefers-color-scheme: dark)">
 
     <title>@hasSection('title')@yield('title') · @endif{{ config('app.name', 'Numera') }}</title>
 
@@ -34,14 +34,15 @@
            and the whole shell follows. --accent is the same red for text. Self-contained: no Tailwind rebuild needed.
         ═════════════════════════════════════════════════════════════ */
         :root {
-            --blue:#d91f2c; --blue-2:#b41822; --blue-t:rgba(217,31,44,.09); --accent:#c91b28; --mint:#12a870; --mint-t:rgba(18,168,112,.11);
-            --pink:#ea6fb4; --green:#3fae4a; --coral:#ec5c3d; --violet:#8b5cf6; --amber:#f5a524;
-            --night:#0f1730; --night-2:#18223f;
-            --bg:#f6f7fa; --surface:#fff; --line:#e6e9f1; --ink:#0f172a; --muted:#646d82;
+            /* --blue is the main brand colour (orange); the old name is kept so every page follows it */
+            --blue:#d24417; --blue-2:#b5390f; --blue-t:rgba(222,92,46,.12); --accent:#bc3c10; --mint:#0d8456; --mint-t:rgba(18,168,112,.12);
+            --pink:#e98a63; --green:#3fae4a; --coral:#ec5c3d; --violet:#8a4a31; --amber:#f5a524;
+            --night:#2a1710; --night-2:#3b231a; --peach:#fae8e0; --peach-2:#f5d5c7; --brown:#5b1e0b;
+            --bg:#fbf9f7; --surface:#fff; --line:#eee5df; --ink:#1f1512; --muted:#6f625c;
             --ease:cubic-bezier(.2,.7,.2,1); --tabbar:78px;
             --font:'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
         }
-        .dark { --bg:#0a0f1e; --surface:#121a2e; --line:#232c45; --ink:#e8ebf3; --muted:#9aa2b8; --blue-t:rgba(255,95,106,.16); --accent:#ff7f87; --mint:#4ade9f; --mint-t:rgba(74,222,159,.14); --night:#0d1426; --night-2:#16203a; }
+        .dark { --bg:#140d0a; --surface:#201612; --line:#392b24; --ink:#f6ede8; --muted:#b7a69c; --blue-t:rgba(255,130,84,.16); --accent:#ff9166; --mint:#4ade9f; --mint-t:rgba(74,222,159,.14); --night:#34201a; --night-2:#432a20; --peach:#33201a; --peach-2:#4a2c21; --brown:#ffc3aa; }
 
         html, body { height:100%; }
         body, .font-sans, button, input, select, textarea { font-family:var(--font) !important; }
@@ -61,7 +62,7 @@
         /* ── logo ── */
         .app-brand { display:flex; align-items:center; gap:10px; min-width:0; color:var(--accent); text-decoration:none; }
         .app-brand-mark { display:grid; place-items:center; width:34px; height:34px; flex-shrink:0; border-radius:10px; color:#fff;
-            background:linear-gradient(145deg,#ec3b47,#951820); box-shadow:0 10px 18px -10px rgba(217,31,44,.8); transition:transform .3s var(--ease); }
+            background:linear-gradient(145deg,#ee7444,#b5390f); box-shadow:0 10px 18px -10px rgba(210,68,23,.8); transition:transform .3s var(--ease); }
         .app-brand:hover .app-brand-mark { transform:rotate(-5deg) scale(1.05); }
         .app-brand-mark svg { width:20px; height:20px; }
         .app-brand b { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:17px; font-weight:800; letter-spacing:-.035em; }
@@ -106,7 +107,7 @@
         .app-help .app-help-green { background:#25d366; color:#06371a; }
         .app-help svg { width:16px; height:16px; }
 
-        .app-scrim { position:fixed; inset:0; z-index:55; background:rgba(8,12,28,.5); backdrop-filter:blur(3px); opacity:0; pointer-events:none; transition:opacity .3s; }
+        .app-scrim { position:fixed; inset:0; z-index:55; background:rgba(24,12,7,.5); backdrop-filter:blur(3px); opacity:0; pointer-events:none; transition:opacity .3s; }
         .app-scrim.is-open { opacity:1; pointer-events:auto; }
         @media (min-width:1024px) { .app-scrim { display:none; } }
 
@@ -124,14 +125,16 @@
         .app-sheet-body { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:2px 15px calc(16px + env(safe-area-inset-bottom, 0px)); }
         /* wallet card, shared by the More sheet and the dashboard */
         .app-bank { position:relative; isolation:isolate; overflow:hidden; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:13px 14px 13px 16px; border-radius:18px; color:#fff;
-            background:linear-gradient(120deg, #dc2935 0%, #c01a26 50%, #97131e 100%); }
-        .app-bank-art { position:absolute; z-index:-1; top:-24px; right:-20px; stroke-width:16; opacity:.07; }
+            background:var(--night); }
+        .app-bars { position:absolute; z-index:-1; right:-12px; bottom:-10px; overflow:visible; fill:#8c3b20; }
+        .app-bars-dot { fill:#f08a63; }
+        .app-bank .app-bars { bottom:-52px; }
         .app-bank-text { min-width:0; }
         .app-bank-text small { display:block; font-size:12px; font-weight:500; line-height:1.3; }
         .app-bank-row { display:flex; align-items:center; gap:2px; }
         .app-bank-amt { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:clamp(19px, 6vw, 23px); font-weight:800; line-height:1.3; letter-spacing:-.03em; font-variant-numeric:tabular-nums; transition:filter .25s; }
         .app-bank .app-eye { margin:-4px 0; color:#fff; }
-        .app-bank a.app-bank-add { display:inline-flex; align-items:center; gap:6px; flex-shrink:0; height:38px; padding:0 15px 0 12px; border-radius:999px; background:#fff; color:#b41822; font-size:13px; font-weight:700; text-decoration:none; transition:transform .15s; }
+        .app-bank a.app-bank-add { display:inline-flex; align-items:center; gap:6px; flex-shrink:0; height:38px; padding:0 15px 0 12px; border-radius:999px; background:var(--blue); color:#fff; font-size:13px; font-weight:700; text-decoration:none; transition:transform .15s; }
         .app-bank a.app-bank-add:active { transform:scale(.96); }
         .app-bank-add svg { width:15px; height:15px; }
         .app-bank-add:focus-visible, .app-bank .app-eye:focus-visible { outline:3px solid #fff; outline-offset:2px; }
@@ -148,8 +151,8 @@
             font-size:13px; font-weight:600; line-height:1.2; text-decoration:none; transition:border-color .2s, transform .15s, background .2s; -webkit-tap-highlight-color:transparent; }
         .app-item:active { transform:scale(.97); background:var(--bg); }
         .app-item.is-active { border-color:var(--accent); background:var(--blue-t); color:var(--accent); }
-        .app-item-ico { display:grid; place-items:center; width:34px; height:34px; flex-shrink:0; border:1px solid color-mix(in srgb, var(--c) 28%, transparent); border-radius:11px; background:color-mix(in srgb, var(--c) 12%, var(--surface)); }
-        .app-item-ico svg { filter:drop-shadow(0 3px 3px rgba(15,23,42,.16)); }
+        .app-item-ico { display:grid; place-items:center; width:34px; height:34px; flex-shrink:0; border-radius:50%; background:var(--peach); }
+        .app-item-ico svg { filter:drop-shadow(0 3px 3px rgba(42,23,16,.16)); }
         .app-item-text { flex:1; min-width:0; }
         .app-item:last-child:nth-child(odd) { grid-column:1 / -1; }
         .app-item-go { width:12px !important; height:12px !important; flex-shrink:0; color:var(--muted); }
@@ -205,7 +208,7 @@
 
         .app-menu { position:absolute; right:0; top:calc(100% + 12px); z-index:70; width:262px; max-width:calc(100vw - 28px); max-height:calc(100vh - 96px); max-height:calc(100dvh - 96px); overflow-y:auto;
             padding:6px; border:1px solid var(--line); border-radius:20px; background:var(--surface); visibility:hidden;
-            box-shadow:0 30px 60px -18px rgba(15,23,42,.34); opacity:0; transform:translateY(-8px) scale(.95); transform-origin:top right;
+            box-shadow:0 30px 60px -18px rgba(42,23,16,.34); opacity:0; transform:translateY(-8px) scale(.95); transform-origin:top right;
             transition:opacity .18s, transform .28s var(--ease), visibility .28s; }
         .app-menu.is-open { opacity:1; transform:none; visibility:visible; }
         .app-menu.is-open > * { animation:app-rise .32s var(--ease) backwards; }
@@ -237,7 +240,7 @@
         .app-loader { position:fixed; inset:0; z-index:35; display:grid; place-items:center; pointer-events:none; opacity:0; transition:opacity .2s; }
         .app-leaving .app-loader { opacity:1; }
         .app-loader-box { display:flex; align-items:center; gap:12px; padding:14px 18px; border-radius:999px; background:var(--surface); border:1px solid var(--line);
-            box-shadow:0 18px 40px -16px rgba(15,23,42,.35); font-size:13px; font-weight:700; color:var(--ink); transform:scale(.9); transition:transform .25s var(--ease); }
+            box-shadow:0 18px 40px -16px rgba(42,23,16,.35); font-size:13px; font-weight:700; color:var(--ink); transform:scale(.9); transition:transform .25s var(--ease); }
         .app-leaving .app-loader-box { transform:none; }
         .app-spinner { width:22px; height:22px; border-radius:999px; flex-shrink:0; border:3px solid var(--blue-t); border-top-color:var(--blue); animation:app-spin .7s linear infinite; }
         @keyframes app-spin { to { transform:rotate(360deg); } }
@@ -286,7 +289,7 @@
         /* ── community popup: shows on every page load ── */
         .app-cm { position:fixed; inset:0; z-index:95; display:flex; align-items:flex-end; justify-content:center; visibility:hidden; }
         .app-cm.is-open { visibility:visible; }
-        .app-cm-bg { position:absolute; inset:0; background:rgba(8,12,28,.55); opacity:0; transition:opacity .25s; }
+        .app-cm-bg { position:absolute; inset:0; background:rgba(24,12,7,.55); opacity:0; transition:opacity .25s; }
         .app-cm.is-open .app-cm-bg { opacity:1; }
         .app-cm-box { position:relative; width:100%; padding:10px 20px calc(20px + env(safe-area-inset-bottom, 0px)); border-radius:26px 26px 0 0; background:var(--surface); color:var(--ink);
             text-align:center; transform:translateY(100%); transition:transform .34s var(--ease); }
@@ -381,48 +384,48 @@
 
     // Colour icons for the phone bar, drawn here so they look the same on every phone.
     $art = [
-        'home'   => '<path d="M21 8V5.500h3.500V11z" fill="#b41822"/><path d="M7 14 16 6.500 25 14v11a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3z" fill="url(#nv-wall)"/><path d="M13 28v-6a3 3 0 0 1 6 0v6z" fill="#c81d29"/><path d="M4.800 15.200 14.700 6.500a2 2 0 0 1 2.600 0l9.900 8.700" fill="none" stroke="url(#nv-red)" stroke-width="3.800" stroke-linecap="round" stroke-linejoin="round"/>',
-        'phone'  => '<rect x="7.500" y="3" width="17" height="26" rx="5" fill="url(#nv-blue)"/><rect x="10" y="6.500" width="12" height="16.500" rx="2.500" fill="#fff"/><path d="M14.900 10.800l-1 8M18.600 10.800l-1 8M12.600 13.400h7.200M12.200 16.400h7.200" fill="none" stroke="#2f6fe4" stroke-width="1.600" stroke-linecap="round"/><path d="M14.300 26h3.400" stroke="#fff" stroke-width="1.700" stroke-linecap="round"/>',
-        'bag'    => '<path d="M11.200 13V9.800a4.800 4.800 0 0 1 9.600 0V13" fill="none" stroke="#6d3fd0" stroke-width="2.400" stroke-linecap="round"/><path d="M8.300 10.500h15.400a2.500 2.500 0 0 1 2.500 2.200l1.200 12a3.300 3.300 0 0 1-3.300 3.700H7.900a3.300 3.300 0 0 1-3.300-3.700l1.200-12a2.500 2.500 0 0 1 2.500-2.200z" fill="url(#nv-violet)"/><circle cx="11.200" cy="14.300" r="1.300" fill="#fff"/><circle cx="20.800" cy="14.300" r="1.300" fill="#fff"/><path d="M11.500 19.500a5 5 0 0 0 9 0" fill="none" stroke="#fff" stroke-width="2.200" stroke-linecap="round"/>',
-        'orders' => '<rect x="5.500" y="5" width="21" height="24" rx="5" fill="url(#nv-amber)"/><rect x="8.500" y="9" width="15" height="17" rx="2.500" fill="#fff"/><rect x="11" y="3" width="10" height="6" rx="3" fill="#a85a08"/><path d="m11.300 14.300 1.300 1.300 2.300-2.600M11.300 20.300l1.300 1.300 2.300-2.600" fill="none" stroke="#1fa463" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round"/><path d="M17.500 14.800h3.300M17.500 20.800h3.300" stroke="#c9ced9" stroke-width="1.800" stroke-linecap="round"/>',
+        'home'   => '<path d="M21 8V5.500h3.500V11z" fill="#9c320e"/><path d="M7 14 16 6.500 25 14v11a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3z" fill="url(#nv-wall)"/><path d="M13 28v-6a3 3 0 0 1 6 0v6z" fill="#b5390f"/><path d="M4.800 15.200 14.700 6.500a2 2 0 0 1 2.600 0l9.900 8.700" fill="none" stroke="url(#nv-red)" stroke-width="3.800" stroke-linecap="round" stroke-linejoin="round"/>',
+        'phone'  => '<rect x="7.500" y="3" width="17" height="26" rx="5" fill="url(#nv-blue)"/><rect x="10" y="6.500" width="12" height="16.500" rx="2.500" fill="#fff"/><path d="M14.900 10.800l-1 8M18.600 10.800l-1 8M12.600 13.400h7.200M12.200 16.400h7.200" fill="none" stroke="#d24417" stroke-width="1.600" stroke-linecap="round"/><path d="M14.300 26h3.400" stroke="#fff" stroke-width="1.700" stroke-linecap="round"/>',
+        'bag'    => '<path d="M11.200 13V9.800a4.800 4.800 0 0 1 9.600 0V13" fill="none" stroke="#7a3a22" stroke-width="2.400" stroke-linecap="round"/><path d="M8.300 10.500h15.400a2.500 2.500 0 0 1 2.500 2.200l1.200 12a3.300 3.300 0 0 1-3.300 3.700H7.900a3.300 3.300 0 0 1-3.300-3.700l1.200-12a2.500 2.500 0 0 1 2.500-2.200z" fill="url(#nv-violet)"/><circle cx="11.200" cy="14.300" r="1.300" fill="#fff"/><circle cx="20.800" cy="14.300" r="1.300" fill="#fff"/><path d="M11.500 19.500a5 5 0 0 0 9 0" fill="none" stroke="#fff" stroke-width="2.200" stroke-linecap="round"/>',
+        'orders' => '<rect x="5.500" y="5" width="21" height="24" rx="5" fill="url(#nv-amber)"/><rect x="8.500" y="9" width="15" height="17" rx="2.500" fill="#fff"/><rect x="11" y="3" width="10" height="6" rx="3" fill="#6b2f1b"/><path d="m11.300 14.300 1.300 1.300 2.300-2.600M11.300 20.300l1.300 1.300 2.300-2.600" fill="none" stroke="#d24417" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round"/><path d="M17.500 14.800h3.300M17.500 20.800h3.300" stroke="#e6d2c8" stroke-width="1.800" stroke-linecap="round"/>',
         'more'   => '<rect x="4" y="4" width="11" height="11" rx="3.8" fill="url(#nv-red)"/><rect x="17" y="4" width="11" height="11" rx="3.8" fill="url(#nv-blue)"/><rect x="4" y="17" width="11" height="11" rx="3.8" fill="url(#nv-amber)"/><rect x="17" y="17" width="11" height="11" rx="5.5" fill="url(#nv-green)"/>',
-        'wallet' => '<path d="M7 9.5 20.5 4.3a2.2 2.2 0 0 1 3 2v4z" fill="#1c8f57"/><rect x="3.5" y="8.5" width="25" height="19" rx="5" fill="url(#nv-green)"/><path d="M28.5 14.5H22a3.7 3.7 0 0 0 0 7.4h6.5z" fill="#fff"/><circle cx="22.4" cy="18.2" r="1.7" fill="#1fa463"/>',
+        'wallet' => '<path d="M7 9.5 20.5 4.3a2.2 2.2 0 0 1 3 2v4z" fill="#a8390f"/><rect x="3.5" y="8.5" width="25" height="19" rx="5" fill="url(#nv-green)"/><path d="M28.5 14.5H22a3.7 3.7 0 0 0 0 7.4h6.5z" fill="#fff"/><circle cx="22.4" cy="18.2" r="1.7" fill="#d24417"/>',
         'swap'   => '<circle cx="16" cy="16" r="12.5" fill="url(#nv-teal)"/><path d="M10 13.2h11.5M18.5 10l3.2 3.2-3.2 3.2M22 19.4H10.5M13.5 16.2l-3.2 3.2 3.2 3.2" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>',
-        'gift'   => '<rect x="5.5" y="14" width="21" height="14.5" rx="3.5" fill="url(#nv-red)"/><rect x="3.5" y="9.5" width="25" height="7" rx="2.5" fill="#ff7d81"/><path d="M13.7 9.5h4.6v19h-4.6z" fill="url(#nv-amber)"/><path d="M16 9.5c-1.5-4-4-6-6.3-5.2-2.4 1-1.7 5.2 6.3 5.2zM16 9.5c1.5-4 4-6 6.3-5.2 2.4 1 1.7 5.2-6.3 5.2z" fill="none" stroke="#f09a22" stroke-width="2.2" stroke-linejoin="round"/>',
+        'gift'   => '<rect x="5.5" y="14" width="21" height="14.5" rx="3.5" fill="url(#nv-red)"/><rect x="3.5" y="9.5" width="25" height="7" rx="2.5" fill="#f49b76"/><path d="M13.7 9.5h4.6v19h-4.6z" fill="url(#nv-amber)"/><path d="M16 9.5c-1.5-4-4-6-6.3-5.2-2.4 1-1.7 5.2 6.3 5.2zM16 9.5c1.5-4 4-6 6.3-5.2 2.4 1 1.7 5.2-6.3 5.2z" fill="none" stroke="#e8894f" stroke-width="2.2" stroke-linejoin="round"/>',
         'chat'   => '<path d="M16 4.5c7.2 0 12.5 4.6 12.5 10.5S23.2 25.5 16 25.5c-1.3 0-2.6-.2-3.8-.5l-5.4 2.8a.8.8 0 0 1-1.1-.9l.9-4.5C4.6 20.5 3.5 17.900 3.500 15 3.500 9.100 8.800 4.500 16 4.500z" fill="url(#nv-blue)"/><circle cx="10.8" cy="15" r="1.8" fill="#fff"/><circle cx="16" cy="15" r="1.8" fill="#fff"/><circle cx="21.2" cy="15" r="1.8" fill="#fff"/>',
         'grow'   => '<rect x="3.5" y="3.5" width="25" height="25" rx="7" fill="url(#nv-pink)"/><path d="M8.500 21.500l5-5.500 3.700 3.500 6.300-8" fill="none" stroke="#fff" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/><path d="M18.800 10.800l5-.3.200 5" fill="none" stroke="#fff" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/>',
         'spark'  => '<path d="M18.500 6.500c1.200 6 3.500 8.300 9.500 9.500-6 1.200-8.300 3.500-9.500 9.500-1.200-6-3.500-8.300-9.500-9.500 6-1.200 8.300-3.500 9.500-9.500z" fill="url(#nv-amber)" stroke="url(#nv-amber)" stroke-width="1.500" stroke-linejoin="round"/><path d="M8.500 3.500c.6 2.900 1.600 3.900 4.500 4.500-2.900.6-3.900 1.600-4.500 4.500C7.900 9.600 6.900 8.600 4 8c2.900-.6 3.900-1.600 4.500-4.500zM8 20.500c.5 2.400 1.300 3.200 3.700 3.700-2.400.5-3.200 1.300-3.700 3.700-.5-2.400-1.300-3.200-3.700-3.700 2.400-.5 3.200-1.300 3.700-3.700z" fill="#ff9d6b"/>',
         'ticket' => '<g transform="rotate(-18 16 16)"><path d="M5.500 8.500h21A2.500 2.500 0 0 1 29 11v2.300a2.800 2.800 0 0 0 0 5.400V21a2.500 2.500 0 0 1-2.500 2.500h-21A2.500 2.500 0 0 1 3 21v-2.300a2.800 2.800 0 0 0 0-5.400V11a2.500 2.500 0 0 1 2.500-2.500z" fill="url(#nv-teal)"/><path d="M20.500 11v10" stroke="#fff" stroke-width="1.800" stroke-linecap="round" stroke-dasharray=".1 3.300"/><path d="M8 13.800h8M8 18.200h5" stroke="#fff" stroke-width="2.200" stroke-linecap="round"/></g>',
-        'track'  => '<path d="M14.500 3.500 25.500 9v11.500L14.500 26 3.500 20.500V9z" fill="#d99a5b"/><path d="M14.500 14.500V26l-11-5.500V9z" fill="#c07f40"/><path d="M14.500 3.500 25.500 9l-11 5.500L3.500 9z" fill="#efbd84"/><path d="m9 6.250 11 5.500v4l-2.500 1.200v-4L6.500 7.500z" fill="#a5672c"/><path d="m25.500 25.500 3 3" stroke="#2456b8" stroke-width="3.600" stroke-linecap="round"/><circle cx="21.500" cy="21.500" r="5.700" fill="#d9ecff" stroke="url(#nv-blue)" stroke-width="2.600"/>',
-        'plane'  => '<path d="M29 4 3.200 13.600a.7.7 0 0 0 0 1.300l7.600 2.900z" fill="#8cc6ff"/><path d="M29 4 10.800 17.800l1.700 8.700z" fill="#1d57c4"/><path d="M29 4 12.500 26.500l4.700-5z" fill="#3f86ee"/><path d="M29 4 15 19.700l8.300 6.500a.8.8 0 0 0 1.300-.5z" fill="url(#nv-blue)"/>',
-        'key'    => '<path d="M17.500 14.500 5.800 26.200M9.300 22.700l3.300 3.300M13 19l2.600 2.600" fill="none" stroke="#e38b12" stroke-width="3.600" stroke-linecap="round" stroke-linejoin="round"/><circle cx="21" cy="11" r="8" fill="url(#nv-amber)"/><circle cx="22.700" cy="9.300" r="2.700" fill="#fff"/>',
-        'group'  => '<circle cx="21.5" cy="10.5" r="4.500" fill="#1fa463"/><path d="M14 26.500c0-5.500 3-9 7.500-9s7.500 3.500 7.500 8a2 2 0 0 1-2 2H15a1 1 0 0 1-1-1z" fill="#1fa463"/><circle cx="11.500" cy="10" r="5.500" fill="url(#nv-green)"/><path d="M2.500 26c0-5.500 3.700-9 9-9s9 3.500 9 9a2.200 2.200 0 0 1-2.200 2.200H4.700A2.200 2.200 0 0 1 2.500 26z" fill="url(#nv-green)" stroke="#fff" stroke-width="1.200"/>',
-        'cog'    => '<path d="M16 5v22M5 16h22M8.200 8.200l15.600 15.600M23.800 8.200 8.200 23.800" stroke="#6d788c" stroke-width="5" stroke-linecap="round"/><circle cx="16" cy="16" r="9" fill="url(#nv-slate)"/><circle cx="16" cy="16" r="3.800" fill="#fff"/>',
+        'track'  => '<path d="M14.500 3.500 25.500 9v11.500L14.500 26 3.500 20.500V9z" fill="#d99a5b"/><path d="M14.500 14.500V26l-11-5.500V9z" fill="#c07f40"/><path d="M14.500 3.500 25.500 9l-11 5.500L3.500 9z" fill="#efbd84"/><path d="m9 6.250 11 5.500v4l-2.500 1.200v-4L6.500 7.500z" fill="#a5672c"/><path d="m25.500 25.500 3 3" stroke="#7a3a22" stroke-width="3.600" stroke-linecap="round"/><circle cx="21.500" cy="21.500" r="5.700" fill="#fdeee7" stroke="url(#nv-blue)" stroke-width="2.600"/>',
+        'plane'  => '<path d="M29 4 3.200 13.600a.7.7 0 0 0 0 1.300l7.600 2.900z" fill="#f7b79a"/><path d="M29 4 10.800 17.800l1.700 8.700z" fill="#8f2d0b"/><path d="M29 4 12.500 26.500l4.700-5z" fill="#e2693c"/><path d="M29 4 15 19.700l8.300 6.500a.8.8 0 0 0 1.300-.5z" fill="url(#nv-blue)"/>',
+        'key'    => '<path d="M17.500 14.500 5.800 26.200M9.300 22.700l3.300 3.300M13 19l2.600 2.600" fill="none" stroke="#d9682e" stroke-width="3.600" stroke-linecap="round" stroke-linejoin="round"/><circle cx="21" cy="11" r="8" fill="url(#nv-amber)"/><circle cx="22.700" cy="9.300" r="2.700" fill="#fff"/>',
+        'group'  => '<circle cx="21.5" cy="10.5" r="4.500" fill="#d24417"/><path d="M14 26.500c0-5.500 3-9 7.500-9s7.500 3.500 7.500 8a2 2 0 0 1-2 2H15a1 1 0 0 1-1-1z" fill="#d24417"/><circle cx="11.500" cy="10" r="5.500" fill="url(#nv-green)"/><path d="M2.500 26c0-5.500 3.700-9 9-9s9 3.500 9 9a2.200 2.200 0 0 1-2.200 2.200H4.700A2.200 2.200 0 0 1 2.500 26z" fill="url(#nv-green)" stroke="#fff" stroke-width="1.200"/>',
+        'cog'    => '<path d="M16 5v22M5 16h22M8.200 8.200l15.600 15.600M23.800 8.200 8.200 23.800" stroke="#7d5a4b" stroke-width="5" stroke-linecap="round"/><circle cx="16" cy="16" r="9" fill="url(#nv-slate)"/><circle cx="16" cy="16" r="3.800" fill="#fff"/>',
     ];
 
     // The More sheet on phones. Add a page here and it appears as a card.
     $moreGroups = [
         __('Services') => [
-            ['label' => __('Numbers'),         'route' => 'numbers.index',      'art' => 'phone',  'c' => '#3b82f6'],
-            ['label' => __('Logs store'),      'route' => 'logs.index',         'art' => 'bag',    'c' => '#8b5cf6'],
+            ['label' => __('Numbers'),         'route' => 'numbers.index',      'art' => 'phone',  'c' => '#d9562a'],
+            ['label' => __('Logs store'),      'route' => 'logs.index',         'art' => 'bag',    'c' => '#8a4a31'],
             // Opens the logs store for now. Change the route when it has its own page.
-            ['label' => __('Buy socials'),     'route' => 'logs.index',         'art' => 'key',    'c' => '#f09a22', 'alias' => true],
+            ['label' => __('Buy socials'),     'route' => 'logs.index',         'art' => 'key',    'c' => '#e8894f', 'alias' => true],
             // These show "Soon" until a route with that name exists, then become links by themselves.
-            ['label' => __('Telegram'),       'route' => 'telegram.index',    'art' => 'plane',  'c' => '#3b82f6'],
-            ['label' => __('Grow followers'), 'route' => 'followers.index',   'art' => 'grow',   'c' => '#e0529c'],
-            ['label' => __('Playground'),     'route' => 'playground.index',  'art' => 'spark',  'c' => '#f09a22'],
-            ['label' => __('Tickets'),        'route' => 'tickets.index',     'art' => 'ticket', 'c' => '#14a3a8'],
+            ['label' => __('Telegram'),       'route' => 'telegram.index',    'art' => 'plane',  'c' => '#d9562a'],
+            ['label' => __('Grow followers'), 'route' => 'followers.index',   'art' => 'grow',   'c' => '#e0693c'],
+            ['label' => __('Playground'),     'route' => 'playground.index',  'art' => 'spark',  'c' => '#e8894f'],
+            ['label' => __('Tickets'),        'route' => 'tickets.index',     'art' => 'ticket', 'c' => '#a65a3c'],
             ['label' => __('Tracking'),       'route' => 'tracking.index',    'art' => 'track',  'c' => '#c07f40'],
         ],
         __('Account') => [
-            ['label' => __('Orders'),          'route' => 'orders.index',       'art' => 'orders', 'c' => '#f09a22'],
+            ['label' => __('Orders'),          'route' => 'orders.index',       'art' => 'orders', 'c' => '#e8894f'],
             ['label' => __('Add funds'),       'route' => 'wallet.index',       'art' => 'wallet', 'c' => '#22a565'],
-            ['label' => __('Transactions'),    'route' => 'transactions.index', 'art' => 'swap',   'c' => '#14a3a8'],
-            ['label' => __('Settings'),        'route' => 'settings.index',     'art' => 'cog',    'c' => '#7b8496'],
+            ['label' => __('Transactions'),    'route' => 'transactions.index', 'art' => 'swap',   'c' => '#a65a3c'],
+            ['label' => __('Settings'),        'route' => 'settings.index',     'art' => 'cog',    'c' => '#8a7469'],
         ],
         __('Earn & help') => [
-            ['label' => __('Refer & earn'),    'route' => 'affiliates.index',   'art' => 'gift',   'c' => '#e5484d'],
-            ['label' => __('Support'),         'route' => 'support.index',      'art' => 'chat',   'c' => '#3b82f6'],
+            ['label' => __('Refer & earn'),    'route' => 'affiliates.index',   'art' => 'gift',   'c' => '#c93f12'],
+            ['label' => __('Support'),         'route' => 'support.index',      'art' => 'chat',   'c' => '#d9562a'],
             ['label' => __('Our community'),   'url'   => 'group',              'art' => 'group',  'c' => '#22a565'],
         ],
     ];
@@ -487,7 +490,7 @@
     <aside id="sidebar" class="app-side" aria-label="{{ __('Navigation') }}">
         <div class="app-side-top">
             <a href="{{ $homeUrl }}" class="app-brand">
-                <span class="app-brand-mark"><svg viewBox="0 0 24 24" width="22" height="22" style="display:block;width:22px !important;height:22px !important;max-width:none !important" fill="none" aria-hidden="true"><path d="M5 16.5v-2M9 16.5v-5M13 16.5v-8" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="18" cy="6.5" r="3.4" fill="currentColor"/><path d="m16.7 6.5 1 1 1.6-1.9" stroke="#D91F2C" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+                <span class="app-brand-mark"><svg viewBox="0 0 24 24" width="22" height="22" style="display:block;width:22px !important;height:22px !important;max-width:none !important" fill="none" aria-hidden="true"><path d="M5 16.5v-2M9 16.5v-5M13 16.5v-8" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="18" cy="6.5" r="3.4" fill="currentColor"/><path d="m16.7 6.5 1 1 1.6-1.9" stroke="#D24417" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
                 <b>{{ config('app.name', 'Tavinzos') }}</b>
             </a>
         </div>
@@ -527,7 +530,7 @@
 
         <header class="app-top">
             <a href="{{ $homeUrl }}" class="app-brand app-mobile-only">
-                <span class="app-brand-mark"><svg viewBox="0 0 24 24" width="22" height="22" style="display:block;width:22px !important;height:22px !important;max-width:none !important" fill="none" aria-hidden="true"><path d="M5 16.5v-2M9 16.5v-5M13 16.5v-8" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="18" cy="6.5" r="3.4" fill="currentColor"/><path d="m16.7 6.5 1 1 1.6-1.9" stroke="#D91F2C" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+                <span class="app-brand-mark"><svg viewBox="0 0 24 24" width="22" height="22" style="display:block;width:22px !important;height:22px !important;max-width:none !important" fill="none" aria-hidden="true"><path d="M5 16.5v-2M9 16.5v-5M13 16.5v-8" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="18" cy="6.5" r="3.4" fill="currentColor"/><path d="m16.7 6.5 1 1 1.6-1.9" stroke="#D24417" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
                 <b>{{ config('app.name', 'Tavinzos') }}</b>
             </a>
 
@@ -619,15 +622,15 @@
         {{-- ═══════════ Phone bottom bar ═══════════ --}}
         <nav class="app-tabs" aria-label="{{ __('Primary') }}">
             <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
-                <linearGradient id="nv-red" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="#ff6b70"/><stop offset="1" stop-color="#cf1a27"/></linearGradient>
-                <linearGradient id="nv-wall" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="#ffe9e2"/><stop offset="1" stop-color="#ffc4b8"/></linearGradient>
-                <linearGradient id="nv-blue" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="#6db0ff"/><stop offset="1" stop-color="#2563dc"/></linearGradient>
-                <linearGradient id="nv-violet" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="#b493ff"/><stop offset="1" stop-color="#7443e0"/></linearGradient>
-                <linearGradient id="nv-amber" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="#ffc95c"/><stop offset="1" stop-color="#ec8a14"/></linearGradient>
-                <linearGradient id="nv-green" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="#6bdc94"/><stop offset="1" stop-color="#1fa463"/></linearGradient>
-                <linearGradient id="nv-pink" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="#ff8fc4"/><stop offset="1" stop-color="#d63384"/></linearGradient>
-                <linearGradient id="nv-teal" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="#5fdcd6"/><stop offset="1" stop-color="#0f8f98"/></linearGradient>
-                <linearGradient id="nv-slate" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="#a9b4c6"/><stop offset="1" stop-color="#6d788c"/></linearGradient>
+                <linearGradient id="nv-red" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="#f0774a"/><stop offset="1" stop-color="#c93f12"/></linearGradient>
+                <linearGradient id="nv-wall" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="#fbe4da"/><stop offset="1" stop-color="#f5c6b2"/></linearGradient>
+                <linearGradient id="nv-blue" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="#f28c61"/><stop offset="1" stop-color="#d24417"/></linearGradient>
+                <linearGradient id="nv-violet" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="#b8694a"/><stop offset="1" stop-color="#7a3a22"/></linearGradient>
+                <linearGradient id="nv-amber" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="#ffb989"/><stop offset="1" stop-color="#e8773a"/></linearGradient>
+                <linearGradient id="nv-green" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="#f5a27a"/><stop offset="1" stop-color="#d24417"/></linearGradient>
+                <linearGradient id="nv-pink" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="#f58a5e"/><stop offset="1" stop-color="#c93f12"/></linearGradient>
+                <linearGradient id="nv-teal" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="#b06a4c"/><stop offset="1" stop-color="#6b2f1b"/></linearGradient>
+                <linearGradient id="nv-slate" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="#c2a496"/><stop offset="1" stop-color="#7d5a4b"/></linearGradient>
             </defs></svg>
             @php $inBar = false; @endphp
             @foreach ($bottomNav as $item)
@@ -662,7 +665,7 @@
     </div>
     <div class="app-sheet-body">
         <div class="app-bank">
-            <svg class="app-bank-art" viewBox="0 0 200 160" width="225" height="180" style="width:225px !important;height:180px !important;max-width:none !important" fill="none" stroke="#fff" aria-hidden="true"><circle cx="160" cy="20" r="40"/><circle cx="160" cy="20" r="68"/><circle cx="160" cy="20" r="96"/><circle cx="160" cy="20" r="124"/></svg>
+            <svg class="app-bars" viewBox="0 0 120 100" style="width:156px !important;height:130px !important;max-width:none !important" aria-hidden="true"><rect x="0" y="58" width="24" height="60" rx="12"/><rect x="32" y="36" width="24" height="80" rx="12"/><rect x="64" y="10" width="24" height="110" rx="12"/><circle class="app-bars-dot" cx="108" cy="8" r="17"/></svg>
             <div class="app-bank-text">
                 <small>{{ __('Wallet balance') }}</small>
                 <div class="app-bank-row">
