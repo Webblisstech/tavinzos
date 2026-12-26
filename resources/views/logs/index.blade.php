@@ -21,11 +21,13 @@
     .lg-num { font-variant-numeric:tabular-nums; letter-spacing:-.02em; }
     .lg button:focus-visible, .lg a:focus-visible, .lg input:focus-visible + span, .lg-row:has(input:focus-visible) { outline:2px solid var(--accent); outline-offset:2px; }
 
-    /* ── Intro + search ── */
-    .lg-top { display:grid; gap:10px; }
-    .lg-top p { margin:0; color:var(--muted); font-size:12px; line-height:1.45; }
-    .lg-search { display:flex; align-items:center; gap:9px; height:40px; padding:0 13px; border:1px solid var(--line); border-radius:12px; background:var(--bg); transition:border-color .2s; }
-    .lg .lg-search:focus-within { border-color:var(--accent); }
+    /* ── Top card: same dark card and bars as the wallet ── */
+    .lg-top { position:relative; isolation:isolate; overflow:hidden; padding:15px 14px 14px; border-radius:18px; background:var(--night); color:#fff; }
+    .lg-top h2 { max-width:290px; margin:0 0 12px; padding-right:40px; color:#fff; font-size:15px; font-weight:800; line-height:1.3; letter-spacing:-.025em; text-wrap:balance; }
+    .lg-top .app-bars { right:-12px; bottom:-4px; width:108px !important; height:90px !important; max-width:none !important; }
+    .lg-search { display:flex; align-items:center; gap:9px; height:40px; padding:0 14px; border-radius:999px; background:var(--surface); color:var(--ink); }
+    .dark .lg-search { background:var(--page); box-shadow:0 0 0 1px var(--line); }
+    .lg .lg-search:focus-within { box-shadow:0 0 0 2px var(--blue); }
     .lg-search svg { flex-shrink:0; color:var(--muted); }
     .lg-search:focus-within svg { color:var(--accent); }
     .lg-search input { flex:1; min-width:0; height:100%; padding:0; border:0; outline:0; background:transparent; color:var(--ink); font-size:12.5px; font-weight:500; box-shadow:none !important; }
@@ -44,7 +46,10 @@
     .lg-cat small { color:var(--muted); font-size:11px; font-weight:500; font-variant-numeric:tabular-nums; }
     @media (max-width:374px) { .lg-cats { margin-left:-10px; margin-right:-10px; padding-left:10px; padding-right:10px; } }
     @media (min-width:640px) {
-        .lg-top { grid-template-columns:minmax(0,1fr) 280px; align-items:center; gap:20px; }
+        .lg-top { padding:20px 22px; border-radius:20px; }
+        .lg-top h2 { max-width:none; margin-bottom:13px; padding-right:180px; font-size:17px; }
+        .lg-search { max-width:400px; }
+        .lg-top .app-bars { right:20px; bottom:-26px; width:160px !important; height:133px !important; }
         .lg-cats { margin:10px 0 18px; padding:0; }
     }
 
@@ -239,7 +244,8 @@
 
     <div class="lg-shop {{ count($groups) > 1 ? '' : 'is-single' }}">
         <div class="lg-top">
-            <p>{{ __('Ready-made accounts, delivered the instant you buy.') }}</p>
+            <svg class="app-bars" viewBox="0 0 120 100" aria-hidden="true"><rect x="0" y="58" width="24" height="60" rx="12"/><rect x="32" y="36" width="24" height="80" rx="12"/><rect x="64" y="10" width="24" height="110" rx="12"/><circle class="app-bars-dot" cx="108" cy="8" r="17"/></svg>
+            <h2>{{ __('Ready-made accounts, delivered the instant you buy.') }}</h2>
             <div class="lg-search">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
                 <input id="product-search" type="search" autocomplete="off" aria-label="{{ __('Search products') }}" placeholder="{{ __('Search :n products…', ['n' => number_format($productCount)]) }}">
