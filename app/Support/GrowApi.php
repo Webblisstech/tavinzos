@@ -97,7 +97,7 @@ class GrowApi
         }
 
         $cached = Cache::get('grow:services');
-        if (is_array($cached) && $cached) {
+        if (is_array($cached) && isset(reset($cached)['cat'])) {
             return $cached;
         }
 
@@ -146,7 +146,14 @@ class GrowApi
         $platform = self::platformOf($cat) ?? self::platformOf($name);
         $goal     = self::goalOf($name) ?? self::goalOf($cat);
 
-        return $platform && $goal ? [
+        if (! $platform || ! $goal) {
+            return null;
+        }
+
+        $cat = mb_substr(self::clean(trim((string) preg_replace('/\s+/', ' ', strip_tags($cat)))), 0, 120);
+        $cat = $cat === 'Service' ? self::PLATFORMS[$platform][0] : $cat;
+
+        return [
             'code'     => substr(hash_hmac('sha256', $id, self::key()), 0, 12),
             'id'       => $id,
             'name'     => mb_substr(self::clean($name), 0, 160),
@@ -155,7 +162,12 @@ class GrowApi
             'rate'     => $rate,
             'min'      => $min,
             'max'      => $max,
-        ] : null;
+            'cat'      => $cat,
+            'cat_code' => substr(hash_hmac('sha256', 'cat|' . $platform . '|' . $cat, self::key()), 0, 12),
+            'ng'       => (bool) preg_match('/nigeria|naija|\x{1F1F3}\x{1F1EC}/iu', $name . ' ' . $cat),
+            'desc'     => self::describe((string) ($row['desc'] ?? $row['description'] ?? ''), $platform),
+            'time'     => self::time($row['average_time'] ?? $row['avg_time'] ?? null),
+        ];
     }
 
     private static function platformOf(string $text): ?string
@@ -183,14 +195,61 @@ class GrowApi
         return $best;
     }
 
+    /** The provider's description as plain text, without any line that has its name, another link, an email or a phone number. */
+    private static function describe(string $text, string $platform): string
+    {
+        $text = (string) preg_replace('/<br\s*\/?>|<\/(p|li|div)>/i', "\n", $text);
+        $text = html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+        // Links stay only when they point to the platform itself, like "tiktok.com/@username".
+        $text = (string) preg_replace_callback('~(https?://|www\.)\S+|\b(t\.me|wa\.me)/\S+~i', function ($m) use ($platform) {
+            $host = preg_replace('/^www\./', '', strtolower((string) parse_url(preg_match('~^https?://~i', $m[0]) ? $m[0] : 'https://' . $m[0], PHP_URL_HOST)));
+
+            foreach (self::PLATFORMS[$platform][2] as $ok) {
+                if ($host === $ok || str_ends_with($host, '.' . $ok)) {
+                    return $m[0];
+                }
+            }
+
+            return "\x01";
+        }, $text);
+        $text = (string) preg_replace(['/[\w.+-]+@[\w-]+\.[\w.]+/', '/\+?\d[\d\s()-]{8,}\d/'], "\x01", $text);
+
+        $lines = array_filter(array_map(function ($line) {
+            $line = trim((string) preg_replace('/\s+/', ' ', $line));
+
+            return str_contains($line, "\x01") || self::hideBrand($line) !== $line ? '' : $line;
+        }, preg_split('/\R/', $text) ?: []), fn ($line) => preg_match('/[\p{L}\p{N}]/u', $line));
+
+        return mb_substr(implode("\n", $lines), 0, 700);
+    }
+
+    /** "161" (minutes) or "2 hours 41 minutes". Empty when the provider does not say. */
+    private static function time(mixed $value): string
+    {
+        if (is_numeric($value)) {
+            $m = (int) $value;
+
+            return $m < 1 ? '' : trim(($m >= 60 ? intdiv($m, 60) . ' h ' : '') . ($m % 60 ? $m % 60 . ' min' : ''));
+        }
+
+        $value = is_string($value) ? trim(strip_tags($value)) : '';
+
+        return preg_match('/\d/', $value) ? mb_substr($value, 0, 40) : '';
+    }
+
+    private static function hideBrand(string $text): string
+    {
+        $host  = preg_replace('/^www\./i', '', (string) parse_url(self::base(), PHP_URL_HOST));
+        $brand = explode('.', $host)[0];
+
+        return $host === '' ? $text : trim(str_ireplace([$host, $brand], '', $text));
+    }
+
     /** Removes the provider's own name if it appears inside a service name. */
     private static function clean(string $name): string
     {
-        $host  = (string) parse_url(self::base(), PHP_URL_HOST);
-        $parts = explode('.', preg_replace('/^www\./i', '', $host));
-        $brand = $parts[0] ?? '';
-
-        $name = $host !== '' ? str_ireplace([$host, $brand], '', $name) : $name;
+        $name = self::hideBrand($name);
 
         return trim((string) preg_replace(['/https?:\/\/\S+/i', '/\s{2,}/'], ['', ' '], $name), " \t|-–•:") ?: 'Service';
     }

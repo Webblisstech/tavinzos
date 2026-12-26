@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-    <meta name="theme-color" content="#201612" media="(prefers-color-scheme: dark)">
+    <meta name="theme-color" content="#19191c" media="(prefers-color-scheme: dark)">
 
     <title>@hasSection('title')@yield('title') · @endif{{ config('app.name', 'Numera') }}</title>
 
@@ -38,16 +38,16 @@
             --blue:#d24417; --blue-2:#b5390f; --blue-t:rgba(222,92,46,.12); --accent:#bc3c10; --mint:#0d8456; --mint-t:rgba(18,168,112,.12);
             --pink:#e98a63; --green:#3fae4a; --coral:#ec5c3d; --violet:#8a4a31; --amber:#f5a524;
             --night:#2a1710; --night-2:#3b231a; --peach:#fae8e0; --peach-2:#f5d5c7; --brown:#5b1e0b;
-            --bg:#fbf9f7; --surface:#fff; --line:#eee5df; --ink:#1f1512; --muted:#6f625c;
+            --page:#fff; --bg:#f6f6f7; --surface:#fff; --line:#eaeaed; --ink:#18181b; --muted:#63636c;   /* --page: behind everything. --bg: soft fill inside cards */
             --ease:cubic-bezier(.2,.7,.2,1); --tabbar:78px;
             --font:'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
         }
-        .dark { --bg:#140d0a; --surface:#201612; --line:#392b24; --ink:#f6ede8; --muted:#b7a69c; --blue-t:rgba(255,130,84,.16); --accent:#ff9166; --mint:#4ade9f; --mint-t:rgba(74,222,159,.14); --night:#34201a; --night-2:#432a20; --peach:#33201a; --peach-2:#4a2c21; --brown:#ffc3aa; }
+        .dark { --page:#0f0f11; --bg:#101013; --surface:#19191c; --line:#2b2b30; --ink:#f4f4f5; --muted:#a3a3ad; --blue-t:rgba(255,130,84,.15); --accent:#ff9166; --mint:#4ade9f; --mint-t:rgba(74,222,159,.14); --night:#1c1c20; --night-2:#26262b; --peach:#232327; --peach-2:#313137; --brown:#f4f4f5; }
 
         html, body { height:100%; }
         body, .font-sans, button, input, select, textarea { font-family:var(--font) !important; }
         body { -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale; letter-spacing:-.005em; }
-        body.app-body { margin:0; background:var(--bg); color:var(--ink); }
+        body.app-body { margin:0; background:var(--page); color:var(--ink); }
         .app-shell { display:flex; height:100vh; height:100dvh; overflow:hidden; }
         @media (min-width:1024px) { .app-mobile-only  { display:none !important; } }
         @media (max-width:1023px) { .app-desktop-only { display:none !important; } }
@@ -107,7 +107,7 @@
         .app-help .app-help-green { background:#25d366; color:#06371a; }
         .app-help svg { width:16px; height:16px; }
 
-        .app-scrim { position:fixed; inset:0; z-index:55; background:rgba(24,12,7,.5); backdrop-filter:blur(3px); opacity:0; pointer-events:none; transition:opacity .3s; }
+        .app-scrim { position:fixed; inset:0; z-index:55; background:rgba(8,8,12,.5); backdrop-filter:blur(3px); opacity:0; pointer-events:none; transition:opacity .3s; }
         .app-scrim.is-open { opacity:1; pointer-events:auto; }
         @media (min-width:1024px) { .app-scrim { display:none; } }
 
@@ -152,7 +152,7 @@
         .app-item:active { transform:scale(.97); background:var(--bg); }
         .app-item.is-active { border-color:var(--accent); background:var(--blue-t); color:var(--accent); }
         .app-item-ico { display:grid; place-items:center; width:34px; height:34px; flex-shrink:0; border-radius:50%; background:var(--peach); }
-        .app-item-ico svg { filter:drop-shadow(0 3px 3px rgba(42,23,16,.16)); }
+        .app-item-ico svg { filter:drop-shadow(0 3px 3px rgba(15,15,20,.16)); }
         .app-item-text { flex:1; min-width:0; }
         .app-item:last-child:nth-child(odd) { grid-column:1 / -1; }
         .app-item-go { width:12px !important; height:12px !important; flex-shrink:0; color:var(--muted); }
@@ -208,7 +208,7 @@
 
         .app-menu { position:absolute; right:0; top:calc(100% + 12px); z-index:70; width:262px; max-width:calc(100vw - 28px); max-height:calc(100vh - 96px); max-height:calc(100dvh - 96px); overflow-y:auto;
             padding:6px; border:1px solid var(--line); border-radius:20px; background:var(--surface); visibility:hidden;
-            box-shadow:0 30px 60px -18px rgba(42,23,16,.34); opacity:0; transform:translateY(-8px) scale(.95); transform-origin:top right;
+            box-shadow:0 30px 60px -18px rgba(15,15,20,.34); opacity:0; transform:translateY(-8px) scale(.95); transform-origin:top right;
             transition:opacity .18s, transform .28s var(--ease), visibility .28s; }
         .app-menu.is-open { opacity:1; transform:none; visibility:visible; }
         .app-menu.is-open > * { animation:app-rise .32s var(--ease) backwards; }
@@ -240,7 +240,7 @@
         .app-loader { position:fixed; inset:0; z-index:35; display:grid; place-items:center; pointer-events:none; opacity:0; transition:opacity .2s; }
         .app-leaving .app-loader { opacity:1; }
         .app-loader-box { display:flex; align-items:center; gap:12px; padding:14px 18px; border-radius:999px; background:var(--surface); border:1px solid var(--line);
-            box-shadow:0 18px 40px -16px rgba(42,23,16,.35); font-size:13px; font-weight:700; color:var(--ink); transform:scale(.9); transition:transform .25s var(--ease); }
+            box-shadow:0 18px 40px -16px rgba(15,15,20,.35); font-size:13px; font-weight:700; color:var(--ink); transform:scale(.9); transition:transform .25s var(--ease); }
         .app-leaving .app-loader-box { transform:none; }
         .app-spinner { width:22px; height:22px; border-radius:999px; flex-shrink:0; border:3px solid var(--blue-t); border-top-color:var(--blue); animation:app-spin .7s linear infinite; }
         @keyframes app-spin { to { transform:rotate(360deg); } }
@@ -289,7 +289,7 @@
         /* ── community popup: shows on every page load ── */
         .app-cm { position:fixed; inset:0; z-index:95; display:flex; align-items:flex-end; justify-content:center; visibility:hidden; }
         .app-cm.is-open { visibility:visible; }
-        .app-cm-bg { position:absolute; inset:0; background:rgba(24,12,7,.55); opacity:0; transition:opacity .25s; }
+        .app-cm-bg { position:absolute; inset:0; background:rgba(8,8,12,.55); opacity:0; transition:opacity .25s; }
         .app-cm.is-open .app-cm-bg { opacity:1; }
         .app-cm-box { position:relative; width:100%; padding:10px 20px calc(20px + env(safe-area-inset-bottom, 0px)); border-radius:26px 26px 0 0; background:var(--surface); color:var(--ink);
             text-align:center; transform:translateY(100%); transition:transform .34s var(--ease); }

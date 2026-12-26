@@ -35,11 +35,11 @@
 
     <style>
         /* Self-contained: no Tailwind rebuild needed */
-        .au { --brand:#d24417; --brand-2:#b5390f; --brand-text:#bc3c10; --bg:#fbf9f7; --card:#fff; --field:#fdfbfa;
-              --ink:#1f1512; --muted:#6f625c; --line:#e6dbd4; --glow:rgba(210,68,23,.13);
+        .au { --brand:#d24417; --brand-2:#b5390f; --brand-text:#bc3c10; --bg:#ffffff; --card:#fff; --field:#ffffff;
+              --ink:#18181b; --muted:#63636c; --line:#e1e1e5; --glow:transparent;
               --ease:cubic-bezier(.2,.8,.2,1); }
-        .dark .au { color-scheme:dark; --brand-text:#ff9166; --bg:#140d0a; --card:#201612; --field:#291d18;
-                    --ink:#f6ede8; --muted:#b7a69c; --line:#43332b; --glow:rgba(210,68,23,.24); }
+        .dark .au { color-scheme:dark; --brand-text:#ff9166; --bg:#0f0f11; --card:#19191c; --field:#222226;
+                    --ink:#f4f4f5; --muted:#a3a3ad; --line:#36363c; --glow:transparent; }
 
         body.au { margin:0; background:var(--bg); color:var(--ink); -webkit-font-smoothing:antialiased;
                   font-family:'Plus Jakarta Sans', system-ui, -apple-system, sans-serif; }
@@ -71,7 +71,7 @@
 
         /* Card */
         .au-card { width:100%; max-width:400px; padding:30px 24px 26px; border:1px solid var(--line); border-radius:26px;
-                   background:var(--card); box-shadow:0 30px 60px -36px rgba(42,23,16,.28); animation:au-card .7s var(--ease) .08s backwards; }
+                   background:var(--card); box-shadow:0 30px 60px -36px rgba(15,15,20,.28); animation:au-card .7s var(--ease) .08s backwards; }
         .au-card h1 { margin:0; text-align:center; font-size:24px; font-weight:700; letter-spacing:-.025em; line-height:1.1; color:var(--ink); }
         .au-sub { margin:6px 0 22px; text-align:center; font-size:13.5px; color:var(--muted); }
 
@@ -84,7 +84,7 @@
 
         .au-google { display:flex; align-items:center; justify-content:center; gap:10px; height:46px; border:1px solid var(--line); border-radius:999px;
                      background:var(--card); color:var(--ink); font-size:14px; font-weight:500; transition:border-color .2s, box-shadow .2s, transform .15s; }
-        .au-google:hover { border-color:#c2b1a7; box-shadow:0 10px 20px -14px rgba(42,23,16,.4); transform:translateY(-1px); }
+        .au-google:hover { border-color:#b4b4bc; box-shadow:0 10px 20px -14px rgba(15,15,20,.4); transform:translateY(-1px); }
         .au-google:active { transform:scale(.985); }
         .au-google svg { width:18px; height:18px; }
         .au-or { display:flex; align-items:center; gap:12px; margin:18px 0; font-size:12.5px; color:var(--muted); }
