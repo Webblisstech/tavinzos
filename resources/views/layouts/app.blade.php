@@ -36,14 +36,13 @@
         :root {
             /* --blue is the main brand colour (orange); the old name is kept so every page follows it */
             --blue:#d24417; --blue-2:#b5390f; --blue-t:rgba(222,92,46,.12); --accent:#bc3c10; --mint:#0d8456; --mint-t:rgba(18,168,112,.12);
-            --pink:#e98a63; --green:#3fae4a; --coral:#ec5c3d; --violet:#52525b; --amber:#f5a524;
-            --night:#18181b; --night-2:#27272a; --brown:#27272a; --peach:#f4f4f5; --peach-2:#e9e9ec;
-            --art-1:#52525b; --art-2:#27272a;   /* grey parts of the menu pictures */
+            --pink:#e98a63; --green:#3fae4a; --coral:#ec5c3d; --violet:#8a4a31; --amber:#f5a524;
+            --night:#2a1710; --night-2:#3b231a; --peach:#fae8e0; --peach-2:#f5d5c7; --brown:#5b1e0b;
             --page:#fff; --bg:#f6f6f7; --surface:#fff; --line:#eaeaed; --ink:#18181b; --muted:#63636c;   /* --page: behind everything. --bg: soft fill inside cards */
             --ease:cubic-bezier(.2,.7,.2,1); --tabbar:78px;
             --font:'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
         }
-        .dark { --art-1:#a1a1aa; --art-2:#71717a; --page:#0f0f11; --bg:#101013; --surface:#19191c; --line:#2b2b30; --ink:#f4f4f5; --muted:#a3a3ad; --blue-t:rgba(255,130,84,.15); --accent:#ff9166; --mint:#4ade9f; --mint-t:rgba(74,222,159,.14); --night:#1c1c20; --night-2:#26262b; --peach:#232327; --peach-2:#313137; --brown:#f4f4f5; }
+        .dark { --page:#0f0f11; --bg:#101013; --surface:#19191c; --line:#2b2b30; --ink:#f4f4f5; --muted:#a3a3ad; --blue-t:rgba(255,130,84,.15); --accent:#ff9166; --mint:#4ade9f; --mint-t:rgba(74,222,159,.14); --night:#1c1c20; --night-2:#26262b; --peach:#232327; --peach-2:#313137; --brown:#f4f4f5; }
 
         html, body { height:100%; }
         body, .font-sans, button, input, select, textarea { font-family:var(--font) !important; }
@@ -128,7 +127,7 @@
         /* wallet card, shared by the More sheet and the dashboard */
         .app-bank { position:relative; isolation:isolate; overflow:hidden; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:13px 14px 13px 16px; border-radius:18px; color:#fff;
             background:var(--night); }
-        .app-bars { position:absolute; z-index:-1; right:-12px; bottom:-10px; overflow:visible; fill:#3f3f46; }
+        .app-bars { position:absolute; z-index:-1; right:-12px; bottom:-10px; overflow:visible; fill:#8c3b20; }
         .app-bars-dot { fill:#f08a63; }
         .app-bank .app-bars { bottom:-52px; }
         .app-bank-text { min-width:0; }
@@ -407,8 +406,8 @@
     $art = [
         'home'   => '<path d="M21 8V5.500h3.500V11z" fill="#9c320e"/><path d="M7 14 16 6.500 25 14v11a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3z" fill="url(#nv-wall)"/><path d="M13 28v-6a3 3 0 0 1 6 0v6z" fill="#b5390f"/><path d="M4.800 15.200 14.700 6.500a2 2 0 0 1 2.600 0l9.900 8.700" fill="none" stroke="url(#nv-red)" stroke-width="3.800" stroke-linecap="round" stroke-linejoin="round"/>',
         'phone'  => '<rect x="7.500" y="3" width="17" height="26" rx="5" fill="url(#nv-blue)"/><rect x="10" y="6.500" width="12" height="16.500" rx="2.500" fill="#fff"/><path d="M14.900 10.800l-1 8M18.600 10.800l-1 8M12.600 13.400h7.200M12.200 16.400h7.200" fill="none" stroke="#d24417" stroke-width="1.600" stroke-linecap="round"/><path d="M14.300 26h3.400" stroke="#fff" stroke-width="1.700" stroke-linecap="round"/>',
-        'bag'    => '<path d="M11.200 13V9.800a4.800 4.800 0 0 1 9.600 0V13" fill="none" stroke="var(--art-2)" stroke-width="2.400" stroke-linecap="round"/><path d="M8.300 10.500h15.400a2.500 2.500 0 0 1 2.500 2.200l1.200 12a3.300 3.300 0 0 1-3.300 3.700H7.900a3.300 3.300 0 0 1-3.300-3.700l1.200-12a2.500 2.500 0 0 1 2.500-2.200z" fill="url(#nv-violet)"/><circle cx="11.200" cy="14.300" r="1.300" fill="#fff"/><circle cx="20.800" cy="14.300" r="1.300" fill="#fff"/><path d="M11.500 19.500a5 5 0 0 0 9 0" fill="none" stroke="#fff" stroke-width="2.200" stroke-linecap="round"/>',
-        'orders' => '<rect x="5.500" y="5" width="21" height="24" rx="5" fill="url(#nv-amber)"/><rect x="8.500" y="9" width="15" height="17" rx="2.500" fill="#fff"/><rect x="11" y="3" width="10" height="6" rx="3" fill="var(--art-2)"/><path d="m11.300 14.300 1.300 1.300 2.300-2.600M11.300 20.300l1.300 1.300 2.300-2.600" fill="none" stroke="#d24417" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round"/><path d="M17.500 14.800h3.300M17.500 20.800h3.300" stroke="#e6d2c8" stroke-width="1.800" stroke-linecap="round"/>',
+        'bag'    => '<path d="M11.200 13V9.800a4.800 4.800 0 0 1 9.600 0V13" fill="none" stroke="#7a3a22" stroke-width="2.400" stroke-linecap="round"/><path d="M8.300 10.500h15.400a2.500 2.500 0 0 1 2.500 2.200l1.200 12a3.300 3.300 0 0 1-3.300 3.700H7.900a3.300 3.300 0 0 1-3.300-3.700l1.200-12a2.500 2.500 0 0 1 2.500-2.200z" fill="url(#nv-violet)"/><circle cx="11.200" cy="14.300" r="1.300" fill="#fff"/><circle cx="20.800" cy="14.300" r="1.300" fill="#fff"/><path d="M11.500 19.500a5 5 0 0 0 9 0" fill="none" stroke="#fff" stroke-width="2.200" stroke-linecap="round"/>',
+        'orders' => '<rect x="5.500" y="5" width="21" height="24" rx="5" fill="url(#nv-amber)"/><rect x="8.500" y="9" width="15" height="17" rx="2.500" fill="#fff"/><rect x="11" y="3" width="10" height="6" rx="3" fill="#6b2f1b"/><path d="m11.300 14.300 1.300 1.300 2.300-2.600M11.300 20.300l1.300 1.300 2.300-2.600" fill="none" stroke="#d24417" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round"/><path d="M17.500 14.800h3.300M17.500 20.800h3.300" stroke="#e6d2c8" stroke-width="1.800" stroke-linecap="round"/>',
         'more'   => '<rect x="4" y="4" width="11" height="11" rx="3.8" fill="url(#nv-red)"/><rect x="17" y="4" width="11" height="11" rx="3.8" fill="url(#nv-blue)"/><rect x="4" y="17" width="11" height="11" rx="3.8" fill="url(#nv-amber)"/><rect x="17" y="17" width="11" height="11" rx="5.5" fill="url(#nv-green)"/>',
         'wallet' => '<path d="M7 9.5 20.5 4.3a2.2 2.2 0 0 1 3 2v4z" fill="#a8390f"/><rect x="3.5" y="8.5" width="25" height="19" rx="5" fill="url(#nv-green)"/><path d="M28.5 14.5H22a3.7 3.7 0 0 0 0 7.4h6.5z" fill="#fff"/><circle cx="22.4" cy="18.2" r="1.7" fill="#d24417"/>',
         'swap'   => '<circle cx="16" cy="16" r="12.5" fill="url(#nv-teal)"/><path d="M10 13.2h11.5M18.5 10l3.2 3.2-3.2 3.2M22 19.4H10.5M13.5 16.2l-3.2 3.2 3.2 3.2" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>',
@@ -417,32 +416,32 @@
         'grow'   => '<rect x="3.5" y="3.5" width="25" height="25" rx="7" fill="url(#nv-pink)"/><path d="M8.500 21.500l5-5.500 3.700 3.500 6.300-8" fill="none" stroke="#fff" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/><path d="M18.800 10.800l5-.3.200 5" fill="none" stroke="#fff" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/>',
         'spark'  => '<path d="M18.500 6.500c1.200 6 3.500 8.300 9.500 9.500-6 1.200-8.300 3.500-9.500 9.500-1.200-6-3.500-8.300-9.500-9.500 6-1.200 8.300-3.500 9.500-9.500z" fill="url(#nv-amber)" stroke="url(#nv-amber)" stroke-width="1.500" stroke-linejoin="round"/><path d="M8.500 3.500c.6 2.900 1.600 3.900 4.500 4.500-2.900.6-3.900 1.600-4.500 4.500C7.900 9.600 6.900 8.600 4 8c2.900-.6 3.900-1.600 4.500-4.500zM8 20.500c.5 2.400 1.300 3.200 3.700 3.700-2.400.5-3.200 1.300-3.700 3.700-.5-2.400-1.300-3.200-3.700-3.700 2.400-.5 3.200-1.300 3.700-3.700z" fill="#ff9d6b"/>',
         'ticket' => '<g transform="rotate(-18 16 16)"><path d="M5.500 8.500h21A2.500 2.500 0 0 1 29 11v2.300a2.800 2.800 0 0 0 0 5.400V21a2.500 2.500 0 0 1-2.500 2.500h-21A2.500 2.500 0 0 1 3 21v-2.300a2.800 2.800 0 0 0 0-5.400V11a2.500 2.500 0 0 1 2.500-2.500z" fill="url(#nv-teal)"/><path d="M20.500 11v10" stroke="#fff" stroke-width="1.800" stroke-linecap="round" stroke-dasharray=".1 3.300"/><path d="M8 13.800h8M8 18.200h5" stroke="#fff" stroke-width="2.200" stroke-linecap="round"/></g>',
-        'net'    => '<rect x="4" y="5" width="24" height="10" rx="3.600" fill="url(#nv-blue)"/><rect x="4" y="17" width="24" height="10" rx="3.600" fill="var(--art-1)"/><circle cx="9.300" cy="10" r="1.800" fill="#fff"/><circle cx="9.300" cy="22" r="1.800" fill="#fff"/><path d="M15 10h8M15 22h8" stroke="#fff" stroke-width="2.200" stroke-linecap="round"/>',
-        'track'  => '<path d="M14.500 3.500 25.500 9v11.500L14.500 26 3.500 20.500V9z" fill="#d99a5b"/><path d="M14.500 14.500V26l-11-5.500V9z" fill="#c07f40"/><path d="M14.500 3.500 25.500 9l-11 5.500L3.500 9z" fill="#efbd84"/><path d="m9 6.250 11 5.500v4l-2.500 1.200v-4L6.500 7.500z" fill="#a5672c"/><path d="m25.500 25.500 3 3" stroke="var(--art-2)" stroke-width="3.600" stroke-linecap="round"/><circle cx="21.500" cy="21.500" r="5.700" fill="#fdeee7" stroke="url(#nv-blue)" stroke-width="2.600"/>',
+        'net'    => '<rect x="4" y="5" width="24" height="10" rx="3.600" fill="url(#nv-blue)"/><rect x="4" y="17" width="24" height="10" rx="3.600" fill="#8a4a31"/><circle cx="9.300" cy="10" r="1.800" fill="#fff"/><circle cx="9.300" cy="22" r="1.800" fill="#fff"/><path d="M15 10h8M15 22h8" stroke="#fff" stroke-width="2.200" stroke-linecap="round"/>',
+        'track'  => '<path d="M14.500 3.500 25.500 9v11.500L14.500 26 3.500 20.500V9z" fill="#d99a5b"/><path d="M14.500 14.500V26l-11-5.500V9z" fill="#c07f40"/><path d="M14.500 3.500 25.500 9l-11 5.500L3.500 9z" fill="#efbd84"/><path d="m9 6.250 11 5.500v4l-2.500 1.200v-4L6.500 7.500z" fill="#a5672c"/><path d="m25.500 25.500 3 3" stroke="#7a3a22" stroke-width="3.600" stroke-linecap="round"/><circle cx="21.500" cy="21.500" r="5.700" fill="#fdeee7" stroke="url(#nv-blue)" stroke-width="2.600"/>',
         'plane'  => '<path d="M29 4 3.200 13.600a.7.7 0 0 0 0 1.300l7.600 2.900z" fill="#f7b79a"/><path d="M29 4 10.800 17.800l1.700 8.700z" fill="#8f2d0b"/><path d="M29 4 12.500 26.500l4.700-5z" fill="#e2693c"/><path d="M29 4 15 19.700l8.300 6.500a.8.8 0 0 0 1.300-.5z" fill="url(#nv-blue)"/>',
         'key'    => '<path d="M17.500 14.500 5.800 26.200M9.300 22.700l3.300 3.300M13 19l2.600 2.600" fill="none" stroke="#d9682e" stroke-width="3.600" stroke-linecap="round" stroke-linejoin="round"/><circle cx="21" cy="11" r="8" fill="url(#nv-amber)"/><circle cx="22.700" cy="9.300" r="2.700" fill="#fff"/>',
         'group'  => '<circle cx="21.5" cy="10.5" r="4.500" fill="#d24417"/><path d="M14 26.500c0-5.500 3-9 7.500-9s7.500 3.500 7.500 8a2 2 0 0 1-2 2H15a1 1 0 0 1-1-1z" fill="#d24417"/><circle cx="11.500" cy="10" r="5.500" fill="url(#nv-green)"/><path d="M2.500 26c0-5.500 3.700-9 9-9s9 3.500 9 9a2.200 2.200 0 0 1-2.200 2.200H4.700A2.200 2.200 0 0 1 2.500 26z" fill="url(#nv-green)" stroke="#fff" stroke-width="1.200"/>',
-        'cog'    => '<path d="M16 5v22M5 16h22M8.200 8.200l15.600 15.600M23.800 8.200 8.200 23.800" stroke="var(--art-2)" stroke-width="5" stroke-linecap="round"/><circle cx="16" cy="16" r="9" fill="url(#nv-slate)"/><circle cx="16" cy="16" r="3.800" fill="#fff"/>',
+        'cog'    => '<path d="M16 5v22M5 16h22M8.200 8.200l15.600 15.600M23.800 8.200 8.200 23.800" stroke="#7d5a4b" stroke-width="5" stroke-linecap="round"/><circle cx="16" cy="16" r="9" fill="url(#nv-slate)"/><circle cx="16" cy="16" r="3.800" fill="#fff"/>',
     ];
 
     // The More sheet on phones. Add a page here and it appears as a card.
     $moreGroups = [
         __('Services') => [
             ['label' => __('Numbers'),         'route' => 'numbers.index',      'art' => 'phone',  'c' => '#d9562a'],
-            ['label' => __('Logs store'),      'route' => 'logs.index',         'art' => 'bag',    'c' => 'var(--art-1)'],
-            ['label' => __('Proxies'),        'route' => 'proxies.index',     'art' => 'net',    'c' => 'var(--art-1)'],
+            ['label' => __('Logs store'),      'route' => 'logs.index',         'art' => 'bag',    'c' => '#8a4a31'],
+            ['label' => __('Proxies'),        'route' => 'proxies.index',     'art' => 'net',    'c' => '#8a4a31'],
             // These show "Soon" until a route with that name exists, then become links by themselves.
             ['label' => __('Telegram'),       'route' => 'telegram.index',    'art' => 'plane',  'c' => '#d9562a'],
             ['label' => __('Grow followers'), 'route' => 'followers.index',   'art' => 'grow',   'c' => '#e0693c'],
             ['label' => __('Playground'),     'route' => 'playground.index',  'art' => 'spark',  'c' => '#e8894f'],
-            ['label' => __('Tickets'),        'route' => 'tickets.index',     'art' => 'ticket', 'c' => 'var(--art-1)'],
+            ['label' => __('Tickets'),        'route' => 'tickets.index',     'art' => 'ticket', 'c' => '#a65a3c'],
             ['label' => __('Tracking'),       'route' => 'tracking.index',    'art' => 'track',  'c' => '#c07f40'],
         ],
         __('Account') => [
             ['label' => __('Orders'),          'route' => 'orders.index',       'art' => 'orders', 'c' => '#e8894f'],
             ['label' => __('Add funds'),       'route' => 'wallet.index',       'art' => 'wallet', 'c' => '#22a565'],
-            ['label' => __('Transactions'),    'route' => 'transactions.index', 'art' => 'swap',   'c' => 'var(--art-1)'],
-            ['label' => __('Settings'),        'route' => 'settings.index',     'art' => 'cog',    'c' => 'var(--art-1)'],
+            ['label' => __('Transactions'),    'route' => 'transactions.index', 'art' => 'swap',   'c' => '#a65a3c'],
+            ['label' => __('Settings'),        'route' => 'settings.index',     'art' => 'cog',    'c' => '#8a7469'],
         ],
         __('Earn & help') => [
             ['label' => __('Refer & earn'),    'route' => 'affiliates.index',   'art' => 'gift',   'c' => '#c93f12'],
@@ -651,12 +650,12 @@
                 <linearGradient id="nv-red" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="#f0774a"/><stop offset="1" stop-color="#c93f12"/></linearGradient>
                 <linearGradient id="nv-wall" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="#fbe4da"/><stop offset="1" stop-color="#f5c6b2"/></linearGradient>
                 <linearGradient id="nv-blue" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="#f28c61"/><stop offset="1" stop-color="#d24417"/></linearGradient>
-                <linearGradient id="nv-violet" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="var(--art-1)"/><stop offset="1" stop-color="var(--art-2)"/></linearGradient>
+                <linearGradient id="nv-violet" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="#b8694a"/><stop offset="1" stop-color="#7a3a22"/></linearGradient>
                 <linearGradient id="nv-amber" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="#ffb989"/><stop offset="1" stop-color="#e8773a"/></linearGradient>
                 <linearGradient id="nv-green" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="#f5a27a"/><stop offset="1" stop-color="#d24417"/></linearGradient>
                 <linearGradient id="nv-pink" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="#f58a5e"/><stop offset="1" stop-color="#c93f12"/></linearGradient>
-                <linearGradient id="nv-teal" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="var(--art-1)"/><stop offset="1" stop-color="var(--art-2)"/></linearGradient>
-                <linearGradient id="nv-slate" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="var(--art-1)"/><stop offset="1" stop-color="var(--art-2)"/></linearGradient>
+                <linearGradient id="nv-teal" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="#b06a4c"/><stop offset="1" stop-color="#6b2f1b"/></linearGradient>
+                <linearGradient id="nv-slate" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="#c2a496"/><stop offset="1" stop-color="#7d5a4b"/></linearGradient>
             </defs></svg>
             @php $inBar = false; @endphp
             @foreach ($bottomNav as $item)
