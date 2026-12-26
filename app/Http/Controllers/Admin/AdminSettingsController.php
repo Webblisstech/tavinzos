@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Support\GrowApi;
 use App\Support\GrowShop;
+use App\Support\PlayApi;
+use App\Support\PlayShop;
 use App\Support\TelegramApi;
 use App\Support\TelegramShop;
 use Illuminate\Http\Request;
@@ -102,6 +104,24 @@ class AdminSettingsController extends Controller
         'followers.notes'            => ['string', 'Followers', 'Service descriptions', 'Start each one with # and the category, service name or service number. Write the text under it. Use # all for every other service.', 'textarea'],
         'followers.ig_user_id'       => ['string', 'Followers', 'Instagram account ID', 'Optional, to check that an Instagram account is real. The number of your own business account, not the username.', 'text'],
         'followers.ig_token'         => ['secret', 'Followers', 'Instagram access token', 'Optional. From your own Meta developer app. Never shown to customers.', 'secret'],
+
+        // ── AI Playground ─────────────────────────────────────────────
+        'playground.enabled'         => ['bool',   'Playground', 'Playground open', 'Pictures, background removal and text to voice. Turn off to stop new ones.', 'toggle'],
+        'playground.api_base'        => ['string', 'Playground', 'API URL', 'The provider address. Must start with https://', 'text'],
+        'playground.api_key'         => ['secret', 'Playground', 'API key', 'Your provider key. Never shown to customers.', 'secret'],
+        'playground.markup_mode'     => ['string', 'Playground', 'Profit type', 'flat: the same naira amount each time. percent: added to the cost.', 'select:flat,percent'],
+        'playground.markup_value'    => ['float',  'Playground', 'Profit value', 'e.g. 50 for ₦50 flat, or 300 for 300 percent. Change this too when you change the type.', 'number'],
+        'playground.model_image'     => ['string', 'Playground', 'Picture model', 'Provider model name. Leave blank to hide this tool.', 'text'],
+        'playground.cost_image'      => ['float',  'Playground', 'Picture cost (USD)', 'What the provider charges you for one picture.', 'number'],
+        'playground.model_image_hd'  => ['string', 'Playground', 'Better picture model', 'Used when the customer picks Better quality. Blank hides the choice.', 'text'],
+        'playground.cost_image_hd'   => ['float',  'Playground', 'Better picture cost (USD)', 'What the provider charges you for one better picture.', 'number'],
+        'playground.model_background' => ['string', 'Playground', 'Background model', 'Provider model name. Leave blank to hide this tool.', 'text'],
+        'playground.cost_background' => ['float',  'Playground', 'Background cost (USD)', 'What the provider charges you for one photo.', 'number'],
+        'playground.model_voice'     => ['string', 'Playground', 'Voice model', 'Provider model name. Leave blank to hide this tool.', 'text'],
+        'playground.cost_voice'      => ['float',  'Playground', 'Voice cost (USD)', 'What the provider charges you for 1,000 letters.', 'number'],
+        'playground.model_voice_hd'  => ['string', 'Playground', 'Natural voice model', 'Used when the customer picks Natural. Blank hides the choice.', 'text'],
+        'playground.cost_voice_hd'   => ['float',  'Playground', 'Natural voice cost (USD)', 'What the provider charges you for 1,000 letters.', 'number'],
+        'playground.file_hosts'      => ['string', 'Playground', 'File address', 'Where the provider keeps finished files. Finished work is only downloaded from here.', 'text'],
 
         // ── Announcement popup ────────────────────────────────────────
         'popup.enabled'              => ['bool',   'Popup', 'Show popup', 'Display an announcement popup to users.', 'toggle'],
@@ -241,6 +261,7 @@ class AdminSettingsController extends Controller
         Cache::forget('grow:currency');
         Cache::forget('grow:down');
         Cache::forget('grow:igdown');
+        Cache::forget('play:down');
 
         return back()->with('status', __('Settings saved.'));
     }
@@ -276,6 +297,7 @@ class AdminSettingsController extends Controller
                 'gateway.shopvia_key'         => \App\Support\Gateway::shopviaKey(),
                 'telegram.api_key'            => TelegramApi::key(),
                 'followers.api_key'           => GrowApi::key(),
+                'playground.api_key'          => PlayApi::key(),
                 default                       => '',
             };
         }
@@ -298,6 +320,7 @@ class AdminSettingsController extends Controller
             'gateway.shopvia_key'         => \App\Support\Gateway::shopviaKey(),
             'telegram.api_key'            => TelegramApi::key(),
             'followers.api_key'           => GrowApi::key(),
+            'playground.api_key'          => PlayApi::key(),
             default                       => '',
         };
         return trim((string) $v) !== '';
@@ -316,6 +339,9 @@ class AdminSettingsController extends Controller
             'telegram.markup_mode'  => TelegramShop::markupMode(),
             'telegram.markup_value' => (string) TelegramShop::markupValue(),
             'followers.enabled'      => GrowApi::enabled() ? '1' : '0',
+            'playground.enabled'      => PlayApi::enabled() ? '1' : '0',
+            'playground.markup_mode'  => PlayShop::markupMode(),
+            'playground.markup_value' => (string) PlayShop::markupValue(),
             'followers.markup_mode'  => GrowShop::markupMode(),
             'followers.markup_value' => (string) GrowShop::markupValue(),
             'telegram.usd_rate'     => (string) (float) config('services.telegram_shop.usd_rate'),
