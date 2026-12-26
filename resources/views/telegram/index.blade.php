@@ -187,6 +187,16 @@
     @keyframes tg-spin  { to { transform:rotate(360deg); } }
     @keyframes tg-shake { 25% { transform:translateX(-6px); } 50% { transform:translateX(5px); } 75% { transform:translateX(-3px); } }
     @media (prefers-reduced-motion: reduce) { .tg *, .tgd, .tgd * { animation:none !important; transition:none !important; } .tgd .tgd-spin { animation:tg-spin 1.6s linear infinite !important; } }
+
+    /* Top card: same brown card and bars as the wallet */
+    .tc { position:relative; isolation:isolate; grid-column:1 / -1; min-width:0; overflow:hidden; padding:17px 16px 16px; border-radius:22px; background:var(--night); color:#fff; }
+    .tc .tc-t { max-width:17em; margin:0; padding-right:52px; color:#fff; font-size:17px; font-weight:800; line-height:1.3; letter-spacing:-.03em; text-wrap:balance; }
+    .tc .tc-s { max-width:26em; margin:6px 0 0; padding-right:84px; color:rgba(255,255,255,.76); font-size:12.5px; line-height:1.5; }
+    .tc .app-bars { right:-14px; bottom:-6px; width:118px !important; height:98px !important; max-width:none !important; }
+    .tc .tc-f { display:flex; align-items:center; gap:9px; width:100%; height:46px; margin:14px 0 0; padding:0 16px; border:0; border-radius:23px; background:var(--surface); color:var(--muted); box-shadow:none; font-size:13px; font-weight:500; white-space:nowrap; text-align:left; cursor:pointer; }
+    .tc .tc-f svg { color:var(--accent); }
+    .dark .tc .tc-f { background:var(--page); box-shadow:0 0 0 1px var(--line); }
+    @media (min-width:640px) { .tc { padding:23px 24px; border-radius:26px; } .tc .tc-t { font-size:20px; } .tc .tc-f { max-width:440px; } .tc .app-bars { right:18px; bottom:-26px; width:180px !important; height:150px !important; } }
 </style>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -196,6 +206,12 @@
 
 <div class="tg" id="tg" data-on="{{ $tab }}">
     <a href="#tg-history" class="tg-hist">{!! $line('<circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/>', 15) !!}{{ __('History') }}</a>
+
+    <section class="tc">
+        <svg class="app-bars" viewBox="0 0 120 100" aria-hidden="true"><rect x="0" y="58" width="24" height="60" rx="12"/><rect x="32" y="36" width="24" height="80" rx="12"/><rect x="64" y="10" width="24" height="110" rx="12"/><circle class="app-bars-dot" cx="108" cy="8" r="17"/></svg>
+        <p class="tc-t">{{ __('Send Telegram Stars or Premium.') }}</p>
+        <p class="tc-s">{{ __('To yourself or a friend. All you need is the username.') }}</p>
+    </section>
 
     @if (! $stars && ! $premium)
         <div class="tg-list tg-none">

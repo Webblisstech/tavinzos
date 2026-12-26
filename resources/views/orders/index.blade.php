@@ -49,6 +49,8 @@
     .or .or-find input { flex:1; min-width:0; height:100%; margin:0; padding:0; border:0; outline:0; background:transparent; box-shadow:none; color:var(--ink); font-size:16px; font-weight:500; -webkit-appearance:none; appearance:none; }
     .or .or-find input::placeholder { color:var(--muted); opacity:.85; font-size:13.5px; font-weight:400; }
     .or .or-find input::-webkit-search-cancel-button { display:none; }
+    .tc .or-find { margin-top:14px; border-color:transparent; }
+    .dark .tc .or-find { background:var(--page); }
     .or-clear { height:34px; padding:0 12px; border:0; border-radius:17px; background:var(--bg); color:var(--ink); font-size:12px; font-weight:700; }
     .or-two { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:9px; }
     .or-box { display:flex; align-items:center; gap:8px; width:100%; min-width:0; height:50px; padding:0 12px 0 14px; border:1.5px solid var(--line); border-radius:16px; background:var(--surface); color:var(--ink); text-align:left; transition:border-color .2s, transform .15s; }
@@ -155,21 +157,35 @@
     @keyframes or-toast { from { opacity:0; transform:translate(-50%, 12px); } }
     @keyframes or-pulse { 50% { opacity:.3; } }
     @media (prefers-reduced-motion: reduce) { .or *, .ors, .ors *, .or-toast { animation:none !important; transition:none !important; } }
+
+    /* Top card: same brown card and bars as the wallet */
+    .tc { position:relative; isolation:isolate; grid-column:1 / -1; min-width:0; overflow:hidden; padding:17px 16px 16px; border-radius:22px; background:var(--night); color:#fff; }
+    .tc .tc-t { max-width:17em; margin:0; padding-right:52px; color:#fff; font-size:17px; font-weight:800; line-height:1.3; letter-spacing:-.03em; text-wrap:balance; }
+    .tc .tc-s { max-width:26em; margin:6px 0 0; padding-right:84px; color:rgba(255,255,255,.76); font-size:12.5px; line-height:1.5; }
+    .tc .app-bars { right:-14px; bottom:-6px; width:118px !important; height:98px !important; max-width:none !important; }
+    .tc .tc-f { display:flex; align-items:center; gap:9px; width:100%; height:46px; margin:14px 0 0; padding:0 16px; border:0; border-radius:23px; background:var(--surface); color:var(--muted); box-shadow:none; font-size:13px; font-weight:500; white-space:nowrap; text-align:left; cursor:pointer; }
+    .tc .tc-f svg { color:var(--accent); }
+    .dark .tc .tc-f { background:var(--page); box-shadow:0 0 0 1px var(--line); }
+    @media (min-width:640px) { .tc { padding:23px 24px; border-radius:26px; } .tc .tc-t { font-size:20px; } .tc .tc-f { max-width:440px; } .tc .app-bars { right:18px; bottom:-26px; width:180px !important; height:150px !important; } }
 </style>
 
 <div class="or">
+
+    <section class="tc">
+        <svg class="app-bars" viewBox="0 0 120 100" aria-hidden="true"><rect x="0" y="58" width="24" height="60" rx="12"/><rect x="32" y="36" width="24" height="80" rx="12"/><rect x="64" y="10" width="24" height="110" rx="12"/><circle class="app-bars-dot" cx="108" cy="8" r="17"/></svg>
+        <p class="tc-t">{{ __('Everything you bought, in one place.') }}</p>
+    <div class="or-find tc-in">
+        {!! $line('<circle cx="11" cy="11" r="6.500"/><path d="m16 16 4.500 4.500"/>', 18) !!}
+        <input id="or-q" type="search" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search" placeholder="{{ __('Search name, number or reference') }}" aria-label="{{ __('Search orders') }}">
+        <button type="button" class="or-clear" id="or-q-clear" hidden>{{ __('Clear') }}</button>
+    </div>
+    </section>
     <div class="or-tabs" role="tablist" aria-label="{{ __('Kind of order') }}">
         @foreach ($kinds as $key => $label)
             @if (in_array($key, ['all', 'numbers', 'accounts', $tab], true) || ($counts[$key] ?? 0) > 0)
                 <button type="button" role="tab" class="or-tab" data-kind="{{ $key }}" aria-selected="false">{{ $label }}<small class="or-num">{{ $counts[$key] ?? 0 }}</small></button>
             @endif
         @endforeach
-    </div>
-
-    <div class="or-find">
-        {!! $line('<circle cx="11" cy="11" r="6.500"/><path d="m16 16 4.500 4.500"/>', 18) !!}
-        <input id="or-q" type="search" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search" placeholder="{{ __('Search name, number or reference') }}" aria-label="{{ __('Search orders') }}">
-        <button type="button" class="or-clear" id="or-q-clear" hidden>{{ __('Clear') }}</button>
     </div>
 
     <div class="or-two">

@@ -183,12 +183,28 @@
     @keyframes nm-toast { from { opacity:0; transform:translate(-50%, 12px); } }
     @keyframes nm-load  { from { background-position:100% 0; } to { background-position:-60% 0; } }
     @media (prefers-reduced-motion: reduce) { .nm *, .nm-card, .nms, .nms *, .nmd, .nm-toast { animation:none !important; transition:none !important; } }
+
+    /* Top card: same brown card and bars as the wallet */
+    .tc { position:relative; isolation:isolate; grid-column:1 / -1; min-width:0; overflow:hidden; padding:17px 16px 16px; border-radius:22px; background:var(--night); color:#fff; }
+    .tc .tc-t { max-width:17em; margin:0; padding-right:52px; color:#fff; font-size:17px; font-weight:800; line-height:1.3; letter-spacing:-.03em; text-wrap:balance; }
+    .tc .tc-s { max-width:26em; margin:6px 0 0; padding-right:84px; color:rgba(255,255,255,.76); font-size:12.5px; line-height:1.5; }
+    .tc .app-bars { right:-14px; bottom:-6px; width:118px !important; height:98px !important; max-width:none !important; }
+    .tc .tc-f { display:flex; align-items:center; gap:9px; width:100%; height:46px; margin:14px 0 0; padding:0 16px; border:0; border-radius:23px; background:var(--surface); color:var(--muted); box-shadow:none; font-size:13px; font-weight:500; white-space:nowrap; text-align:left; cursor:pointer; }
+    .tc .tc-f svg { color:var(--accent); }
+    .dark .tc .tc-f { background:var(--page); box-shadow:0 0 0 1px var(--line); }
+    @media (min-width:640px) { .tc { padding:23px 24px; border-radius:26px; } .tc .tc-t { font-size:20px; } .tc .tc-f { max-width:440px; } .tc .app-bars { right:18px; bottom:-26px; width:180px !important; height:150px !important; } }
 </style>
 
 @include('partials.banners', ['class' => 'mb-4'])
 
 <div class="nm">
     <a href="#my-numbers" class="nm-hist">{!! $line($phone, 15) !!}{{ __('My numbers') }}</a>
+
+    <section class="tc">
+        <svg class="app-bars" viewBox="0 0 120 100" aria-hidden="true"><rect x="0" y="58" width="24" height="60" rx="12"/><rect x="32" y="36" width="24" height="80" rx="12"/><rect x="64" y="10" width="24" height="110" rx="12"/><circle class="app-bars-dot" cx="108" cy="8" r="17"/></svg>
+        <p class="tc-t">{{ __('Pick a service, get a number, receive your code.') }}</p>
+        <button type="button" class="tc-f" id="nm-search" aria-haspopup="dialog">{!! $line('<circle cx="11" cy="11" r="6.500"/><path d="m16 16 4.500 4.500"/>', 18) !!}{{ __('Search all services') }}</button>
+    </section>
 
     <section class="nm-card">
         @if ($usaEnabled || $globalEnabled)
@@ -577,6 +593,8 @@
     function openCountries() {
         openSheet('Country', cfg.countries || [], (c) => row(flag(c.iso, c.name), c.name, null, null, country === c, () => setCountry(c)), 'Search countries');
     }
+    // The search in the top card opens the services, or the countries when none is chosen yet
+    $('nm-search').addEventListener('click', () => { const s = $('box-service'); (s.disabled ? $('box-country') : s).click(); });
     $('box-service').addEventListener('click', () => {
         openSheet(source === 'global' ? country.name : 'United States', list(), (s) => {
             let end = null;

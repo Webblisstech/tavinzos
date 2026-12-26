@@ -988,5 +988,6 @@
     <span class="app-wa-ico">{!! $wa(26) !!}</span>
     <span class="app-wa-label">{{ __('Join our community') }}</span>
 </a>
+<script src="https://blissbot.net/widget.js" data-key="wk_xfpvldtu8sic06qwpxlgtxkj4ad1" async></script>
 </body>
 </html>
