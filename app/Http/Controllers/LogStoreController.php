@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Exceptions\InsufficientFunds;
-use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -12,8 +11,8 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 /**
- * The account store: pre-made accounts the admin uploads, sold from stock,
- * plus the external catalog (presented identically).
+ * The account store: pre-made accounts the admin uploads, sold from our
+ * own stock only.
  *
  * ── Rules (each enforced in more than one place) ────────────────────────
  *
@@ -26,14 +25,6 @@ use Illuminate\Support\Str;
  *                       An item is delivered to exactly one buyer (row locks
  *                       + "WHERE status = available" on the final update).
  *
- *   EXTERNAL            hidden / disabled products cannot be bought by a
- *                       crafted request. Debit first, then buy. A failure —
- *                       including an exception or an empty delivery — is
- *                       refunded ONCE: the refund reference is derived from
- *                       the debit, so a repeat collides on the unique key.
- *                       Repeated failures on one product cool down so a
- *                       customer can't hammer a broken listing.
- *
  *   NO FREE ITEMS       a zero or negative total is refused everywhere.
  *
  *   SAME TAP, ONE ORDER  the page sends one request_id per order. Its reference
@@ -45,8 +36,6 @@ use Illuminate\Support\Str;
 class LogStoreController extends Controller
 {
     private const BUY_LOCK_SECONDS     = 120;
-    private const EXTERNAL_MAX_QTY     = 100;
-    private const EXTERNAL_FAIL_COOL   = 30;   // seconds a product rests after a failed buy
     private const REPEAT_SECONDS       = 60;   // ask before the same order is bought again
     private const PREVIEW_LIST_LIMIT   = 200;
 
@@ -107,18 +96,6 @@ class LogStoreController extends Controller
         $order = $catRows->keys()->push(0)->all();
         uksort($groups, fn ($a, $b) => array_search($a, $order) <=> array_search($b, $order));
 
-        foreach ($this->externalProducts() as $ext) {
-            $key = 'x:' . $ext['category'];
-            if (! isset($groups[$key])) {
-                $groups[$key] = [
-                    'name'     => $ext['category'],
-                    'icon'     => \App\Support\PlatformIcon::forText($ext['category']),
-                    'products' => [],
-                ];
-            }
-            $groups[$key]['products'][] = $ext;
-        }
-
         return view('logs.index', [
             'groups'  => $groups,
             'balance' => $this->money((float) $request->user()->wallet_balance),
@@ -128,13 +105,6 @@ class LogStoreController extends Controller
     /** The buy modal's live detail — fresh stock, in case it moved. */
     public function show(Request $request, string $slug): JsonResponse
     {
-        if ($this->isExternalSlug($slug)) {
-            $ext = $this->externalProduct(substr($slug, 2));
-            abort_unless($ext, 404);
-
-            return $this->ok($this->presentExternal($ext));
-        }
-
         $product = $this->sellableProduct($slug);
         abort_unless($product, 404);
 
@@ -206,9 +176,7 @@ class LogStoreController extends Controller
                 return $first;
             }
 
-            return $this->isExternalSlug($data['slug'])
-                ? $this->purchaseExternal($userId, substr($data['slug'], 2), (int) ($data['quantity'] ?? 1), $data)
-                : $this->purchaseOwn($userId, $data);
+            return $this->purchaseOwn($userId, $data);
         } finally {
             $lock->release();
         }
@@ -436,171 +404,6 @@ class LogStoreController extends Controller
         ], 201);
     }
 
-    // ──────────────────────── External ───────────────────────
-
-    private function purchaseExternal(int $userId, string $extId, int $amount, array $data): JsonResponse
-    {
-        $amount = max(1, min(self::EXTERNAL_MAX_QTY, $amount));
-
-        // Same visibility rules as the store page — a hidden or disabled
-        // product cannot be bought by posting its slug directly.
-        $product = $this->externalProduct($extId);
-
-        if (! $product) {
-            return $this->fail(__('That product is no longer available.'), 404);
-        }
-
-        $coolKey = 'store:ext:cool:' . $userId . ':' . $extId;
-        if (Cache::has($coolKey)) {
-            return $this->fail(__('This item is temporarily unavailable. Please try again shortly or pick another.'), 429, 'COOLDOWN');
-        }
-
-        if ($product['stock'] < $amount) {
-            return $this->fail(__('Not enough stock. Only :n left.', ['n' => $product['stock']]), 422, 'OUT_OF_STOCK');
-        }
-
-        $unit  = (float) $product['price']['amount'];
-        $total = round($unit * $amount, 2);
-
-        if ($unit <= 0 || $total <= 0) {
-            Log::error('Store: blocked a zero/negative external price', ['ext_id' => $extId, 'unit' => $unit]);
-            return $this->fail(__('That product is temporarily unavailable.'), 422);
-        }
-
-        if ($moved = $this->priceMoved($total, $data)) {
-            return $moved;
-        }
-
-        if ($this->justBought($userId, $product['name'], $amount, $data)) {
-            return $this->askAgain();
-        }
-
-        // ── 1. Debit ─────────────────────────────────────────────────
-        $key = $data['key'];      // ties debit, refund and order together
-
-        try {
-            $balanceAfter = DB::transaction(fn () => $this->walletMove(
-                $userId, -$total, 'purchase', 'ACH' . $key, $product['name'], 0.0
-            ));
-        } catch (InsufficientFunds $e) {
-            return $this->insufficient($total, $e->balance);
-        }
-
-        // ── 2. Buy ───────────────────────────────────────────────────
-        try {
-            $result = \App\Support\ShopVia::buy($extId, $amount);
-        } catch (\Throwable $e) {
-            Log::warning('Store: external buy threw — refunding, reconcile with provider', [
-                'user_id' => $userId, 'ext_id' => $extId, 'key' => $key, 'error' => $e->getMessage(),
-            ]);
-            $result = ['ok' => false];
-        }
-
-        $accounts = array_values(array_filter((array) ($result['accounts'] ?? []), fn ($a) => trim((string) $a) !== ''));
-
-        // Paid but nothing usable came back counts as a failure too.
-        if (empty($result['ok']) || count($accounts) === 0) {
-            if (! empty($result['ok'])) {
-                Log::warning('Store: provider said ok but delivered nothing — refunding', [
-                    'user_id' => $userId, 'ext_id' => $extId, 'key' => $key,
-                    'trans_id' => $result['trans_id'] ?? null,
-                ]);
-            }
-
-            // "unavailable" is a clear no. Anything else may have gone through on their side.
-            if (empty($result['ok']) && ($result['message'] ?? '') !== 'unavailable') {
-                Log::critical('Store: no clear answer from the provider, customer refunded. Check their order list for a paid order.', [
-                    'user_id' => $userId, 'ext_id' => $extId, 'quantity' => $amount, 'key' => $key,
-                ]);
-            }
-
-            $this->refundOnce($userId, $total, 'ACR' . $key, $product['name']);
-            Cache::put($coolKey, 1, self::EXTERNAL_FAIL_COOL);
-
-            return $this->notCharged();
-        }
-
-        // Fewer accounts than paid for: give back the difference.
-        if (count($accounts) < $amount) {
-            $missing = $amount - count($accounts);
-            $back    = round($unit * $missing, 2);
-
-            try {
-                $balanceAfter = $this->refundOnce($userId, $back, 'ACP' . $key, $missing . ' × ' . $product['name']) ?? $balanceAfter;
-                $total        = round($total - $back, 2);
-                $amount       = count($accounts);
-            } catch (\Throwable $e) {
-                Log::critical('Store: could not refund missing accounts', ['user_id' => $userId, 'key' => $key, 'amount' => $back, 'error' => $e->getMessage()]);
-            }
-        }
-
-        // ── 3. Record ────────────────────────────────────────────────
-        $ref = 'AC' . $key;
-
-        try {
-            DB::transaction(function () use ($ref, $userId, $product, $amount, $unit, $total, $result, $accounts, $key) {
-                DB::table('log_orders')->insert([
-                    'reference'    => $ref,
-                    'user_id'      => $userId,
-                    'product_name' => $product['name'],
-                    'quantity'     => $amount,
-                    'unit_price'   => $unit,
-                    'total'        => $total,
-                    'currency'     => (string) $this->setting('numbers.currency.code', 'NGN'),
-                    'status'       => 'delivered',
-                    'meta'         => json_encode([
-                        's'        => 'x',
-                        'ext_id'   => $product['ext_id'],
-                        't'        => $result['trans_id'] ?? null,
-                        'accounts' => $accounts,
-                    ]),
-                    'created_at'   => now(),
-                    'updated_at'   => now(),
-                ]);
-
-                DB::table('wallet_transactions')
-                    ->where('reference', 'ACH' . $key)
-                    ->update(['note' => $product['name'] . ' · ' . $ref, 'updated_at' => now()]);
-            });
-        } catch (\Throwable $e) {
-            // The customer has paid and the provider delivered: never lose the
-            // credentials. Log them for support and still show them on screen.
-            Log::error('Store: external order failed to save — credentials in log', [
-                'user_id' => $userId, 'ref' => $ref, 'ext_id' => $extId,
-                'trans_id' => $result['trans_id'] ?? null, 'accounts' => $accounts,
-                'error' => $e->getMessage(),
-            ]);
-        }
-
-        $this->recordSpend($userId, $total);
-        Cache::forget('shopvia:products');
-
-        return $this->ok([
-            'ref'      => $ref,
-            'product'  => $product['name'],
-            'quantity' => $amount,
-            'total'    => $this->money($total),
-            'balance'  => $this->money($balanceAfter),
-            'items'    => $accounts,
-        ], 201);
-    }
-
-    /** Refunds a failed external buy. Safe to call twice — the second is a no-op. */
-    private function refundOnce(int $userId, float $total, string $reference, string $name): ?float
-    {
-        try {
-            return DB::transaction(fn () => $this->walletMove(
-                $userId, $total, 'refund', $reference, 'Refund: ' . $name
-            ));
-        } catch (QueryException $e) {
-            if ($this->isDuplicateKey($e)) {
-                Log::warning('Store: blocked a duplicate refund', ['ref' => $reference]);
-                return null;
-            }
-            throw $e;
-        }
-    }
-
     // ════════════════════════ Downloads ══════════════════════
 
     /** A signed-in customer downloading their own past order — txt or pdf. */
@@ -620,7 +423,7 @@ class LogStoreController extends Controller
             ->orderBy('id')
             ->get(['content', 'label', 'preview_url']);
 
-        // External orders have no item rows — their credentials live in meta.
+        // Older orders from the outside supplier (no longer sold) have no item rows: theirs live in meta.
         if ($items->isEmpty() && $order->meta) {
             $meta  = json_decode($order->meta, true) ?: [];
             $items = collect($meta['accounts'] ?? [])->map(fn ($a) => (object) [
@@ -680,90 +483,6 @@ class LogStoreController extends Controller
             ->first();
     }
 
-    private function isExternalSlug(string $slug): bool
-    {
-        return Str::startsWith($slug, 'x-') && strlen($slug) > 2
-            && ! DB::table('log_products')->where('slug', $slug)->exists();   // our own "x-..." products
-    }
-
-    /**
-     * The external catalog as customers may see it: enabled, in stock, not
-     * admin-hidden, priced (override wins). One definition used by the page,
-     * the detail endpoint AND the purchase — so they can never disagree.
-     */
-    private function externalCatalog(): array
-    {
-        if (! (bool) $this->setting('store.external_enabled', true)) {
-            return [];
-        }
-
-        $overrides = DB::table('external_overrides')->get()->keyBy('ext_id');
-
-        return collect(\App\Support\ShopVia::products())
-            ->filter(fn ($p) => (int) ($p['stock'] ?? 0) > 0)
-            ->reject(fn ($p) => (bool) ($overrides[$p['id']]->hidden ?? false))
-            ->map(function ($p) use ($overrides) {
-                $o = $overrides[$p['id']] ?? null;
-
-                $price = ($o && $o->price !== null)
-                    ? $this->money(round((float) $o->price, 2))
-                    : $this->externalRetail((float) $p['price']);
-
-                return ['raw' => $p, 'price' => $price];
-            })
-            ->filter(fn ($x) => $x['price']['amount'] > 0)   // never list a free item
-            ->keyBy(fn ($x) => (string) $x['raw']['id'])
-            ->all();
-    }
-
-    private function externalProducts(): array
-    {
-        return array_values(array_map(
-            fn ($x) => $this->presentExternal($this->shapeExternal($x)),
-            $this->externalCatalog()
-        ));
-    }
-
-    private function externalProduct(string $extId): ?array
-    {
-        $x = $this->externalCatalog()[$extId] ?? null;
-
-        return $x ? $this->shapeExternal($x) : null;
-    }
-
-    private function shapeExternal(array $x): array
-    {
-        $p = $x['raw'];
-
-        return [
-            'ext_id'   => (string) $p['id'],
-            'name'     => $p['name'],
-            'category' => $p['category'] ?: __('Accounts'),
-            'note'     => $p['note'] ?? null,
-            'stock'    => (int) $p['stock'],
-            'price'    => $x['price'],
-            'raw_cat'  => $p['category'] ?? null,
-        ];
-    }
-
-    /** External price → retail (FX rate + markup, admin-set). */
-    private function externalRetail(float $providerPrice): array
-    {
-        $rate  = (float) $this->setting('shopvia.rate', $this->setting('numbers.currency.usd_rate', 1600));
-        $mode  = (string) $this->setting('shopvia.markup_mode', $this->setting('numbers.markup.mode', 'percent'));
-        $value = (float) $this->setting('shopvia.markup_value', $this->setting('numbers.markup.value', 35));
-
-        // An empty or zero rate setting must not turn into a ₦0 price.
-        if ($rate <= 0) {
-            $rate = (float) ($this->setting('numbers.currency.usd_rate', 1600) ?: 1600);
-        }
-
-        $local = $providerPrice * $rate;
-        $price = $mode === 'flat' ? $local + $value : $local * (1 + $value / 100);
-
-        return $this->money(round($price, (int) $this->setting('numbers.currency.decimals')));
-    }
-
     // ═══════════════════════ Presenters ══════════════════════
 
     private function present(object $p, ?int $stock = null): array
@@ -789,30 +508,6 @@ class LogStoreController extends Controller
             'pre_order'    => false,
             'previewable'  => (bool) ($p->previewable ?? false),
             'has_previews' => (bool) ($p->has_previews ?? false),
-        ];
-    }
-
-    /** External products, shaped exactly like our own. Never reveals the provider. */
-    private function presentExternal(array $e): array
-    {
-        return [
-            'slug'         => 'x-' . $e['ext_id'],
-            'source'       => 'ext',
-            'name'         => $e['name'],
-            'category'     => $e['category'],
-            'category_id'  => 0,
-            'icon'         => \App\Support\PlatformIcon::forText($e['name'], $e['raw_cat']),
-            'image'        => null,
-            'country'      => null,
-            'flag'         => null,
-            'description'  => $e['note'],
-            'instructions' => null,
-            'price'        => $e['price'],
-            'max'          => min(self::EXTERNAL_MAX_QTY, $e['stock']),
-            'stock'        => $e['stock'],
-            'pre_order'    => false,
-            'previewable'  => false,
-            'has_previews' => false,
         ];
     }
 
@@ -862,11 +557,6 @@ class LogStoreController extends Controller
         DB::table('users')->where('id', $userId)->update(['wallet_balance' => $after]);
 
         return $after;
-    }
-
-    private function isDuplicateKey(QueryException $e): bool
-    {
-        return (int) ($e->errorInfo[1] ?? 0) === 1062;
     }
 
     // ═════════════════════ Shared readers ════════════════════
