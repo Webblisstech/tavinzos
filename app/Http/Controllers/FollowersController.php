@@ -191,16 +191,15 @@ class FollowersController extends Controller
         }
 
         $list = array_filter(GrowApi::services(), fn ($s) => ($words ? $this->matches($s, $words) : $s['cat_code'] === $cat)
-            && (! $refill || $this->hasRefill($s['name'])));
+            && (! $refill || $this->hasRefill($s)));
 
         // In a search, the platform the customer is on comes first.
         usort($list, fn ($a, $b) => [$a['platform'] !== $platform, $a['rate']] <=> [$b['platform'] !== $platform, $b['rate']]);
 
         return ['total' => count($list), 'services' => array_map(fn ($s) => [
             'code' => $s['code'], 'name' => $s['name'], 'platform' => $s['platform'], 'goal' => $s['goal'], 'cat' => $s['cat_code'],
-            'min' => $s['min'], 'max' => $s['max'], 'micro' => GrowShop::micro($s, $rate), 'refill' => $this->hasRefill($s['name']),
-            'desc' => $s['desc'], 'time' => $s['time'],
-        ], array_slice($list, 0, $words ? 60 : 200))];
+            'min' => $s['min'], 'max' => $s['max'], 'micro' => GrowShop::micro($s, $rate), 'refill' => $this->hasRefill($s),
+        ] + GrowApi::about($s), array_slice($list, 0, $words ? 60 : 200))];
     }
 
     /** Every word must start a word in the name, the category, the platform or the goal: "tik lik" finds TikTok Likes. */
@@ -219,9 +218,14 @@ class FollowersController extends Controller
         return true;
     }
 
-    private function hasRefill(string $name): bool
+    /** A clear "no refill" in the name wins. Otherwise the name or the provider's own yes/no decides. */
+    private function hasRefill(array $s): bool
     {
-        return (bool) preg_match('/refill/i', $name) && ! preg_match('/\b(no|non|not|without|0)\b[\s\-:]*refill|refill\s*[:\-]?\s*(no\b|❌)/iu', $name);
+        if (preg_match('/\b(no|non|not|without|0)\b[\s\-:]*refill|refill\s*[:\-]?\s*(no\b|❌)/iu', $s['name'])) {
+            return false;
+        }
+
+        return ! empty($s['refill']) || preg_match('/refill/i', $s['name']);
     }
 
     /** A full link on the right website. For followers, "@name" works too on some platforms. */
