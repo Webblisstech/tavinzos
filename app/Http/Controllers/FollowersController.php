@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Exceptions\InsufficientFunds;
 use App\Support\GrowApi;
+use App\Support\GrowCheck;
 use App\Support\GrowShop;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -37,6 +38,23 @@ class FollowersController extends Controller
         ]]);
     }
 
+    /** Shown under the link box before paying. It helps the customer; it never blocks an order. */
+    public function check(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'platform' => ['required', 'string', 'in:' . implode(',', array_keys(GrowApi::PLATFORMS))],
+            'goal'     => ['required', 'string', 'in:' . implode(',', array_keys(GrowApi::GOALS))],
+            'link'     => ['required', 'string', 'max:300'],
+        ]);
+
+        $link = $this->link($data['link'], $data['platform'], $data['goal']);
+        if (! $link) {
+            return $this->fail($this->badLink($data['platform'], $data['goal']), 'BAD_LINK');
+        }
+
+        return response()->json(['success' => true, 'data' => ['link' => $link] + GrowCheck::look($data['platform'], $data['goal'], $link)]);
+    }
+
     public function purchase(Request $request): JsonResponse
     {
         $data = $request->validate([
@@ -68,7 +86,7 @@ class FollowersController extends Controller
 
             $link = $this->link($data['link'], $service['platform'], $service['goal']);
             if (! $link) {
-                return $this->fail(__('Paste a full :name link.', ['name' => GrowApi::PLATFORMS[$service['platform']][0]]), 'BAD_LINK');
+                return $this->fail($this->badLink($service['platform'], $service['goal']), 'BAD_LINK');
             }
 
             $quantity = (int) $data['quantity'];
@@ -185,11 +203,33 @@ class FollowersController extends Controller
 
         foreach (GrowApi::PLATFORMS[$platform][2] as $allowed) {
             if ($host === $allowed || str_ends_with($host, '.' . $allowed)) {
-                return $value;
+                return $goal === 'followers' && $platform === 'instagram' ? $this->instagramProfile($value, $path) : $value;
             }
         }
 
         return null;
+    }
+
+    /** Followers go to a profile, not a post. Also drops the "?igsh=..." that the app adds when sharing. */
+    private function instagramProfile(string $value, string $path): ?string
+    {
+        $first = explode('/', $path)[0];
+
+        return match (true) {
+            strtolower($first) === 'share'                                                                          => $value,
+            in_array(strtolower($first), ['p', 'reel', 'reels', 'tv', 'stories', 'explore', 'accounts', 'direct'], true) => null,
+            (bool) preg_match('/^[A-Za-z0-9._]{1,30}$/', $first)                                                    => 'https://www.instagram.com/' . $first,
+            default                                                                                                 => null,
+        };
+    }
+
+    private function badLink(string $platform, string $goal): string
+    {
+        $name = GrowApi::PLATFORMS[$platform][0];
+
+        return $platform === 'instagram' && $goal === 'followers'
+            ? __('Paste the Instagram profile link or @username, not a post.')
+            : __('Paste a full :name link.', ['name' => $name]);
     }
 
     private function answer(int $userId, object $order): JsonResponse

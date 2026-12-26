@@ -86,6 +86,22 @@
     .gr-worth { flex-shrink:0; padding-right:9px; font-size:13px; font-weight:700; color:var(--mint); }
     .gr-hint { margin-top:7px !important; font-size:11.5px; line-height:1.45; color:var(--muted); }
     .gr-bad { margin-top:7px !important; font-size:12px; font-weight:600; line-height:1.4; color:var(--accent); }
+    /* Is this account real? */
+    .gr-seen { display:flex; align-items:center; gap:10px; margin-top:8px; padding:9px 8px 9px 12px; border:1.5px solid var(--line); border-radius:14px; background:var(--surface); animation:gr-in .3s var(--ease) both; }
+    .gr-seen[hidden] { display:none; }
+    .gr-seen::before { content:""; width:9px; height:9px; flex-shrink:0; border-radius:50%; background:var(--muted); }
+    .gr-seen[data-s="found"] { border-color:var(--mint); background:linear-gradient(var(--mint-t), var(--mint-t)), var(--surface); }
+    .gr-seen[data-s="found"]::before { background:var(--mint); }
+    .gr-seen[data-s="unsure"]::before { background:#e79a1f; }
+    .gr-seen[data-s="wait"]::before { animation:gr-blink .8s ease-in-out infinite alternate !important; }
+    .gr-seen span { flex:1; min-width:0; }
+    .gr-seen b { display:block; overflow:hidden; font-size:12.5px; font-weight:700; line-height:1.4; color:var(--ink); text-overflow:ellipsis; white-space:nowrap; }
+    .gr-seen small { display:block; font-size:11.5px; line-height:1.4; color:var(--muted); }
+    .gr .gr-seen a { flex-shrink:0; display:grid; place-items:center; height:36px; padding:0 13px; border-radius:11px; background:var(--bg); color:var(--ink); font-size:12px; font-weight:700; text-decoration:none; }
+    .gr .gr-seen a[hidden] { display:none; }
+    @keyframes gr-blink { to { opacity:.25; } }
+    @keyframes gr-in { from { opacity:0; transform:translateY(-4px); } }
+
     /* Quick amounts */
     .gr-quick { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:7px; margin-top:8px; }
     .gr-quick button { min-width:0; height:40px; padding:0 4px; border:1.5px solid var(--line); border-radius:12px; background:var(--surface); color:var(--ink); font-size:12.5px; font-weight:700; cursor:pointer; transition:border-color .2s, background .2s, transform .15s; }
@@ -206,6 +222,10 @@
                     <button type="button" class="gr-paste" id="gr-paste" hidden>{{ __('Paste') }}</button>
                 </div>
                 <p class="gr-bad" id="gr-bad" role="alert" hidden></p>
+                <div class="gr-seen" id="gr-seen" aria-live="polite" hidden>
+                    <span><b id="gr-seen-name"></b><small id="gr-seen-sub"></small></span>
+                    <a id="gr-seen-open" target="_blank" rel="noopener noreferrer nofollow">{{ __('Open') }}</a>
+                </div>
                 <p class="gr-hint" id="gr-hint"></p>
             </div>
 
@@ -268,7 +288,7 @@
 @php
     $grData = [
         'menu' => $menu, 'balance' => $balance, 'symbol' => $symbol,
-        'urls' => ['services' => route('followers.services'), 'buy' => route('followers.purchase'), 'status' => url('/followers/orders')],
+        'urls' => ['services' => route('followers.services'), 'buy' => route('followers.purchase'), 'check' => route('followers.check'), 'status' => url('/followers/orders')],
         't' => [
             'goal' => ['followers' => __('Followers'), 'likes' => __('Likes'), 'views' => __('Views'), 'shares' => __('Shares')],
             'subs' => __('Subscribers'), 'members' => __('Members'),
@@ -277,6 +297,9 @@
             'pickPack' => __('Choose a package'), 'pickQty' => __('Type how many'), 'outOf' => __('This package allows :min to :max'),
             'hintPage' => __('Link to the page or channel. It must be public.'), 'hintPost' => __('Link to the post or video. It must be public.'),
             'badLink' => __('Paste a full :name link.'),
+            'seenWait' => __('Checking…'), 'seenOk' => __('Found on :name'), 'seenFans' => __(':n followers'),
+            'seenUnsure' => __('We could not confirm this one. Open it and check the spelling.'), 'seenOpen' => __('Open it to make sure it is the right one.'),
+            'confirmUnsure' => __('We could not confirm this link. Pay only if you opened it and it is right.'),
             'confirm' => __('Check before you pay'), 'confirmText' => __('Keep the account public until it is done, and do not change the username or link.'),
             'pay' => __('Pay :p'), 'edit' => __('Go back'), 'busy' => __('Sending your order'), 'busyText' => __('Please keep this page open.'),
             'sent' => __('Order received'), 'sentText' => __('It is in progress. Speed depends on the package, and you can follow it under Your orders.'),
@@ -349,6 +372,35 @@
     function badLink(msg) { linkError(msg); void box.offsetWidth; box.classList.add('is-bad'); link.focus({ preventScroll: true }); box.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
     function say(msg, isBad) { $('gr-note').textContent = msg || ''; $('gr-note').classList.toggle('is-bad', !!isBad); }
 
+    /* Is it real? Looks it up after typing stops, and never blocks paying. */
+    var asking = false, seen = null, looks = 0, timer = null, known = {};
+    function drawSeen(state, d) {
+        var card = $('gr-seen'), a = $('gr-seen-open');
+        seen = state === 'found' || state === 'unsure' || state === 'open' ? state : null;
+        card.hidden = !state; card.dataset.s = state || ''; hint.hidden = !!state || !bad.hidden;
+        if (dlg.open && asking) $('grd-text').textContent = seen === 'unsure' ? t.confirmUnsure : t.confirmText;   // the answer came while they were reading
+        if (!state) return;
+        var short = d.link.replace(/^https?:\/\/(www\.)?/i, '');
+        $('gr-seen-name').textContent = d.name || short;
+        $('gr-seen-sub').textContent = state === 'wait' ? t.seenWait : state === 'unsure' ? t.seenUnsure : state === 'open' ? t.seenOpen
+            : (d.name ? short + ' · ' : '') + (d.followers !== null ? fill(t.seenFans, { n: num(d.followers) }) : fill(t.seenOk, { name: plat.label }));
+        a.hidden = state === 'wait'; if (state !== 'wait') a.href = d.link;
+    }
+    function lookUp() {
+        clearTimeout(timer);
+        var v = goodLink(), mine = ++looks;
+        if (!v) return drawSeen(null);
+        var key = plat.key + '|' + goal + '|' + v;
+        if (known[key]) return drawSeen(known[key].state, known[key]);
+        drawSeen('wait', { link: v, name: null });
+        call(cfg.urls.check + '?' + new URLSearchParams({ platform: plat.key, goal: goal, link: v })).then(function (r) {
+            if (mine !== looks) return;   // the link was changed meanwhile
+            if (r.ok) { known[key] = r.json.data; drawSeen(r.json.data.state, r.json.data); return; }
+            drawSeen(null);
+            if (r.json.code === 'BAD_LINK') { linkError(r.json.message); box.classList.add('is-bad'); }
+        }).catch(function () { if (mine === looks) drawSeen(null); });
+    }
+
     // A quick check here; the server checks again.
     function goodLink() {
         var v = link.value.trim();
@@ -397,7 +449,7 @@
         $('gr-goals').querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.goal === g ? 'true' : 'false'); });
         hint.textContent = g === 'followers' ? t.hintPage : t.hintPost;
         link.placeholder = plat.hosts[0] + '/…';
-        linkError(''); load();
+        linkError(''); lookUp(); load();
     }
     function setPlat(key) {
         plat = cfg.menu.filter(function (p) { return p.key === key; })[0];
@@ -430,8 +482,8 @@
     document.querySelectorAll('[data-plat]').forEach(function (b) { b.addEventListener('click', function () { if (plat.key !== b.dataset.plat) setPlat(b.dataset.plat); }); });
     $('gr-more').addEventListener('click', function () { shown += 12; drawList(); });
     input.addEventListener('input', function () { input.value = input.value.replace(/\D/g, ''); qty = input.value ? Number(input.value) : null; draw(); });
-    link.addEventListener('input', function () { linkError(''); $('gr-paste').hidden = !canPaste || !!link.value; });
-    link.addEventListener('blur', function () { if (link.value.trim() && !goodLink()) { linkError(fill(t.badLink, { name: plat.label })); box.classList.add('is-bad'); } });
+    link.addEventListener('input', function () { linkError(''); ++looks; drawSeen(null); clearTimeout(timer); timer = setTimeout(lookUp, 900); $('gr-paste').hidden = !canPaste || !!link.value; });
+    link.addEventListener('blur', function () { if (link.value.trim() && !goodLink()) { linkError(fill(t.badLink, { name: plat.label })); box.classList.add('is-bad'); } else if ($('gr-seen').hidden && bad.hidden) { clearTimeout(timer); timer = setTimeout(lookUp, 300); } });   // the wait keeps Continue still while it is being tapped
     var canPaste = !!(navigator.clipboard && navigator.clipboard.readText);
     $('gr-paste').hidden = !canPaste;
     $('gr-paste').addEventListener('click', function () {
@@ -468,12 +520,13 @@
         order.id = unsure && unsure.service === order.service && unsure.quantity === qty && unsure.link === to ? unsure.id : id();
         finished = false;
         $('grd-item').textContent = plat.label + ' · ' + order.name; $('grd-to').textContent = to; $('grd-total').textContent = cash(total);
-        show({ icon: 'gr-i-' + goal, title: t.confirm, text: t.confirmText, list: true, go: fill(t.pay, { p: cash(total) }), onGo: pay, alt: t.edit });
+        show({ icon: 'gr-i-' + goal, title: t.confirm, text: seen === 'unsure' ? t.confirmUnsure : t.confirmText, list: true, go: fill(t.pay, { p: cash(total) }), onGo: pay, alt: t.edit });
+        asking = true;
         dlg.showModal();
     });
     function pay() {
         if (busy) return;
-        busy = true;
+        busy = true; asking = false;
         show({ spin: true, title: t.busy, text: t.busyText });
         call(cfg.urls.buy, { service: order.service, quantity: order.quantity, link: order.link, expected: order.expected, request_id: order.id }).then(function (r) {
             busy = false;
@@ -498,7 +551,7 @@
     }
     dlg.addEventListener('cancel', function (e) { if (busy) e.preventDefault(); });
     dlg.addEventListener('click', function (e) { if (e.target === dlg && !busy && !finished) dlg.close(); });
-    dlg.addEventListener('close', function () { if (finished) window.location.reload(); });   // show the order in the list
+    dlg.addEventListener('close', function () { asking = false; if (finished) window.location.reload(); });   // show the order in the list
 })();
 </script>
 @endverbatim

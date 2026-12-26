@@ -99,6 +99,8 @@ class AdminSettingsController extends Controller
         'followers.markup_mode'      => ['string', 'Followers', 'Profit type', 'percent: added to the cost. flat: the same naira amount on every order.', 'select:percent,flat'],
         'followers.markup_value'     => ['float',  'Followers', 'Profit value', 'e.g. 35 for 35 percent, or 500 for ₦500 flat. Change this too when you change the type.', 'number'],
         'followers.rate'             => ['float',  'Followers', 'Exchange rate', '0 = automatic: naira stays as it is, dollars use the main USD rate. For any other currency, type how many naira one unit is worth.', 'number'],
+        'followers.ig_user_id'       => ['string', 'Followers', 'Instagram account ID', 'Optional, to check that an Instagram account is real. The number of your own business account, not the username.', 'text'],
+        'followers.ig_token'         => ['secret', 'Followers', 'Instagram access token', 'Optional. From your own Meta developer app. Never shown to customers.', 'secret'],
 
         // ── Announcement popup ────────────────────────────────────────
         'popup.enabled'              => ['bool',   'Popup', 'Show popup', 'Display an announcement popup to users.', 'toggle'],
@@ -232,6 +234,7 @@ class AdminSettingsController extends Controller
         Cache::forget('grow:services');
         Cache::forget('grow:currency');
         Cache::forget('grow:down');
+        Cache::forget('grow:igdown');
 
         return back()->with('status', __('Settings saved.'));
     }
