@@ -20,6 +20,7 @@ class DashboardController extends Controller
         'telegram_orders' => ['total', ['delivered', 'partial'], 'refunded'],
         'follower_orders' => ['total', ['delivered', 'partial'], 'refunded'],
         'play_orders'     => ['total', ['done'], null],
+        'proxy_orders'    => ['total', ['done'], null],
     ];
 
     public function __invoke(Request $request)
@@ -247,6 +248,8 @@ class DashboardController extends Controller
         $add('telegram_orders', 'product_name', fn ($r) => str_contains((string) $r->product_name, 'Premium') ? 'Telegram Premium' : 'Telegram Stars', 'total - COALESCE(refunded, 0)', ['product_name']);
         $add('play_orders', 'tool', fn ($r) => $this->tool((string) $r->tool), 'total', ['tool']);
 
+        $add('proxy_orders', 'user_id', fn () => __('Proxies'), 'total', ['user_id']);
+
         return $all->groupBy('service')
             ->map(fn ($rows, $service) => [
                 'service' => (string) $service,
@@ -288,6 +291,10 @@ class DashboardController extends Controller
         ]);
         $add('play_orders', ['tool'], fn ($o) => [
             'tab' => 'playground', 'title' => $this->tool((string) $o->tool), 'sub' => __('Playground'), 'logo' => null, 'icon' => 'spark',
+        ]);
+
+        $add('proxy_orders', ['label', 'plan', 'quantity'], fn ($o) => [
+            'tab' => 'proxies', 'title' => ((int) $o->quantity > 1 ? $o->quantity . ' × ' : '') . $o->label, 'sub' => $o->plan, 'logo' => null, 'icon' => 'server',
         ]);
 
         return $rows->sortByDesc('at')->take(5)->values();

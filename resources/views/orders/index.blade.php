@@ -11,8 +11,8 @@
     $down = $line('<path d="m6 9 6 6 6-6"/>', 16);
     $copy = $line('<rect x="9" y="9" width="11" height="11" rx="2.500"/><path d="M5 15h-.500A1.500 1.500 0 0 1 3 13.500v-9A1.500 1.500 0 0 1 4.500 3h9A1.500 1.500 0 0 1 15 4.500V5"/>', 15);
 
-    $kinds = ['all' => __('All'), 'numbers' => __('Numbers'), 'accounts' => __('Accounts'), 'telegram' => __('Telegram'), 'followers' => __('Followers'), 'playground' => __('Playground')];
-    $pages = ['numbers' => 'numbers.index', 'accounts' => 'logs.index', 'telegram' => 'telegram.index', 'followers' => 'followers.index', 'playground' => 'playground.index'];
+    $kinds = ['all' => __('All'), 'numbers' => __('Numbers'), 'accounts' => __('Accounts'), 'telegram' => __('Telegram'), 'followers' => __('Followers'), 'playground' => __('Playground'), 'proxies' => __('Proxies')];
+    $pages = ['numbers' => 'numbers.index', 'accounts' => 'logs.index', 'telegram' => 'telegram.index', 'followers' => 'followers.index', 'playground' => 'playground.index', 'proxies' => 'proxies.index'];
     $pages = array_map(fn ($r) => route($r), array_filter($pages, fn ($r) => \Illuminate\Support\Facades\Route::has($r)));
 
     $icons = [
@@ -20,6 +20,7 @@
         'image'      => '<rect x="3" y="4.500" width="18" height="15" rx="3.500"/><circle cx="8.500" cy="9.800" r="1.500"/><path d="m4 17 4.800-4.300 3.200 2.800 3.500-3.500 4.700 4.500"/>',
         'video'      => '<rect x="3" y="6" width="12.500" height="12" rx="3"/><path d="m15.500 10.500 5.500-3v9l-5.500-3z"/>',
         'background' => '<circle cx="6" cy="6.500" r="2.800"/><circle cx="6" cy="17.500" r="2.800"/><path d="M20 5 8.300 15.900M20 19 8.300 8.100"/>',
+        'server'     => '<rect x="3.500" y="4" width="17" height="7" rx="2.500"/><rect x="3.500" y="13" width="17" height="7" rx="2.500"/><path d="M7.500 7.500h.1M7.500 16.500h.1"/>',
         'voice'      => '<path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10.500v3"/>',
     ];
 @endphp
@@ -205,8 +206,8 @@
     const orders = cfg.orders || [];
     const STATUS = { all: 'Any status', active: 'In progress', done: 'Completed', closed: 'Cancelled or refunded' };
     const DATES  = { all: 'Any time', today: 'Today', '7': 'Last 7 days', '30': 'Last 30 days' };
-    const EMPTY  = { all: ['No orders yet', 'What you buy will show up here.', 'numbers', 'Buy a number'], numbers: ['No numbers yet', 'Buy a number and it will show up here.', 'numbers', 'Buy a number'], accounts: ['No accounts yet', 'What you buy will show up here.', 'accounts', 'Open store'], telegram: ['Nothing here yet', 'Your Telegram orders will show up here.', 'telegram', 'Open Telegram'], followers: ['Nothing here yet', 'Your followers orders will show up here.', 'followers', 'Grow an account'], playground: ['Nothing here yet', 'What you make will show up here.', 'playground', 'Open Playground'] };
-    const AGAIN  = { numbers: 'Buy another number', telegram: 'Open Telegram', followers: 'Open followers', playground: 'Open Playground' };
+    const EMPTY  = { all: ['No orders yet', 'What you buy will show up here.', 'numbers', 'Buy a number'], numbers: ['No numbers yet', 'Buy a number and it will show up here.', 'numbers', 'Buy a number'], accounts: ['No accounts yet', 'What you buy will show up here.', 'accounts', 'Open store'], telegram: ['Nothing here yet', 'Your Telegram orders will show up here.', 'telegram', 'Open Telegram'], followers: ['Nothing here yet', 'Your followers orders will show up here.', 'followers', 'Grow an account'], playground: ['Nothing here yet', 'What you make will show up here.', 'playground', 'Open Playground'], proxies: ['No proxies yet', 'The proxies you buy will show up here.', 'proxies', 'Buy a proxy'] };
+    const AGAIN  = { numbers: 'Buy another number', telegram: 'Open Telegram', followers: 'Open followers', playground: 'Open Playground', proxies: 'Open my proxies' };
     let kind = cfg.tab, status = 'all', range = 'all', from = '', to = '', limit = STEP;
 
     function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
@@ -395,7 +396,7 @@
         dl.append(line('Status', pill(o)));
         if (o.number) dl.append(line('Number', o.number, true));
         if (o.kind === 'numbers' && o.country) dl.append(line('Country', o.country));
-        if (o.kind !== 'numbers' && o.sub) dl.append(line({ followers: 'Link', telegram: 'Sent to', accounts: 'Quantity', playground: 'Details' }[o.kind], o.sub));
+        if (o.kind !== 'numbers' && o.sub) dl.append(line({ followers: 'Link', telegram: 'Sent to', accounts: 'Quantity', playground: 'Details', proxies: 'Plan' }[o.kind], o.sub));
         if (o.far && o.far.start === null && o.bucket === 'active') dl.append(line('Started at', 'Not sent yet'));
         dl.append(line('Paid', o.amount));
         if (o.returned) dl.append(line('Returned', o.returned));

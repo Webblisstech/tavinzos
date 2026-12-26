@@ -23,6 +23,7 @@
         'phone' => '<rect x="6.500" y="2.500" width="11" height="19" rx="3"/><path d="M10.500 18h3"/>',
         'bag'   => '<path d="M6.500 8h11l1.200 10.400A2.300 2.300 0 0 1 16.400 21H7.600a2.300 2.300 0 0 1-2.300-2.600z"/><path d="M9 10.500V7a3 3 0 0 1 6 0v3.500"/>',
         'box'   => '<path d="m12 3 8 4.500v9L12 21l-8-4.500v-9z"/><path d="m4 7.500 8 4.500 8-4.500M12 12v9"/>',
+        'server' => '<rect x="3.500" y="4" width="17" height="7" rx="2.500"/><rect x="3.500" y="13" width="17" height="7" rx="2.500"/><path d="M7.500 7.500h.1M7.500 16.500h.1"/>',
         'spark' => '<path d="M12 4c.900 5 3 7.100 8 8-5 .900-7.100 3-8 8-.900-5-3-7.100-8-8 5-.900 7.100-3 8-8z"/>',
     ];
     $recentOrders = collect($recentOrders ?? []);
@@ -80,6 +81,10 @@
     // Shown only when the Playground is live and the video tool is switched on in admin.
     $canAnimate = Route::has('playground.index')
         && rescue(fn () => (string) \Illuminate\Support\Facades\DB::table('settings')->where('key', 'playground.model_video')->value('value'), '') !== '';
+
+    // The same for proxies: shown once the page exists and your key is saved.
+    $canProxy = Route::has('proxies.index')
+        && rescue(fn () => (string) \Illuminate\Support\Facades\DB::table('settings')->where('key', 'proxies.api_key')->value('value'), '') !== '';
 
     $arrow = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>';
 @endphp
@@ -228,7 +233,9 @@
     @keyframes dash-x     { from { transform:scaleX(0); } }
     @keyframes dash-y     { from { transform:scaleY(0); } }
     @keyframes dash-blink { 50% { opacity:.25; } }
-    /* Image to video */
+    /* Image to video, Proxies */
+    .dash-promo { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap:10px; }
+    .dash-vid-ico.is-still::after { display:none; }
     .dash a.dash-vid { display:flex; align-items:center; gap:12px; min-width:0; padding:12px 14px 12px 12px; border-radius:20px; background:var(--peach, #fae8e0); color:var(--brown, #5b1e0b); text-decoration:none; transition:transform .2s var(--d-ease); }
     .dash a.dash-vid:active { transform:scale(.985); }
     .dash-vid-ico { position:relative; display:grid; place-items:center; width:46px; height:46px; flex-shrink:0; border-radius:15px; background:var(--d-red); color:#fff; }
@@ -305,13 +312,22 @@
         </div>
     </section>
 
-    @if ($canAnimate)
-        <section style="--o:1">
+    @if ($canAnimate || $canProxy)
+        <section class="dash-promo" style="--o:1">
+            @if ($canAnimate)
             <a href="{{ route('playground.index', ['tool' => 'video']) }}" class="dash-vid">
                 <span class="dash-vid-ico"><svg viewBox="0 0 24 24" width="22" height="22" style="display:block;width:22px !important;height:22px !important;max-width:none !important" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="12.500" height="12" rx="3"/><path d="m15.500 10.500 5.500-3v9l-5.500-3z"/></svg></span>
                 <span class="dash-vid-text"><b>{{ __('Image to video') }}</b><small>{{ __('Make a picture, then watch it move') }}</small></span>
                 <span class="dash-vid-go">{{ __('Try it') }}</span>
             </a>
+            @endif
+            @if ($canProxy)
+            <a href="{{ route('proxies.index') }}" class="dash-vid">
+                <span class="dash-vid-ico is-still"><svg viewBox="0 0 24 24" width="22" height="22" style="display:block;width:22px !important;height:22px !important;max-width:none !important" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $rowIcons['server'] !!}</svg></span>
+                <span class="dash-vid-text"><b>{{ __('Proxies') }}</b><small>{{ __('Ready to use as soon as you pay') }}</small></span>
+                <span class="dash-vid-go">{{ __('Open') }}</span>
+            </a>
+            @endif
         </section>
     @endif
 

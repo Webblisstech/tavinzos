@@ -121,7 +121,17 @@ class AdminSettingsController extends Controller
         'playground.cost_voice'      => ['float',  'Playground', 'Voice cost (USD)', 'What the provider charges you for 1,000 letters.', 'number'],
         'playground.model_voice_hd'  => ['string', 'Playground', 'Natural voice model', 'Used when the customer picks Natural. Blank hides the choice.', 'text'],
         'playground.cost_voice_hd'   => ['float',  'Playground', 'Natural voice cost (USD)', 'What the provider charges you for 1,000 letters.', 'number'],
+        'playground.model_video'     => ['string', 'Playground', 'Video model', 'Picture to video. Leave blank to hide this tool.', 'text'],
+        'playground.cost_video'      => ['float',  'Playground', 'Video cost (USD)', 'What the provider charges you for one video.', 'number'],
         'playground.file_hosts'      => ['string', 'Playground', 'File address', 'Where the provider keeps finished files. Finished work is only downloaded from here.', 'text'],
+
+        // ── Proxies ───────────────────────────────────────────────────
+        'proxies.enabled'            => ['bool',   'Proxies', 'Proxies open', 'Turn off to stop new orders. Customers can still open the ones they bought.', 'toggle'],
+        'proxies.api_base'           => ['string', 'Proxies', 'API URL', 'The provider address. Must start with https://', 'text'],
+        'proxies.api_key'            => ['secret', 'Proxies', 'API key', 'The token from your partner page. Never shown to customers.', 'secret'],
+        'proxies.markup_mode'        => ['string', 'Proxies', 'Profit type', 'percent: added to the cost. flat: the same naira amount on each proxy.', 'select:percent,flat'],
+        'proxies.markup_value'       => ['float',  'Proxies', 'Profit value', 'e.g. 30 for 30 percent, or 500 for ₦500 on each proxy. Change this too when you change the type.', 'number'],
+        'proxies.hide_words'         => ['string', 'Proxies', 'Names to hide', 'Company names to take out of the product names, with commas between them.', 'textarea'],
 
         // ── Announcement popup ────────────────────────────────────────
         'popup.enabled'              => ['bool',   'Popup', 'Show popup', 'Display an announcement popup to users.', 'toggle'],
@@ -339,6 +349,7 @@ class AdminSettingsController extends Controller
             'telegram.markup_mode'  => TelegramShop::markupMode(),
             'telegram.markup_value' => (string) TelegramShop::markupValue(),
             'followers.enabled'      => GrowApi::enabled() ? '1' : '0',
+            'proxies.enabled'         => '1',
             'playground.enabled'      => PlayApi::enabled() ? '1' : '0',
             'playground.markup_mode'  => PlayShop::markupMode(),
             'playground.markup_value' => (string) PlayShop::markupValue(),

@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
  */
 class OrderController extends Controller
 {
-    private const KINDS = ['numbers', 'accounts', 'telegram', 'followers', 'playground'];
+    private const KINDS = ['numbers', 'accounts', 'telegram', 'followers', 'playground', 'proxies'];
 
     /** How many of each kind the page loads. */
     private const LIMIT = 200;
@@ -29,6 +29,7 @@ class OrderController extends Controller
             ->concat($this->optional(fn () => $this->telegram($userId)))
             ->concat($this->optional(fn () => $this->followers($userId)))
             ->concat($this->optional(fn () => $this->playground($userId)))
+            ->concat($this->optional(fn () => $this->proxies($userId)))
             ->sortByDesc('at')
             ->map(fn (array $o) => $this->dated($o))
             ->values();
@@ -120,6 +121,22 @@ class OrderController extends Controller
                 'at'       => $o->created_at,
             ] + $this->state($o->status);
         });
+    }
+
+    /** Proxies. The proxies themselves are shown only on their own page. */
+    private function proxies(int $userId)
+    {
+        return $this->mine('proxy_orders', $userId)->map(fn ($o) => [
+            'kind'     => 'proxies',
+            'ref'      => $o->reference,
+            'title'    => ((int) $o->quantity > 1 ? $o->quantity . ' × ' : '') . $o->label,
+            'sub'      => $o->plan,
+            'tool'     => 'server',
+            'flag'     => $o->country,
+            'amount'   => $this->money((float) $o->total)['formatted'],
+            'returned' => $o->status === 'refunded' ? $this->money((float) $o->total)['formatted'] : null,
+            'at'       => $o->created_at,
+        ] + $this->state((string) $o->status));
     }
 
     private function mine(string $table, int $userId)

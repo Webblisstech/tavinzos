@@ -120,6 +120,7 @@ class TransactionController extends Controller
             'telegram_orders' => ['total', ['delivered', 'partial'], 'refunded'],
             'follower_orders' => ['total', ['delivered', 'partial'], 'refunded'],
             'play_orders'     => ['total', ['done'], null],
+            'proxy_orders'    => ['total', ['done'], null],
         ];
 
         $sum = 0.0;
