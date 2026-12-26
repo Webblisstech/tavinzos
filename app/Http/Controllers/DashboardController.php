@@ -7,49 +7,31 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Everything on the dashboard comes from verifications and
- * wallet_transactions. Nothing is estimated and nothing is hardcoded — if a
- * figure has no data behind it yet, the view shows an empty state rather than
- * a plausible-looking number.
+ * Everything on the dashboard is counted from the customer's real orders and
+ * wallet. Nothing is estimated: if a figure has no data behind it yet, the view
+ * shows an empty state rather than a plausible-looking number.
  */
 class DashboardController extends Controller
 {
+    /** Every shop: money column, statuses that count as received, refund column. */
+    private const SHOPS = [
+        'verifications'   => ['price', ['completed'], null],
+        'log_orders'      => ['total', ['delivered'], null],
+        'telegram_orders' => ['total', ['delivered', 'partial'], 'refunded'],
+        'follower_orders' => ['total', ['delivered', 'partial'], 'refunded'],
+        'play_orders'     => ['total', ['done'], null],
+    ];
+
     public function __invoke(Request $request)
     {
         $userId = $request->user()->id;
         $weekAgo = now()->subDays(7);
         $dayAgo  = now()->subDay();
 
-        // ── One pass for the week's totals ───────────────────────────
-        // "Spend" counts only value the customer actually received: numbers
-        // that delivered a code (status 'completed'), plus delivered account
-        // purchases. Cancelled/refunded numbers and pending orders don't count.
-        $numberSpend = DB::table('verifications')
-            ->where('user_id', $userId)
-            ->where('created_at', '>=', $weekAgo)
-            ->where('status', 'completed')
-            ->sum('price');
-
-        $numberOrders = DB::table('verifications')
-            ->where('user_id', $userId)
-            ->where('created_at', '>=', $weekAgo)
-            ->where('status', 'completed')
-            ->count();
-
-        $logSpend = DB::table('log_orders')
-            ->where('user_id', $userId)
-            ->where('created_at', '>=', $weekAgo)
-            ->where('status', 'delivered')
-            ->sum('total');
-
-        $logOrders = DB::table('log_orders')
-            ->where('user_id', $userId)
-            ->where('created_at', '>=', $weekAgo)
-            ->where('status', 'delivered')
-            ->count();
-
-        $spend  = (float) $numberSpend + (float) $logSpend;
-        $orders = (int) $numberOrders + (int) $logOrders;
+        // ── The week's totals, from every shop ───────────────────────
+        // "Spend" counts only value the customer actually received. Cancelled,
+        // refunded and unfinished orders don't count, and part refunds come off.
+        [$spend, $orders] = $this->week($userId, $weekAgo);
 
         // ── Delivery in the last 24h ─────────────────────────────────
         $day = DB::table('verifications')
@@ -70,7 +52,7 @@ class DashboardController extends Controller
             ->count();
 
         // Account (log) purchases this week, if that feature is migrated.
-        $accountsBought = DB::getSchemaBuilder()->hasTable('log_orders')
+        $accountsBought = $this->has('log_orders')
             ? (int) DB::table('log_orders')
                 ->where('user_id', $userId)
                 ->where('created_at', '>=', $weekAgo)
@@ -90,7 +72,7 @@ class DashboardController extends Controller
             ->sum('amount');
 
         return view('dashboard', [
-            'banners'  => DB::getSchemaBuilder()->hasTable('banners')
+            'banners'  => $this->has('banners')
                 ? DB::table('banners')->where('active', true)->orderBy('sort')->orderByDesc('id')->get()
                 : collect(),
             'balance'  => $this->money((float) $request->user()->wallet_balance),
@@ -111,59 +93,89 @@ class DashboardController extends Controller
             'live'     => $this->live($userId),
             'top'      => $this->topServices($userId, $weekAgo),
             'ledger'   => $this->ledger($userId),
+            'recentOrders' => $this->recentOrders($userId),
             'name'     => $request->user()->name,
             'rank'     => $this->rank($userId),
         ]);
     }
 
+    private array $tables = [];
+
+    private function has(string $table): bool
+    {
+        return $this->tables[$table] ??= DB::getSchemaBuilder()->hasTable($table);
+    }
+
+    /** @return array{0: float, 1: int} money spent and orders received */
+    private function week(int $userId, $since): array
+    {
+        $spend = 0.0;
+        $orders = 0;
+
+        foreach (self::SHOPS as $table => [$money, $statuses, $back]) {
+            if (! $this->has($table)) {
+                continue;
+            }
+            $row = DB::table($table)
+                ->where('user_id', $userId)
+                ->where('created_at', '>=', $since)
+                ->whereIn('status', $statuses)
+                ->selectRaw('COUNT(*) AS n')
+                ->selectRaw('COALESCE(SUM(' . $money . ($back ? " - COALESCE($back, 0)" : '') . '), 0) AS spent')
+                ->first();
+
+            $spend  += (float) $row->spent;
+            $orders += (int) $row->n;
+        }
+
+        return [$spend, $orders];
+    }
+
     /**
-     * Deposit leaderboard: the user's own rank and the top 3, ranked by total
-     * settled top-ups. Returns nulls when the user hasn't deposited so the view
-     * can show the empty state.
+     * Deposit leaderboard: the customer's own place and the top 3, by total
+     * settled top-ups. The place is null when they have not deposited yet.
      */
     private function rank(int $userId): array
     {
         $hasStatus = DB::getSchemaBuilder()->hasColumn('wallet_transactions', 'status');
 
-        // Sum settled top-ups per user.
-        $totals = DB::table('wallet_transactions')
+        $totals = fn () => DB::table('wallet_transactions')
             ->where('type', 'topup')
             ->when($hasStatus, fn ($q) => $q->where('status', 'settled'))
-            ->select('user_id', DB::raw('SUM(amount) as deposited'))
-            ->groupBy('user_id')
-            ->orderByDesc('deposited')
-            ->get();
+            ->select('user_id')
+            ->selectRaw('SUM(amount) AS deposited')
+            ->groupBy('user_id');
 
-        // The current user's position (1-based), or null if they've not deposited.
-        $position = null;
-        $userTotal = 0.0;
-        foreach ($totals as $i => $row) {
-            if ((int) $row->user_id === $userId) {
-                $position  = $i + 1;
-                $userTotal = (float) $row->deposited;
-                break;
-            }
-        }
+        $mine  = (float) ($totals()->where('user_id', $userId)->first()->deposited ?? 0);
+        $first = $totals()->orderByDesc('deposited')->orderBy('user_id')->limit(3)->get();
+        $names = DB::table('users')->whereIn('id', $first->pluck('user_id')->all())->pluck('name', 'id');
 
-        // Top 3 with names.
-        $topIds = $totals->take(3)->pluck('user_id')->all();
-        $names  = $topIds
-            ? DB::table('users')->whereIn('id', $topIds)->pluck('name', 'id')
-            : collect();
-
-        $podium = $totals->take(3)->values()->map(fn ($r, $i) => [
-            'position'  => $i + 1,
-            'name'      => $names[$r->user_id] ?? '—',
-            'deposited' => $this->money((float) $r->deposited),
-            'is_you'    => (int) $r->user_id === $userId,
-        ]);
+        // Same order as the top 3: more money first, then the older account.
+        $position = $mine > 0
+            ? 1 + DB::query()->fromSub($totals(), 't')
+                ->where(fn ($q) => $q->where('deposited', '>', $mine)
+                    ->orWhere(fn ($w) => $w->where('deposited', $mine)->where('user_id', '<', $userId)))
+                ->count()
+            : null;
 
         return [
-            'position'  => $position,           // null → no deposits yet
-            'total'     => $totals->count(),    // how many depositors exist
-            'deposited' => $this->money($userTotal),
-            'podium'    => $podium,
+            'position'  => $position,
+            'deposited' => $this->money($mine),
+            'podium'    => $first->values()->map(fn ($r, $i) => [
+                'position'  => $i + 1,
+                'name'      => $this->hideName($names[$r->user_id] ?? null),
+                'deposited' => $this->money((float) $r->deposited),
+                'is_you'    => (int) $r->user_id === $userId,
+            ]),
         ];
+    }
+
+    /** Other customers must not see who somebody is: "Tunde Bello" becomes "Tun***". */
+    private function hideName(?string $name): string
+    {
+        $first = preg_split('/[\s@]+/u', trim((string) $name), -1, PREG_SPLIT_NO_EMPTY)[0] ?? '';
+
+        return $first === '' ? __('Customer') : mb_substr($first, 0, mb_strlen($first) > 3 ? 3 : 1) . '***';
     }
 
     /** Daily delivery rate for the last 7 days, oldest first, as 0–100. */
@@ -212,23 +224,109 @@ class DashboardController extends Controller
             ]);
     }
 
-    /** What this account actually buys, so the list is worth reading. */
+    /** What this customer buys most this week, from every service. Refunded orders don't count. */
     private function topServices(int $userId, $since)
     {
-        return DB::table('verifications')
-            ->where('user_id', $userId)
-            ->where('created_at', '>=', $since)
-            ->whereNotNull('service')
-            ->selectRaw('service, COUNT(*) AS n, COALESCE(SUM(price), 0) AS spend')
-            ->groupBy('service')
-            ->orderByDesc('n')
-            ->limit(5)
-            ->get()
-            ->map(fn ($r) => [
-                'service' => $r->service,
-                'count'   => (int) $r->n,
-                'spend'   => $this->money((float) $r->spend),
-            ]);
+        $all = collect();
+        $add = function (string $table, string $columns, callable $name, string $money, array $groups) use ($userId, $since, $all) {
+            if (! $this->has($table)) {
+                return;
+            }
+            DB::table($table)
+                ->where('user_id', $userId)
+                ->where('created_at', '>=', $since)
+                ->whereIn('status', self::SHOPS[$table][1])
+                ->selectRaw("$columns, COUNT(*) AS n, COALESCE(SUM($money), 0) AS spend")
+                ->groupBy(...$groups)
+                ->get()
+                ->each(fn ($r) => $all->push(['service' => $name($r), 'n' => (int) $r->n, 'spend' => (float) $r->spend]));
+        };
+
+        $add('verifications', 'service', fn ($r) => $r->service ?: __('Number'), 'price', ['service']);
+        $add('follower_orders', 'platform, goal', fn ($r) => $this->platform((string) $r->platform) . ' ' . $r->goal, 'total - COALESCE(refunded, 0)', ['platform', 'goal']);
+        $add('telegram_orders', 'product_name', fn ($r) => str_contains((string) $r->product_name, 'Premium') ? 'Telegram Premium' : 'Telegram Stars', 'total - COALESCE(refunded, 0)', ['product_name']);
+        $add('play_orders', 'tool', fn ($r) => $this->tool((string) $r->tool), 'total', ['tool']);
+
+        return $all->groupBy('service')
+            ->map(fn ($rows, $service) => [
+                'service' => (string) $service,
+                'count'   => $rows->sum('n'),
+                'spend'   => $this->money((float) $rows->sum('spend')),
+            ])
+            ->sortByDesc(fn ($r) => [$r['count'], $r['spend']['amount']])
+            ->take(5)
+            ->values();
+    }
+
+    /** The last few orders from every shop, newest first. Never reads delivered logins. */
+    private function recentOrders(int $userId)
+    {
+        $rows = collect();
+        $add  = function (string $table, array $columns, callable $shape) use ($userId, $rows) {
+            if (! $this->has($table)) {
+                return;
+            }
+            DB::table($table)->where('user_id', $userId)->orderByDesc('id')->limit(5)
+                ->get([...$columns, 'status', 'created_at', self::SHOPS[$table][0] . ' as paid'])
+                ->each(fn ($o) => $rows->push($shape($o) + $this->state((string) $o->status) + [
+                    'amount' => $this->format((float) $o->paid),
+                    'at'     => $o->created_at,
+                ]));
+        };
+
+        $add('verifications', ['service', 'phone_number', 'country'], fn ($o) => [
+            'tab' => 'numbers', 'title' => $o->service ?: __('Number'), 'sub' => $o->phone_number ?: $o->country, 'logo' => $o->service, 'icon' => 'phone',
+        ]);
+        $add('log_orders', ['product_name', 'quantity'], fn ($o) => [
+            'tab' => 'accounts', 'title' => $o->product_name, 'sub' => $o->quantity . '×', 'logo' => $o->product_name, 'icon' => 'bag',
+        ]);
+        $add('telegram_orders', ['product_name', 'recipient'], fn ($o) => [
+            'tab' => 'telegram', 'title' => $o->product_name, 'sub' => $o->recipient, 'logo' => 'telegram', 'icon' => 'box',
+        ]);
+        $add('follower_orders', ['platform', 'goal', 'quantity'], fn ($o) => [
+            'tab' => 'followers', 'title' => number_format((int) $o->quantity) . ' ' . $this->platform((string) $o->platform) . ' ' . $o->goal, 'sub' => null, 'logo' => $o->platform, 'icon' => 'box',
+        ]);
+        $add('play_orders', ['tool'], fn ($o) => [
+            'tab' => 'playground', 'title' => $this->tool((string) $o->tool), 'sub' => __('Playground'), 'logo' => null, 'icon' => 'spark',
+        ]);
+
+        return $rows->sortByDesc('at')->take(5)->values();
+    }
+
+    private function platform(string $key): string
+    {
+        return ['tiktok' => 'TikTok', 'youtube' => 'YouTube', 'linkedin' => 'LinkedIn', 'twitter' => 'X'][$key] ?? ucfirst($key);
+    }
+
+    private function tool(string $tool): string
+    {
+        return match (str_replace('_hd', '', $tool)) {
+            'image'      => __('Picture'),
+            'video'      => __('Video'),
+            'background' => __('Background removed'),
+            'voice'      => __('Voice'),
+            default      => __('Playground'),
+        };
+    }
+
+    /** The same status words as the Orders page. "tone" is ok, wait or off. */
+    private function state(string $status): array
+    {
+        [$tone, $label] = match (strtolower($status)) {
+            'completed'             => ['ok', __('Completed')],
+            'delivered'             => ['ok', __('Delivered')],
+            'done'                  => ['ok', __('Ready')],
+            'partial'               => ['ok', __('Partly delivered')],
+            'waiting'               => ['wait', __('Waiting')],
+            'review'                => ['wait', __('Checking')],
+            'new', 'pending', 'sending',
+            'processing'            => ['wait', __('In progress')],
+            'cancelled', 'canceled' => ['off', __('Cancelled')],
+            'refunded'              => ['off', __('Refunded')],
+            default                 => ['off', ucfirst($status)],
+        };
+
+        return ['tone' => $tone, 'status' => $label];
     }
 
     private function ledger(int $userId)
@@ -241,6 +339,9 @@ class DashboardController extends Controller
             ->map(fn ($r) => [
                 'reference' => $r->reference,
                 'type'      => $r->type,
+                'note'      => $r->note ?? null,
+                'settled'   => strtolower($r->status ?? 'settled') === 'settled',
+                'status'    => ucfirst($r->status ?? 'settled'),
                 'amount'    => (float) $r->amount,
                 'formatted' => ($r->amount < 0 ? '−' : '+') . $this->format(abs((float) $r->amount)),
                 'at'        => $r->created_at,

@@ -11,12 +11,21 @@
     $activePct = $ceiling > 0 ? min(100, round($active / $ceiling * 100)) : 0;
     $cash      = fn ($n) => config('services.numbers.currency.symbol', '₦') . number_format((float) $n, (int) config('services.numbers.currency.decimals', 0));
 
-    // Pass $recentOrders or $picks from DashboardController to override these.
-    // Order "meta" is never selected: it can hold account logins.
-    $recentOrders ??= rescue(fn () => \Illuminate\Support\Facades\DB::table('log_orders')
-        ->where('user_id', auth()->id())
-        ->orderByDesc('id')->limit(4)
-        ->get(['reference', 'product_name', 'quantity', 'total', 'status', 'created_at']), collect());
+    // Real logos for order rows. Falls back to a simple icon.
+    $logos  = is_file($file = resource_path('brand-logos.php')) ? require $file : [];
+    $logoOf = function (?string $text) use ($logos) {
+        foreach (preg_split('/[^a-z0-9]+/', mb_strtolower((string) $text), -1, PREG_SPLIT_NO_EMPTY) as $word) {
+            if (isset($logos[$word])) return $logos[$word];
+        }
+        return null;
+    };
+    $rowIcons = [
+        'phone' => '<rect x="6.500" y="2.500" width="11" height="19" rx="3"/><path d="M10.500 18h3"/>',
+        'bag'   => '<path d="M6.500 8h11l1.200 10.400A2.300 2.300 0 0 1 16.400 21H7.600a2.300 2.300 0 0 1-2.300-2.600z"/><path d="M9 10.500V7a3 3 0 0 1 6 0v3.500"/>',
+        'box'   => '<path d="m12 3 8 4.500v9L12 21l-8-4.500v-9z"/><path d="m4 7.500 8 4.500 8-4.500M12 12v9"/>',
+        'spark' => '<path d="M12 4c.900 5 3 7.100 8 8-5 .900-7.100 3-8 8-.900-5-3-7.100-8-8 5-.900 7.100-3 8-8z"/>',
+    ];
+    $recentOrders = collect($recentOrders ?? []);
 
     // In-stock products from your own store, in your admin sort order.
     $picks ??= rescue(fn () => \Illuminate\Support\Facades\DB::table('log_products as p')
@@ -327,20 +336,25 @@
         <section>
             <div class="dash-head">
                 <h3>{{ __('Recent orders') }}</h3>
-                <a href="{{ route('orders.index', ['tab' => 'accounts']) }}">{{ __('See all') }} {!! $arrow !!}</a>
+                <a href="{{ route('orders.index') }}">{{ __('See all') }} {!! $arrow !!}</a>
             </div>
             <div class="dash-card">
                 @forelse ($recentOrders as $o)
-                    <a href="{{ route('orders.index', ['tab' => 'accounts']) }}" class="dash-row">
-                        <span class="dash-dot" style="--c: #8a4a31"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/></svg></span>
+                    @php $logo = $logoOf($o['logo']); @endphp
+                    <a href="{{ route('orders.index', ['tab' => $o['tab']]) }}" class="dash-row">
+                        @if ($logo)
+                            <span class="dash-dot" style="background:{{ $logo[0] }};color:{{ $logo[1] }}"><svg viewBox="0 0 24 24" style="display:block;width:18px !important;height:18px !important;max-width:none !important" fill="currentColor" aria-hidden="true"><path d="{{ $logo[2] }}"/></svg></span>
+                        @else
+                            <span class="dash-dot" style="--c: #8a4a31"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $rowIcons[$o['icon']] !!}</svg></span>
+                        @endif
                         <span class="dash-main">
-                            <b>{{ $o->product_name }}</b>
-                            <small>{{ $o->quantity }}× · {{ \Illuminate\Support\Carbon::parse($o->created_at)->diffForHumans() }}</small>
+                            <b>{{ $o['title'] }}</b>
+                            <small>{{ $o['sub'] ? $o['sub'] . ' · ' : '' }}{{ \Illuminate\Support\Carbon::parse($o['at'])->diffForHumans() }}</small>
                         </span>
-                        <span class="dash-end dash-num">{{ $cash($o->total) }}<small class="{{ $o->status === 'delivered' ? 'ok' : '' }}">{{ __(\Illuminate\Support\Str::ucfirst($o->status)) }}</small></span>
+                        <span class="dash-end dash-num">{{ $o['amount'] }}<small class="{{ $o['tone'] === 'ok' ? 'ok' : '' }}" @if ($o['tone'] === 'wait') style="color:#b8741a" @endif>{{ $o['status'] }}</small></span>
                     </a>
                 @empty
-                    <p class="dash-none">{{ __('No orders yet.') }} <a href="{{ route('logs.index') }}">{{ __('Start shopping') }}</a></p>
+                    <p class="dash-none">{{ __('No orders yet.') }} <a href="{{ route('numbers.index') }}">{{ __('Buy a number') }}</a></p>
                 @endforelse
             </div>
         </section>
@@ -417,16 +431,17 @@
                             'purchase' => [__('Purchase'),      '#8a4a31',       '<path d="M6 8h12l-1 12H7L6 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>'],
                             'refund'   => [__('Refund'),        '#d9562a',       '<path d="M3 7v6h6"/><path d="M3 13a9 9 0 1 0 3-7.7L3 8"/>'],
                             'reversal' => [__('Reversal'),      '#e8894f',       '<path d="M3 7v6h6"/><path d="M3 13a9 9 0 1 0 3-7.7L3 8"/>'],
-                            default    => [__('Adjustment'),    '#8a7469',       '<path d="M5 9h14M5 15h14"/>'],
+                            'adjust'   => [__('Adjustment'),    '#8a7469',       '<path d="M5 9h14M5 15h14"/>'],
+                            default    => [\Illuminate\Support\Str::ucfirst(str_replace(['_', '-'], ' ', (string) $t['type'])), $t['amount'] >= 0 ? 'var(--d-mint)' : '#8a7469',       '<path d="M5 9h14M5 15h14"/>'],
                         };
                     @endphp
                     <div class="dash-row">
                         <span class="dash-dot" style="--c: {{ $c }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $icon !!}</svg></span>
                         <span class="dash-main">
                             <b>{{ $label }}</b>
-                            <small>{{ \Illuminate\Support\Carbon::parse($t['at'])->diffForHumans() }}</small>
+                            <small>{{ ($t['note'] ?? null) ? $t['note'] . ' · ' : '' }}{{ \Illuminate\Support\Carbon::parse($t['at'])->diffForHumans() }}</small>
                         </span>
-                        <span class="dash-end dash-num {{ $t['amount'] >= 0 ? 'in' : '' }}">{{ $t['formatted'] }}</span>
+                        <span class="dash-end dash-num {{ $t['amount'] >= 0 && ($t['settled'] ?? true) ? 'in' : '' }}">{{ $t['formatted'] }}@if (! ($t['settled'] ?? true))<small style="color:#b8741a">{{ $t['status'] }}</small>@endif</span>
                     </div>
                 @empty
                     <p class="dash-none">{{ __('Nothing here yet.') }} <a href="{{ route('wallet.index') }}">{{ __('Add funds') }}</a></p>
