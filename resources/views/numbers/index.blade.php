@@ -2,565 +2,312 @@
 
 @section('title', __('SMS Service'))
 
+@section('content')
 @php
     $popular = ['WhatsApp', 'Facebook', 'Telegram', 'TikTok', 'Instagram', 'Google', 'Signal', 'Tinder', 'Fiverr'];
-    $countryCount = is_countable($countries) ? count($countries) : 0;
+    $logos   = is_file($file = resource_path('brand-logos.php')) ? require $file : [];
+    $wallet  = config('services.numbers.currency.symbol', '₦') . number_format((float) (auth()->user()->wallet_balance ?? 0), 2);
+
+    // Sizes are set inline so site-wide icon rules cannot shrink them.
+    $line = fn (string $d, int $n = 16) => '<svg viewBox="0 0 24 24" width="' . $n . '" height="' . $n . '" style="display:block;flex-shrink:0;width:' . $n . 'px !important;height:' . $n . 'px !important;max-width:none !important" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $d . '</svg>';
+    $down  = $line('<path d="m6 9 6 6 6-6"/>', 16);
+    $phone = '<rect x="6.500" y="2.500" width="11" height="19" rx="3"/><path d="M10.500 18h3"/>';
 @endphp
 
-
-
-@section('content')
-{{-- Styles live here (not a stack) so they load whatever the layout supports. --}}
 <style>
-    /* ── Self-contained styles: no Tailwind rebuild needed ───────────── */
-    .sms { --navy:#3b78f0; --navy-2:#2f66d6; --gold:#e3a94b; --ink:#0f172a; --muted:#64748b;
-           --line:#e6e8ef; --soft:#f5f6fa; --card:#fff; --green:#2f855a; --title:#14352a; --red:#c2410c; }
-    .dark .sms { --ink:#e8eaf2; --muted:#9aa3b8; --line:#262c40; --soft:#141a2b; --card:#0e1322;
-                 --title:#e8eaf2; --green:#4ade80; }
-    .sms[hidden], .sms [hidden] { display:none !important; }
-    .sms-block[hidden] + .sms-block { margin-top:0; padding-top:0; border-top:0; }
-    .sms, .sms * { box-sizing:border-box; }
+    /* ── SMS numbers: phone first, colours come from the layout ── */
+    .nm { position:relative; display:grid; grid-template-columns:minmax(0,1fr); gap:18px; color:var(--ink); }
+    .nm, .nm *, .nms, .nms *, .nmd, .nmd * { box-sizing:border-box; }
+    .nm [hidden], .nms [hidden], .nmd [hidden], .nm-toast[hidden] { display:none !important; }
+    .nm p, .nm h2, .nms h2, .nmd h2, .nmd p { margin:0; }
+    .nm a { text-decoration:none; }
+    .nm button, .nms button, .nmd button { font-family:inherit; cursor:pointer; -webkit-tap-highlight-color:transparent; touch-action:manipulation; }
+    .nm-num { font-variant-numeric:tabular-nums; letter-spacing:-.02em; }
+    .nm-hist { position:absolute; top:-41px; right:0; display:inline-flex; align-items:center; gap:5px; height:32px; font-size:12.5px; font-weight:600; color:var(--accent); }
+    @media (min-width:640px) { .nm { max-width:560px; margin:0 auto; } }
+    @media (min-width:1024px) { .nm { grid-template-columns:minmax(0,1fr) 370px; gap:28px; align-items:start; max-width:990px; margin:0; } .nm-hist { display:none; } }
 
-    .sms-title { margin:0; font-size:23.5px; font-weight:800; letter-spacing:-.03em; color:var(--title); }
-    .sms-sub   { margin:6px 0 0; font-size:11.5px; color:var(--muted); }
-    .sms-help  { display:inline-flex; align-items:center; gap:6px; margin-top:10px; font-size:11.5px;
-                 font-weight:600; color:var(--green); text-decoration:none; }
-    .sms-help:hover { text-decoration:underline; }
-    .sms-head-row { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:20px; flex-wrap:wrap; }
-    .sms-btn-outline { display:inline-flex; align-items:center; height:42px; padding:0 18px; border:1.5px solid var(--line);
-                       border-radius:999px; font-size:11.5px; font-weight:600; color:var(--ink); text-decoration:none;
-                       background:var(--card); transition:background .15s; }
-    .sms-btn-outline:hover { background:var(--soft); }
-    .sms-balance { display:inline-flex; align-items:center; gap:12px; height:46px; padding:0 18px 0 5px; border-radius:999px;
-                   background:var(--navy); color:#fff; font-weight:700; font-size:12.5px; text-decoration:none;
-                   box-shadow:0 12px 28px -10px rgba(27,37,81,.55); }
-    .sms-balance-ico { display:grid; place-items:center; width:35px; height:35px; border-radius:999px; background:rgba(255,255,255,.14); }
+    .nm-card { min-width:0; padding:13px 13px 15px; border:1px solid var(--line); border-radius:24px; background:var(--surface); animation:nm-rise .5s var(--ease) backwards; }
+    .nm-body { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; }
 
-    .sms-grid { display:grid; gap:14px; grid-template-columns:minmax(0,1fr); }
+    /* Where: two tabs */
+    .nm-tabs { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:4px; margin-bottom:12px; padding:4px; border-radius:24px; background:var(--bg); }
+    .nm-tab { display:flex; align-items:center; justify-content:center; gap:8px; min-width:0; height:42px; padding:0 8px; border:0; border-radius:21px; background:transparent; color:var(--muted); font-size:12.5px; font-weight:600; white-space:nowrap; transition:background .25s, color .2s, box-shadow .25s; }
+    .nm-tab[aria-selected="true"] { background:var(--surface); color:var(--ink); font-weight:700; box-shadow:0 0 0 1px var(--line), 0 6px 14px -8px rgba(15,15,20,.35); }
+    .nm-tab img { display:block; width:22px; height:22px; border-radius:50%; object-fit:cover; background:none !important; }
+    .nm-tab span { color:var(--accent); }
 
-    .sms-eyebrow { margin:0 0 10px; font-size:10px; font-weight:700; letter-spacing:.16em; color:var(--muted); text-transform:uppercase; }
+    .nm .nm-label { display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin:0 0 5px 2px; font-size:12.5px; font-weight:700; letter-spacing:-.01em; line-height:1.4; color:var(--ink); }
+    .nm-label small { font-size:11.5px; font-weight:500; letter-spacing:0; color:var(--muted); }
 
-    /* Step 1 — where */
-    .sms-where { display:grid; grid-template-columns:1fr 1fr; gap:6px; padding:6px; border:1.5px solid var(--line);
-                 border-radius:20px; background:var(--card); margin-bottom:14px; }
-    .sms-where-opt { display:flex; align-items:center; justify-content:center; gap:12px; min-height:52px; padding:8px 12px;
-                     border:0; border-radius:15px; background:transparent; color:var(--ink); cursor:pointer; text-align:left;
-                     transition:background .2s, color .2s, box-shadow .2s; }
-    .sms-where-opt b { display:block; font-size:11.5px; font-weight:700; }
-    .sms-where-opt small { display:block; margin-top:2px; font-size:10px; color:var(--muted); }
-    .sms-where-opt.is-active { background:var(--navy); color:#fff; box-shadow:0 14px 30px -14px rgba(27,37,81,.7); }
-    .sms-where-opt.is-active small { color:rgba(255,255,255,.75); }
-    .sms-where-ico { display:grid; place-items:center; width:34px; height:34px; flex-shrink:0; border-radius:999px; overflow:hidden; }
-    .sms-where-ico img { width:100%; height:100%; object-fit:cover; border:3px solid #fff; border-radius:999px; }
-    .sms-where-opt:not(.is-active) .sms-where-ico { color:var(--muted); }
-    @media (max-width:420px) { .sms-where-ico { width:36px; height:36px; } .sms-where-opt b { font-size:11px; } }
+    /* Selection boxes */
+    .nm-box { display:flex; align-items:center; gap:10px; width:100%; min-width:0; min-height:52px; padding:7px 12px 7px 11px; border:1.5px solid var(--line); border-radius:16px; background:var(--surface); color:var(--ink); text-align:left; transition:border-color .2s, transform .15s, opacity .2s; }
+    .nm-box:hover:not(:disabled) { border-color:var(--blue); }
+    .nm-box:active:not(:disabled) { transform:scale(.99); }
+    .nm-box:disabled { background:var(--bg); cursor:not-allowed; }
+    .nm-box.is-next { border-color:var(--blue); box-shadow:0 0 0 4px var(--blue-t); }
+    .nm-box > svg { color:var(--muted); }
+    .nm-box > .nm-in { flex:1; min-width:0; }
+    .nm-box.is-new > .nm-in, .nm-box.is-new > .nm-face { animation:nm-in .35s var(--ease); }
+    .nm-in b { display:block; overflow:hidden; font-size:13px; font-weight:600; line-height:1.4; text-overflow:ellipsis; white-space:nowrap; }
+    .nm-in small { display:block; overflow:hidden; font-size:11.5px; line-height:1.35; color:var(--muted); text-overflow:ellipsis; white-space:nowrap; }
+    .nm-in.is-empty b { font-weight:500; color:var(--muted); }
+    .nm-face { display:grid; place-items:center; width:34px; height:34px; flex-shrink:0; border-radius:50%; background:var(--peach); color:var(--accent); font-size:13px; font-weight:800; overflow:hidden; }
+    .nm-face.has-logo { box-shadow:inset 0 0 0 1px rgba(255,255,255,.16); }
+    .nm-face img { display:block; width:100%; height:100%; object-fit:cover; background:none !important; }
+    .nm-face img.is-ico { width:18px; height:18px; object-fit:contain; }
+    .nm-tag { display:inline-block; margin-left:6px; padding:1px 8px; border-radius:9px; background:var(--mint-t); color:var(--mint); font-size:10.5px; font-weight:700; line-height:1.6; vertical-align:1px; }
 
-    /* Cards */
-    .sms-card { border:1px solid var(--line); border-radius:22px; background:var(--card); padding:16px; }
-    @media (min-width:640px) { .sms-card { padding:22px; } }
-    .sms-step-head { display:flex; align-items:center; gap:14px; margin-bottom:14px; }
-    .sms-step-head h3 { margin:0; font-size:15px; font-weight:800; letter-spacing:-.02em; color:var(--ink); }
-    .sms-num { display:grid; place-items:center; width:28px; height:28px; flex-shrink:0; border-radius:999px;
-               background:var(--navy); color:#fff; font-weight:700; font-size:11.5px; }
-    .sms-block + .sms-block { margin-top:26px; padding-top:22px; border-top:1.5px dashed var(--line); }
+    /* Popular: round logos */
+    .nm-pops { display:flex; gap:2px; margin:9px -13px 0; padding:2px 9px; overflow-x:auto; scrollbar-width:none; }
+    .nm-pops::-webkit-scrollbar { display:none; }
+    .nm-pop { flex:0 0 62px; min-width:0; padding:3px 0; border:0; background:transparent; color:var(--muted); font-size:10.5px; font-weight:600; text-align:center; }
+    .nm-pop .nm-face { position:relative; width:42px; height:42px; margin:0 auto 4px; overflow:visible; transition:transform .25s var(--ease); }
+    .nm-pop .nm-face::after { content:""; position:absolute; inset:-3px; border:2px solid var(--blue); border-radius:50%; opacity:0; transform:scale(.85); transition:opacity .2s, transform .3s var(--ease); }
+    .nm-pop:active .nm-face { transform:scale(.92); }
+    .nm-pop[aria-pressed="true"] { color:var(--ink); font-weight:700; }
+    .nm-pop[aria-pressed="true"] .nm-face::after { opacity:1; transform:none; }
 
-    .sms-alert { margin-bottom:16px; padding:12px 14px; border-radius:16px; font-size:10px; font-weight:500;
-                 background:#fff4ed; color:var(--red); border:1px solid #fed7aa; }
-    .dark .sms-alert { background:rgba(194,65,12,.12); border-color:rgba(194,65,12,.3); color:#fdba74; }
+    @media (min-width:640px) { .nm-pops { margin:9px 0 0; padding:3px 0 2px; } .nm-pop { flex:1 1 0; } }
 
-    /* Chips */
-    .sms-chips { display:flex; gap:8px; overflow-x:auto; scroll-snap-type:x proximity; scrollbar-width:none;
-                 margin:0 -16px; padding:2px 16px 4px; }
-    .sms-chips::-webkit-scrollbar { display:none; }
-    .sms-chips .sms-chip { flex-shrink:0; scroll-snap-align:start; }
-    @media (min-width:640px) { .sms-chips { flex-wrap:wrap; overflow:visible; margin:0; padding:0; } }
-    .sms-chip { display:inline-flex; align-items:center; gap:10px; height:36px; padding:0 12px 0 3px; border:1.5px solid var(--line);
-                border-radius:999px; background:var(--card); color:var(--ink); font-size:11px; font-weight:600; cursor:pointer;
-                transition:border-color .15s, background .15s, transform .1s; }
-    .sms-chip:hover { border-color:#c7cbe0; }
-    .sms-chip:active { transform:scale(.97); }
-    .sms-chip.is-active { border-color:var(--navy); background:#eef0fa; }
-    .dark .sms-chip.is-active { background:rgba(99,112,190,.18); border-color:#6370be; }
-    .sms-chip-ico { display:grid; place-items:center; width:28px; height:28px; border-radius:999px; background:var(--soft); overflow:hidden; }
-    .sms-chip-ico svg, .sms-chip-ico img { width:15px; height:15px; object-fit:contain; }
-    .sms-ico-letter { display:grid; place-items:center; width:100%; height:100%; font-size:10px; font-weight:800; color:var(--muted); }
-    .sms-ico-letter[hidden] { display:none !important; }
-    .sms-note { margin:14px 0 0; font-size:10.5px; color:var(--muted); }
-
-    /* Search */
-    .sms-search { position:relative; margin-top:14px; }
-    .sms-search-field { display:flex; align-items:center; gap:12px; height:48px; padding:0 14px; border:1.5px solid var(--line);
-                        border-radius:20px; background:var(--card); transition:border-color .15s, box-shadow .15s; }
-    .sms-search-field:focus-within { border-color:var(--navy); box-shadow:0 0 0 4px rgba(27,37,81,.08); }
-    .sms-search-field input { flex:1; min-width:0; height:100%; border:0; outline:0; background:transparent; padding:0;
-                              font-size:16px; font-weight:500; color:var(--ink); box-shadow:none !important; }
-    .sms-search-field input::placeholder { color:#a0a7b8; font-weight:400; }
-    .sms-search-field input:disabled { cursor:not-allowed; }
-    .sms-search-field .sms-ico { color:var(--muted); flex-shrink:0; }
-    .sms-clear { display:grid; place-items:center; width:30px; height:30px; border:0; border-radius:999px; background:var(--soft);
-                 color:var(--muted); cursor:pointer; flex-shrink:0; }
-    .sms-results { position:absolute; left:0; right:0; top:calc(100% + 6px); z-index:40; max-height:320px; overflow-y:auto;
-                   margin:0; padding:6px; list-style:none; border:1.5px solid var(--line); border-radius:18px; background:var(--card);
-                   box-shadow:0 24px 48px -16px rgba(15,23,42,.25); }
-    .sms-result { display:flex; align-items:center; gap:12px; padding:10px 12px; border-radius:12px; font-size:11px;
-                  color:var(--ink); cursor:pointer; }
-    .sms-result:hover, .sms-result.is-active { background:var(--soft); }
-    .sms-result .sms-name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
-    .sms-result .sms-price { flex-shrink:0; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:10px; color:var(--muted); }
-    .sms-results-empty { padding:18px; text-align:center; font-size:10px; color:var(--muted); }
-    .sms-avatar { display:grid; place-items:center; width:30px; height:30px; flex-shrink:0; border-radius:999px; background:var(--soft);
-                  font-size:10px; font-weight:700; color:var(--muted); overflow:hidden; }
-    .sms-avatar svg, .sms-avatar img { width:18px; height:18px; }
-    .sms-flag { width:24px; height:18px; flex-shrink:0; border-radius:3px; object-fit:cover; box-shadow:0 0 0 1px rgba(15,23,42,.08); }
-
-    /* Price tiers */
-    .sms-tiers { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px;
-                 max-height:420px; overflow-y:auto; padding:8px 7px 14px; margin:0 -7px; scrollbar-width:thin; }
-    @media (min-width:640px) { .sms-tiers { grid-template-columns:repeat(auto-fill, minmax(165px, 1fr)); } }
-    @media (max-width:359px) { .sms-tiers { grid-template-columns:1fr; } }
-    .sms-tier { position:relative; display:block; cursor:pointer; animation:sms-tier-in .35s cubic-bezier(.2,.7,.2,1) backwards; }
-    .sms-tier input { position:absolute; opacity:0; pointer-events:none; }
-    .sms-pill {
-        position:relative; display:flex; flex-direction:column; gap:6px; height:100%; padding:12px 12px 11px;
-        border:1.5px solid var(--line); border-radius:18px; background:var(--card);
-        transition:border-color .2s, background .2s, box-shadow .2s, transform .15s;
-    }
-    .sms-tier:hover .sms-pill { border-color:#c9cee0; }
-    .sms-tier:active .sms-pill { transform:scale(.98); }
-    .sms-pill-top { display:flex; align-items:center; justify-content:space-between; gap:8px; }
-    .sms-radio {
-        display:grid; place-items:center; width:20px; height:20px; flex-shrink:0; border-radius:999px;
-        border:2px solid #c9cee0; background:var(--card); transition:border-color .2s, background .2s;
-    }
-    .sms-radio svg { width:11px; height:11px; color:#fff; opacity:0; transform:scale(.4); transition:opacity .2s, transform .25s cubic-bezier(.3,1.6,.5,1); }
-    .sms-tag { padding:3px 8px; border-radius:999px; font-size:10px; font-weight:800; letter-spacing:.04em; text-transform:uppercase;
-               background:var(--soft); color:var(--muted); white-space:nowrap; }
-    .sms-tag.is-best { background:#fff3e0; color:#b45309; }
-    .dark .sms-tag.is-best { background:rgba(227,169,75,.16); color:#fbbf24; }
-    .sms-pill-price { font-size:15.5px; font-weight:800; letter-spacing:-.02em; color:var(--ink); font-variant-numeric:tabular-nums; }
-    .sms-pill-meta { display:flex; align-items:center; gap:6px; font-size:10px; color:var(--muted); }
-    .sms-pill-meta i { width:6px; height:6px; border-radius:999px; background:#22c55e; flex-shrink:0; }
-    .sms-pill-meta i.low { background:#f59e0b; }
-    .sms-tier input:checked + .sms-pill {
-        border-color:var(--navy); background:#f3f4fb;
-        box-shadow:0 0 0 3px rgba(27,37,81,.08), 0 10px 22px -14px rgba(27,37,81,.5);
-    }
-    .dark .sms-tier input:checked + .sms-pill { background:rgba(99,112,190,.14); border-color:#6370be; box-shadow:0 0 0 3px rgba(99,112,190,.15); }
-    .sms-tier input:checked + .sms-pill .sms-radio { border-color:var(--navy); background:var(--navy); }
-    .dark .sms-tier input:checked + .sms-pill .sms-radio { border-color:#6370be; background:#6370be; }
-    .sms-tier input:checked + .sms-pill .sms-radio svg { opacity:1; transform:none; }
-    .sms-tier input:focus-visible + .sms-pill { outline:2px solid var(--navy); outline-offset:2px; }
-    .sms-skel { height:96px; border-radius:18px; background:var(--soft); animation:sms-pulse 1.2s ease-in-out infinite; }
-    @keyframes sms-tier-in { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
-    @keyframes sms-pulse { 50% { opacity:.5; } }
-
-    .sms-error { margin-top:18px; padding:14px; border-radius:18px; text-align:center; font-size:10px; font-weight:500;
-                 background:#fff4ed; color:var(--red); border:1px solid #fed7aa; }
-    .dark .sms-error { background:rgba(194,65,12,.12); border-color:rgba(194,65,12,.3); color:#fdba74; }
-    .sms-error a { display:inline-block; margin-top:8px; padding:8px 16px; border-radius:999px; background:var(--navy); color:#fff;
-                   font-size:10px; font-weight:700; text-decoration:none; }
-
-    .sms-cta { display:flex; align-items:center; justify-content:center; gap:10px; width:100%; height:48px; margin-top:18px; border:0;
-               border-radius:999px; background:var(--navy); color:#fff; font-size:13px; font-weight:700; cursor:pointer;
-               transition:background .15s, transform .1s; }
-    .sms-cta:hover:not(:disabled) { background:var(--navy-2); }
-    .sms-cta:active:not(:disabled) { transform:scale(.99); }
-    .sms-cta:disabled { background:#a2a8ba; cursor:not-allowed; }
-    .dark .sms-cta:disabled { background:#2a3047; color:#8a92a8; }
-    .sms-cta.is-busy { opacity:.75; cursor:progress; }
+    /* Charge */
+    .nm-charge { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:54px; padding:8px 14px; border-radius:15px; background:var(--peach); color:var(--brown); }
+    .nm-charge b { flex-shrink:0; font-size:19px; font-weight:800; }
+    .nm-charge small { min-width:0; text-align:right; font-size:11.5px; font-weight:500; line-height:1.4; }
+    .nm-go { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; height:50px; padding:0 20px; border:0; border-radius:25px; background:var(--blue); color:#fff !important; font-size:14px; font-weight:700; transition:background .25s, transform .15s; }
+    .nm-go:hover { background:var(--blue-2); }
+    .nm-go:active { transform:scale(.98); }
+    .nm-go:disabled { background:var(--bg); color:var(--muted) !important; box-shadow:inset 0 0 0 1px var(--line); cursor:not-allowed; transform:none; }
+    .nm-bad { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:9px 10px 9px 14px; border-radius:15px; background:var(--blue-t); font-size:12.5px; font-weight:600; line-height:1.45; color:var(--accent); animation:nm-in .3s var(--ease); }
+    .nm-bad a, .nm-bad button { flex-shrink:0; display:inline-flex; align-items:center; height:36px; padding:0 14px; border:0; border-radius:18px; background:var(--blue); color:#fff; font-size:12px; font-weight:700; }
+    .nm-rule { font-size:11.5px; line-height:1.5; color:var(--muted); text-align:center; }
 
     /* My numbers */
-    .sms-side { display:grid; gap:14px; }
-    @media (min-width:1024px) { .sms-side { grid-template-columns:minmax(0,3fr) minmax(0,2fr); align-items:start; } }
-    .sms-side-head { display:flex; align-items:center; justify-content:space-between; gap:12px; }
-    .sms-side-head h3 { margin:0; font-size:17px; font-weight:800; letter-spacing:-.02em; color:var(--ink); }
-    .sms-side-head span { font-size:11px; color:var(--muted); }
-    .sms-empty { padding:34px 10px 14px; text-align:center; }
-    .sms-empty p { margin:10px 0 0; font-size:10.5px; color:var(--muted); }
-    .sms-stack { display:grid; gap:12px; margin-top:16px; max-height:62vh; overflow-y:auto; padding-right:2px; }
-    .sms-order { border:1.5px solid var(--line); border-radius:20px; padding:14px; }
-    .sms-order-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
-    .sms-order-who { display:flex; align-items:center; gap:8px; min-width:0; font-size:11px; font-weight:700; color:var(--ink); }
-    .sms-order-who span:last-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-    .sms-badge { flex-shrink:0; padding:3px 10px; border-radius:999px; font-size:10px; font-weight:700; }
-    .sms-badge.waiting   { background:#fef3c7; color:#92400e; }
-    .sms-badge.completed { background:#d1fae5; color:#065f46; }
-    .sms-badge.cancelled { background:var(--soft); color:var(--muted); }
-    .sms-box { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:10px; padding:10px 12px;
-               border-radius:14px; background:var(--soft); }
-    .sms-box .sms-mono { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:11.5px; color:var(--ink);
-                         overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-    .sms-code { margin-top:10px; padding:10px 12px; border-radius:14px; border:2px solid var(--navy); background:#eef0fa; }
-    .dark .sms-code { background:rgba(99,112,190,.15); border-color:#6370be; }
-    .sms-code p { margin:0; font-size:10px; font-weight:700; letter-spacing:.12em; color:var(--navy); }
-    .dark .sms-code p { color:#a5b0f0; }
-    .sms-code .sms-mono { font-size:17px; letter-spacing:.14em; font-weight:700; }
-    .sms-copy { display:grid; place-items:center; width:32px; height:32px; flex-shrink:0; border:0; border-radius:10px;
-                background:transparent; color:var(--muted); cursor:pointer; }
-    .sms-copy:hover { background:rgba(15,23,42,.06); }
-    .sms-meta { display:flex; justify-content:space-between; margin-top:10px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
-                font-size:10px; color:var(--muted); }
-    .sms-cancel { width:100%; height:42px; margin-top:10px; border:1.5px solid var(--line); border-radius:999px; background:var(--card);
-                  color:var(--ink); font-size:10.5px; font-weight:600; cursor:pointer; transition:background .15s; }
-    .sms-cancel:hover:not(:disabled) { background:var(--soft); }
-    .sms-cancel:disabled { opacity:.5; cursor:not-allowed; }
-    .sms-cancel.is-claim { border-color:var(--navy); background:var(--navy); color:#fff; }
-    .sms-order-note { margin:6px 0 0; text-align:center; font-size:10px; color:var(--muted); }
-    .sms-more { display:flex; align-items:center; justify-content:center; height:42px; margin-top:14px; border:1.5px solid var(--line);
-                border-radius:999px; font-size:10px; font-weight:600; color:var(--ink); text-decoration:none; }
-    .sms-more:hover { background:var(--soft); }
+    .nm-side { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; min-width:0; scroll-margin-top:12px; }
+    .nm-h { display:flex; align-items:baseline; justify-content:space-between; gap:10px; margin-bottom:8px; }
+    .nm-h h2 { font-size:13.5px; font-weight:700; letter-spacing:-.01em; }
+    .nm-h span { font-size:11.5px; font-weight:600; color:var(--muted); }
+    .nm-stack { display:grid; grid-template-columns:minmax(0,1fr); gap:9px; }
+    .nm-none { display:grid; justify-items:center; gap:9px; padding:24px 18px; border:1px solid var(--line); border-radius:20px; background:var(--surface); text-align:center; font-size:12.5px; line-height:1.5; color:var(--muted); }
+    .nm-order { min-width:0; padding:12px; border:1px solid var(--line); border-radius:20px; background:var(--surface); animation:nm-in .4s var(--ease) backwards; }
+    .nm-ohead { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+    .nm-owho { display:flex; align-items:center; gap:9px; min-width:0; font-size:12.5px; font-weight:600; }
+    .nm-owho > span:last-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .nm-owho .nm-face { width:30px; height:30px; font-size:11px; }
+    .nm-badge { flex-shrink:0; padding:3px 10px; border-radius:11px; background:var(--bg); color:var(--muted); font-size:11px; font-weight:700; }
+    .nm-badge.waiting { background:rgba(245,165,36,.16); color:#92560a; }
+    .dark .nm-badge.waiting { color:#fbbf24; }
+    .nm-badge.completed { background:var(--mint-t); color:var(--mint); }
+    .nm-line { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:9px; padding:5px 5px 5px 13px; border-radius:14px; background:var(--bg); }
+    .nm-mono { min-width:0; overflow:hidden; font-size:15px; font-weight:700; letter-spacing:.01em; font-variant-numeric:tabular-nums; text-overflow:ellipsis; white-space:nowrap; }
+    .nm-copy { display:grid; place-items:center; width:36px; height:36px; flex-shrink:0; border:0; border-radius:50%; background:var(--surface); color:var(--accent); }
+    .nm-copy:active { transform:scale(.9); }
+    .nm-code { margin-top:9px; padding:9px 9px 9px 14px; border-radius:15px; background:var(--mint-t); animation:nm-pop .45s var(--ease); }
+    .nm-code p { font-size:11.5px; font-weight:600; color:var(--mint); }
+    .nm-code .nm-mono { font-size:22px; font-weight:800; letter-spacing:.1em; color:var(--mint); }
+    .nm-meta { display:flex; justify-content:space-between; gap:8px; margin-top:8px; padding:0 2px; font-size:11px; color:var(--muted); }
+    .nm-cancel { width:100%; height:40px; margin-top:9px; border:1px solid var(--line); border-radius:20px; background:transparent; color:var(--ink); font-size:12.5px; font-weight:700; }
+    .nm-cancel:disabled { border-color:transparent; background:var(--bg); color:var(--muted); cursor:default; }
+    .nm-cancel.is-claim { border-color:var(--blue); background:var(--blue); color:#fff; }
+    .nm-onote { margin-top:6px !important; text-align:center; font-size:11.5px; line-height:1.45; color:var(--muted); }
+    .nm-onote:empty { display:none; }
+    .nm-more { display:flex; align-items:center; justify-content:center; height:42px; border:1px solid var(--line); border-radius:21px; font-size:12.5px; font-weight:700; color:var(--accent); }
 
-    /* How-to */
-    .sms-video { margin:16px -22px 0; aspect-ratio:16/9; background:var(--soft); }
-    @media (min-width:640px) { .sms-video { margin:16px -26px 0; } }
-    .sms-video iframe { width:100%; height:100%; border:0; display:block; }
-    .sms-steps { margin:18px 0 0; padding:0; list-style:none; display:grid; gap:10px; }
-    .sms-steps li { display:flex; gap:10px; font-size:10.5px; color:var(--muted); }
-    .sms-steps li span:first-child { display:grid; place-items:center; width:22px; height:22px; flex-shrink:0; border-radius:999px;
-                                     background:var(--soft); font-size:10px; font-weight:700; color:var(--ink); }
+    /* How it works: closed until tapped */
+    .nm-how { border:1px solid var(--line); border-radius:20px; background:var(--surface); overflow:hidden; }
+    .nm-how summary { display:flex; align-items:center; gap:10px; min-height:52px; padding:0 14px 0 11px; font-size:12.5px; font-weight:700; cursor:pointer; list-style:none; }
+    .nm-how summary::-webkit-details-marker { display:none; }
+    .nm-how summary > span:nth-child(2) { flex:1; }
+    .nm-how summary > svg { color:var(--muted); transition:transform .25s var(--ease); }
+    .nm-how[open] summary > svg { transform:rotate(180deg); }
+    .nm-how ol { display:grid; gap:9px; margin:0; padding:2px 14px 15px; list-style:none; counter-reset:n; }
+    .nm-how li { display:flex; gap:10px; font-size:12.5px; line-height:1.5; color:var(--muted); counter-increment:n; }
+    .nm-how li::before { content:counter(n); display:grid; place-items:center; width:21px; height:21px; flex-shrink:0; border-radius:50%; background:var(--peach); color:var(--accent); font-size:11px; font-weight:800; }
+    .nm-how iframe { display:block; width:100%; aspect-ratio:16/9; margin-bottom:13px; border:0; background:var(--bg); }
 
-    /* Confirm modal */
-    .sms-modal { position:fixed; inset:0; z-index:200; display:flex; align-items:center; justify-content:center; padding:20px; }
-    .sms-modal-scrim { position:absolute; inset:0; background:rgba(10,14,30,.55); backdrop-filter:blur(4px); animation:sms-fade .2s ease-out; }
-    .sms-modal-card { position:relative; width:100%; max-width:400px; max-height:calc(100dvh - 40px); overflow-y:auto; padding:24px;
-                      border-radius:26px; background:var(--card); box-shadow:0 30px 70px -20px rgba(0,0,0,.45);
-                      animation:sms-pop .32s cubic-bezier(.2,.9,.3,1.2); }
-    @keyframes sms-fade { from { opacity:0; } }
-    @keyframes sms-pop  { from { opacity:0; transform:translateY(12px) scale(.94); } }
-    .sms-modal-card h3 { margin:0; font-size:15.5px; font-weight:800; color:var(--ink); }
-    .sms-modal-card > p { margin:4px 0 0; font-size:10.5px; color:var(--muted); }
-    .sms-summary { margin-top:18px; padding:16px; border:1.5px solid var(--line); border-radius:20px; display:grid; gap:10px; }
-    .sms-summary div { display:flex; justify-content:space-between; gap:12px; font-size:11px; color:var(--muted); }
-    .sms-summary b { color:var(--ink); font-weight:700; text-align:right; }
-    .sms-summary .sms-total { padding-top:10px; border-top:1.5px solid var(--line); }
-    .sms-summary .sms-total b { font-variant-numeric:tabular-nums; font-weight:800; font-size:14px; color:var(--navy); }
-    .dark .sms-summary .sms-total b { color:#a5b0f0; }
-    .sms-fine { margin:12px 0 0; font-size:10px; line-height:1.5; color:var(--muted); }
-    .sms-modal-actions { display:flex; gap:10px; margin-top:20px; }
-    .sms-modal-actions button { flex:1; height:46px; border-radius:999px; font-size:11.5px; font-weight:700; cursor:pointer; }
-    .sms-btn-ghost { border:1.5px solid var(--line); background:var(--card); color:var(--ink); }
-    .sms-btn-primary { border:0; background:var(--navy); color:#fff; }
-    .sms-btn-primary:disabled { opacity:.6; cursor:progress; }
+    /* Slide-up list */
+    .nms { position:fixed; inset:auto 0 0; width:100%; max-width:none; height:calc(100vh - 34px); height:calc(100dvh - 34px); max-height:none; margin:0; padding:0; border:0; border-radius:26px 26px 0 0; overflow:hidden; background:var(--bg); color:var(--ink); }
+    .nms.is-short { height:auto; max-height:82vh; max-height:82dvh; }
+    .nms[open] { display:flex; flex-direction:column; animation:nm-up .38s var(--ease); }
+    .nms::backdrop, .nmd::backdrop { background:rgba(8,8,12,.55); animation:nm-fade .25s ease; }
+    @media (min-width:640px) { .nms { inset:0; width:460px; height:min(640px, 86vh); margin:auto; border-radius:26px; } .nms.is-short { height:max-content; } .nms[open] { animation-name:nm-rise; } }
+    .nms-head { padding:13px 14px 12px; border-bottom:1px solid var(--line); background:var(--surface); }
+    .nms-title { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+    .nms h2 { min-width:0; overflow:hidden; outline:0; padding-left:4px; font-size:15px; font-weight:800; letter-spacing:-.02em; text-overflow:ellipsis; white-space:nowrap; }
+    .nms-x { display:grid; place-items:center; width:36px; height:36px; flex-shrink:0; border:0; border-radius:50%; background:var(--bg); color:var(--ink); }
+    .nms-find { display:flex; align-items:center; gap:9px; height:46px; margin-top:9px; padding:0 6px 0 15px; border:1.5px solid transparent; border-radius:23px; background:var(--bg); color:var(--muted); transition:border-color .2s; }
+    .nms-find:focus-within { border-color:var(--blue); }
+    .nms .nms-find input { flex:1; min-width:0; height:100%; margin:0; padding:0; border:0; outline:0; background:transparent; box-shadow:none; color:var(--ink); font-size:16px; font-weight:500; -webkit-appearance:none; appearance:none; }
+    .nms .nms-find input::placeholder { color:var(--muted); opacity:.85; font-size:13.5px; font-weight:400; }
+    .nms .nms-find input::-webkit-search-cancel-button { display:none; }
+    .nms-clear { height:34px; padding:0 12px; border:0; border-radius:17px; background:var(--surface); color:var(--ink); font-size:12px; font-weight:700; }
+    .nms-body { flex:1; min-height:0; padding:10px 14px calc(18px + env(safe-area-inset-bottom, 0px)); overflow-y:auto; overscroll-behavior:contain; }
+    .nms-row { display:flex; align-items:center; gap:11px; width:100%; min-width:0; min-height:54px; margin-bottom:6px; padding:8px 14px 8px 10px; border:1.5px solid transparent; border-radius:17px; background:var(--surface); color:var(--ink); text-align:left; animation:nm-in .3s var(--ease) backwards; animation-delay:calc(var(--i, 0) * 20ms); transition:transform .15s; }
+    .nms-row:active { transform:scale(.985); }
+    .nms-row[aria-pressed="true"] { border-color:var(--blue); }
+    .nms-row > .nm-in { flex:1; min-width:0; }
+    .nms-row em { flex-shrink:0; font-size:13px; font-style:normal; font-weight:800; }
+    .nms-row em small { margin-right:4px; font-size:11px; font-weight:500; color:var(--muted); }
+    .nms-more { display:block; width:100%; height:42px; border:0; background:transparent; color:var(--accent); font-size:12.5px; font-weight:700; }
+    .nms-none { padding:26px 18px !important; text-align:center; font-size:12.5px; line-height:1.5; color:var(--muted); }
+    .nm-ghost { display:block; width:62%; height:13px; border-radius:7px; background:linear-gradient(100deg, var(--line) 35%, var(--surface) 50%, var(--line) 65%) 0 0 / 260% 100%; animation:nm-load 1.2s linear infinite !important; }
 
-    .sms-toast { position:fixed; left:50%; bottom:110px; z-index:210; transform:translateX(-50%); max-width:calc(100% - 32px);
-                 padding:12px 18px; border-radius:16px; background:#0f172a; color:#fff; font-size:10.5px; font-weight:600;
-                 box-shadow:0 18px 40px -12px rgba(0,0,0,.4); }
-    .sms-toast.is-error { background:var(--red); }
+    /* Confirm */
+    .nmd { position:fixed; inset:auto 0 0; width:100%; max-width:none; margin:0; padding:10px 18px calc(16px + env(safe-area-inset-bottom, 0px)); border:0; border-radius:26px 26px 0 0; background:var(--surface); color:var(--ink); }
+    .nmd::before { content:""; display:block; width:44px; height:5px; margin:0 auto 14px; border-radius:5px; background:var(--line); }
+    .nmd[open] { animation:nm-up .36s var(--ease); }
+    @media (min-width:640px) { .nmd { inset:0; width:370px; height:max-content; margin:auto; padding:22px 20px 14px; border-radius:26px; } .nmd::before { display:none; } .nmd[open] { animation-name:nm-rise; } }
+    .nmd-ico { display:grid; place-items:center; width:56px; height:56px; margin:0 auto 10px; border-radius:50%; background:var(--blue-t); color:var(--accent); }
+    .nmd h2 { text-align:center; font-size:16.5px; font-weight:800; letter-spacing:-.025em; }
+    .nmd > p { margin-top:4px; text-align:center; font-size:12.5px; line-height:1.5; color:var(--muted); }
+    .nmd dl { margin:13px 0 0; padding:2px 14px; border-radius:16px; background:var(--bg); font-size:12.5px; }
+    .nmd dl div { display:flex; justify-content:space-between; gap:16px; padding:9px 0; }
+    .nmd dl div + div { border-top:1px solid var(--line); }
+    .nmd dt { color:var(--muted); }
+    .nmd dd { min-width:0; margin:0; font-weight:700; text-align:right; overflow-wrap:anywhere; }
+    .nmd .nm-go { margin-top:14px; }
+    .nmd-back { display:block; width:100%; height:44px; margin-top:3px; border:0; background:transparent; color:var(--muted); font-size:13px; font-weight:700; }
 
-    /* ═════════ Colour theme: bold tinted cards ═════════ */
-    .sms { --pink:#ea6fb4; --green:#57c25c; --blue:#3b78f0; --night:#121a2e; --coral:#ec5c3d; }
+    .nm-toast { position:fixed; left:50%; bottom:calc(var(--tabbar) + env(safe-area-inset-bottom, 0px) + 14px); z-index:210; width:max-content; max-width:calc(100% - 32px); padding:12px 18px; border-radius:22px; background:#18181b; color:#fff; font-size:12.5px; font-weight:600; text-align:center; transform:translateX(-50%); box-shadow:0 0 0 1px rgba(255,255,255,.1), 0 18px 40px -12px rgba(0,0,0,.5); animation:nm-toast .3s var(--ease); }
+    .nm-toast.is-error { background:var(--blue-2); }
+    @media (min-width:1024px) { .nm-toast { bottom:26px; } }
 
-    /* Step 1 — two coloured tiles */
-    .sms-where { gap:10px; padding:0; border:0; background:transparent; }
-    .sms-where-opt {
-        position:relative; justify-content:flex-start; gap:10px; min-height:74px; padding:14px; border-radius:20px;
-        color:#fff; opacity:.55; filter:saturate(.75); transform:scale(.98);
-        transition:opacity .25s, filter .25s, transform .3s cubic-bezier(.2,.7,.2,1), box-shadow .3s;
-    }
-    .sms-where-opt[data-tab="usa"]    { background:var(--blue); }
-    .sms-where-opt[data-tab="global"] { background:var(--green); }
-    .sms-where-opt small, .sms-where-opt.is-active small { color:rgba(255,255,255,.85); }
-    .sms-where-opt b { font-size:12.5px; }
-    .sms-where-opt:not(.is-active) .sms-where-ico { color:#fff; }
-    .sms-where-ico { background:rgba(255,255,255,.2); }
-    .sms-where-ico img { border:2px solid rgba(255,255,255,.9); }
-    .sms-where-opt.is-active { opacity:1; filter:none; transform:none; }
-    .sms-where-opt[data-tab="usa"].is-active    { background:var(--blue);  box-shadow:0 16px 30px -14px rgba(59,120,240,.8); }
-    .sms-where-opt[data-tab="global"].is-active { background:var(--green); box-shadow:0 16px 30px -14px rgba(87,194,92,.8); }
-    .sms-where-opt.is-active::after {   /* tick badge */
-        content:""; position:absolute; top:10px; right:10px; width:20px; height:20px; border-radius:999px;
-        background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23111827' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/11px no-repeat;
-        animation:sms-pop-in .35s cubic-bezier(.3,1.6,.5,1);
-    }
+    .nm button:focus-visible, .nm a:focus-visible, .nm summary:focus-visible, .nms button:focus-visible, .nmd button:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+    @media (max-width:359px) { .nm-card { padding:11px 10px 12px; } .nm-pops { margin:9px -10px 0; padding:2px 6px; } .nm-tab { font-size:12px; gap:6px; } }
 
-    /* Step numbers + main button in the bright blue */
-    .sms-num { box-shadow:0 8px 16px -8px rgba(59,120,240,.8); }
-    .sms-cta:not(:disabled) { box-shadow:0 14px 28px -14px rgba(59,120,240,.85); }
-
-    /* Price cards — each option its own colour */
-    .sms-pill { border:0; color:#fff; padding:14px 13px 12px; min-height:108px; }
-    .sms-tier.tone-0 { --tone:var(--pink); }
-    .sms-tier.tone-1 { --tone:var(--green); }
-    .sms-tier.tone-2 { --tone:var(--blue); }
-    .sms-tier.tone-3 { --tone:var(--night); }
-    .sms-tier.tone-4 { --tone:var(--coral); }
-    .dark .sms-tier.tone-3 { --tone:#25304f; }
-    .sms-tier .sms-pill { background:var(--tone, var(--blue)); }
-    .sms-pill-price { color:#fff; font-size:19px; margin-top:4px; }
-    .sms-pill-meta { color:rgba(255,255,255,.88); }
-    .sms-pill-meta i { background:#fff; }
-    .sms-pill-meta i.low { background:#fde68a; }
-    .sms-tag, .sms-tag.is-best, .dark .sms-tag.is-best { background:rgba(255,255,255,.22); color:#fff; }
-    .sms-radio { order:2; width:26px; height:26px; border:0; background:rgba(255,255,255,.22); color:var(--tone, var(--blue)); }
-    .sms-pill-top .sms-tag { order:1; }
-    .sms-radio svg { width:12px; height:12px; color:inherit; }
-    .sms-tier:hover .sms-pill { filter:brightness(1.05); }
-
-    .sms-tier input:checked + .sms-pill,
-    .dark .sms-tier input:checked + .sms-pill {
-        border-color:transparent; background:var(--tone, var(--blue)); transform:translateY(-2px);
-        box-shadow:0 0 0 3px var(--card), 0 0 0 5.5px var(--tone, var(--blue)), 0 16px 28px -14px rgba(15,23,42,.55);
-    }
-    .sms-tier input:checked + .sms-pill .sms-radio,
-    .dark .sms-tier input:checked + .sms-pill .sms-radio { background:#fff; border-color:#fff; }
-    .sms-tier input:checked + .sms-pill .sms-radio svg { opacity:1; transform:none; }
-    .sms-skel { height:108px; }
-
-    /* Popular chips get a soft tint when picked */
-    .sms-chip.is-active { border-color:var(--blue); background:rgba(59,120,240,.1); }
-    .dark .sms-chip.is-active { background:rgba(59,120,240,.18); }
-
-    /* Order cards: a coloured strip by status */
-    .sms-order { position:relative; overflow:hidden; padding-left:18px; }
-    .sms-order::before { content:""; position:absolute; left:0; top:0; bottom:0; width:5px; background:var(--blue); }
-    .sms-order:has(.sms-badge.completed)::before { background:var(--green); }
-    .sms-order:has(.sms-badge.cancelled)::before { background:#b8bfd0; }
-    .sms-code { border-color:var(--blue); background:rgba(59,120,240,.08); }
-    .sms-code p { color:var(--blue); }
-
-    @keyframes sms-pop-in { from { transform:scale(0); } to { transform:scale(1); } }
-
-    /* ═════ Responsive tuning ═════ */
-    .sms { min-width:0; }
-    .sms-name, .sms-where-opt b, .sms-where-opt small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-    .sms-where-opt > span:last-child { min-width:0; }
-    /* Small phones: location tiles stack icon over text so names never wrap */
-    @media (max-width:374px) {
-        .sms-where-opt { flex-direction:column; align-items:flex-start; gap:8px; min-height:0; padding:12px; }
-        .sms-where-ico { width:30px; height:30px; }
-        .sms-card { padding:14px; border-radius:18px; }
-        .sms-chips { margin:0 -14px; padding:2px 14px 4px; }
-        .sms-pill { padding:12px 11px 11px; min-height:96px; }
-        .sms-pill-price { font-size:16px; }
-        .sms-step-head h3 { font-size:14.5px; }
-    }
-    /* Tablets */
-    @media (min-width:640px) and (max-width:1023px) {
-        .sms-where-opt { min-height:70px; }
-        .sms-tiers { grid-template-columns:repeat(3, minmax(0,1fr)); }
-        .sms-side { grid-template-columns:repeat(2, minmax(0,1fr)); align-items:start; }
-    }
-    /* Desktop: price cards in tidy rows of four */
-    @media (min-width:1024px) { .sms-tiers { grid-template-columns:repeat(4, minmax(0,1fr)); } }
-    @media (min-width:1440px) { .sms-tiers { grid-template-columns:repeat(5, minmax(0,1fr)); } }
-    /* Price cards: let the page scroll, never a cramped box inside the card */
-    .sms-tiers { max-height:none; overflow:visible; }
-    /* Search results never wider than the screen */
-    .sms-results { max-width:100%; }
-    @media (min-width:1024px) { .sms-results { max-height:380px; } }
-
-    /* ═════ Overflow guard ═════ */
-    .sms, .sms-grid, .sms-side { min-width:0; }
-    .sms-grid > *, .sms-card, .sms-block, .sms-search, .sms-order { min-width:0; max-width:100%; }
-    .sms-where-opt b { color:#fff; }
-    .sms-step-head h3, .sms-side-head h3 { color:var(--ink); }
+    @keyframes nm-rise  { from { opacity:0; transform:translateY(12px); } }
+    @keyframes nm-in    { from { opacity:0; transform:translateY(-4px); } }
+    @keyframes nm-up    { from { transform:translateY(100%); } }
+    @keyframes nm-fade  { from { opacity:0; } }
+    @keyframes nm-pop   { from { opacity:0; transform:scale(.9); } 60% { transform:scale(1.03); } }
+    @keyframes nm-toast { from { opacity:0; transform:translate(-50%, 12px); } }
+    @keyframes nm-load  { from { background-position:100% 0; } to { background-position:-60% 0; } }
+    @media (prefers-reduced-motion: reduce) { .nm *, .nm-card, .nms, .nms *, .nmd, .nm-toast { animation:none !important; transition:none !important; } }
 </style>
+
 @include('partials.banners', ['class' => 'mb-4'])
 
-<div class="sms">
-<div class="sms-grid">
+<div class="nm">
+    <a href="#my-numbers" class="nm-hist">{!! $line($phone, 15) !!}{{ __('My numbers') }}</a>
 
-    {{-- ═══════════════ Order form ═══════════════ --}}
-    <div>
-        <p class="sms-eyebrow">{{ __('Step 1 · Choose where') }}</p>
-
-        <div class="sms-where" role="tablist" aria-label="{{ __('Number pool') }}"
-             @if (! ($usaEnabled && $globalEnabled)) style="grid-template-columns:1fr" @endif>
-            @if ($usaEnabled)
-                <button type="button" role="tab" class="sms-where-opt" data-tab="usa">
-                    <span class="sms-where-ico"><img src="https://flagcdn.com/w80/us.png" alt=""></span>
-                    <span><b>{{ __('United States') }}</b><small>{{ __('Fast US numbers') }}</small></span>
-                </button>
-            @endif
-            @if ($globalEnabled)
-                <button type="button" role="tab" class="sms-where-opt" data-tab="global">
-                    <span class="sms-where-ico">
-                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/></svg>
-                    </span>
-                    <span><b>{{ __('All Countries') }}</b><small>{{ __(':n countries', ['n' => number_format($countryCount)]) }}</small></span>
-                </button>
-            @endif
-        </div>
-
-        @if ($usaError)
-            <p id="err-usa" class="sms-alert" hidden>{{ $usaError }}</p>
-        @endif
-        @if ($countryError)
-            <p id="err-global" class="sms-alert" hidden>{{ $countryError }}</p>
+    <section class="nm-card">
+        @if ($usaEnabled || $globalEnabled)
+            <div class="nm-tabs" role="tablist" aria-label="{{ __('Where the number is from') }}" @if (! ($usaEnabled && $globalEnabled)) hidden @endif>
+                @if ($usaEnabled)
+                    <button type="button" role="tab" class="nm-tab" data-tab="usa" aria-selected="false"><img src="https://flagcdn.com/w80/us.png" alt="" onerror="this.remove()">{{ __('United States') }}</button>
+                @endif
+                @if ($globalEnabled)
+                    <button type="button" role="tab" class="nm-tab" data-tab="global" aria-selected="false"><span>{!! $line('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.500 2.700 3.800 5.700 3.800 9s-1.300 6.300-3.800 9c-2.500-2.700-3.800-5.700-3.800-9S9.500 5.700 12 3z"/>', 20) !!}</span>{{ __('All countries') }}</button>
+                @endif
+            </div>
         @endif
 
-        <section class="sms-card">
+        <div class="nm-body">
+            @if ($usaError)<p id="err-usa" class="nm-bad" hidden>{{ $usaError }}</p>@endif
+            @if ($countryError)<p id="err-global" class="nm-bad" hidden>{{ $countryError }}</p>@endif
 
-            {{-- Country (All Countries only) --}}
-            <div id="country-step" class="sms-block" hidden>
-                <div class="sms-step-head">
-                    <span class="sms-num">2</span>
-                    <h3>{{ __('Choose the country') }}</h3>
-                </div>
-                <div class="sms-search">
-                    <label for="country-search" class="sr-only">{{ __('Search countries') }}</label>
-                    <div class="sms-search-field">
-                        <span id="country-flag" class="sms-ico">
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
-                        </span>
-                        <input id="country-search" type="text" autocomplete="off" role="combobox" aria-controls="country-results"
-                               placeholder="{{ __('Search :n countries', ['n' => number_format($countryCount)]) }}">
-                    </div>
-                    <ul id="country-results" class="sms-results" role="listbox" hidden></ul>
-                </div>
+            <div id="country-step" hidden>
+                <p class="nm-label" id="l-country">{{ __('Country') }}</p>
+                <button type="button" class="nm-box" id="box-country" aria-labelledby="l-country in-country" aria-haspopup="dialog"><span class="nm-face" id="face-country"></span><span class="nm-in" id="in-country"></span>{!! $down !!}</button>
             </div>
 
-            {{-- Service --}}
-            <div class="sms-block">
-                <div class="sms-step-head">
-                    <span class="sms-num" id="service-num">2</span>
-                    <h3>{{ __('Choose the service') }}</h3>
-                </div>
-
-                <div class="sms-search">
-                    <label for="service-search" class="sr-only">{{ __('Search services') }}</label>
-                    <div class="sms-search-field">
-                        <svg class="sms-ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
-                        <input id="service-search" type="text" autocomplete="off" role="combobox" aria-controls="service-results"
-                               placeholder="{{ __('Search services') }}">
-                        <button type="button" id="service-clear" class="sms-clear" aria-label="{{ __('Clear') }}" hidden>
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
-                        </button>
-                    </div>
-                    <ul id="service-results" class="sms-results" role="listbox" hidden></ul>
-                </div>
-
-                <p class="sms-eyebrow" style="margin-top:16px">{{ __('Popular services') }}</p>
-                <div class="sms-chips" id="chips">
+            <div>
+                <p class="nm-label" id="l-service">{{ __('Service') }} <small id="service-count"></small></p>
+                <button type="button" class="nm-box" id="box-service" aria-labelledby="l-service in-service" aria-haspopup="dialog"><span class="nm-face" id="face-service"></span><span class="nm-in" id="in-service"></span>{!! $down !!}</button>
+                <div class="nm-pops" role="group" aria-label="{{ __('Popular services') }}">
                     @foreach ($popular as $name)
-                        <button type="button" class="sms-chip" data-popular="{{ $name }}">
-                            @php $slug = strtolower(preg_replace('/[^a-z0-9]/i', '', $name)); @endphp
-                            <span class="sms-chip-ico">
-                                <img src="https://cdn.simpleicons.org/{{ $slug }}{{ $slug === 'tiktok' ? '/000000/ffffff' : '' }}"
-                                     alt="" width="20" height="20" loading="lazy"
-                                     onerror="this.hidden=true;this.nextElementSibling.hidden=false">
-                                <b class="sms-ico-letter" hidden>{{ mb_substr($name, 0, 1) }}</b>
-                            </span>
-                            {{ $name }}
-                        </button>
+                        <button type="button" class="nm-pop" data-popular="{{ $name }}" aria-pressed="false">{{ $name }}</button>
                     @endforeach
                 </div>
-
-                {{-- Price --}}
-                <div id="tiers-block" style="margin-top:22px" hidden>
-                    <p class="sms-eyebrow">{{ __('Choose a price') }}</p>
-                    <div id="tiers" class="sms-tiers"></div>
-                    <div id="tiers-skeleton" class="sms-tiers" hidden>
-                        <div class="sms-skel"></div><div class="sms-skel"></div><div class="sms-skel"></div><div class="sms-skel"></div>
-                    </div>
-                </div>
-                <p id="tiers-hint" class="sms-note" hidden></p>
-
-                <div id="buy-error" class="sms-error" hidden>
-                    <div id="buy-error-text"></div>
-                    <a id="buy-error-action" href="{{ Route::has('wallet.index') ? route('wallet.index') : '#' }}" hidden>{{ __('Top up wallet') }}</a>
-                </div>
-
-                <button type="button" id="buy" class="sms-cta" disabled>
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg>
-                    <span id="buy-label">{{ __('Choose a service') }}</span>
-                </button>
-            </div>
-        </section>
-    </div>
-
-    {{-- ═══════════════ My numbers + how-to ═══════════════ --}}
-    <div class="sms-side">
-        <section class="sms-card" id="my-numbers">
-            <div class="sms-side-head">
-                <h3>{{ __('My numbers') }}</h3>
-                <span id="orders-count">{{ __('Nothing waiting') }}</span>
             </div>
 
-            <div id="orders-empty" class="sms-empty">
-                <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="color:var(--muted)" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg>
-                <p>{{ __('Your number and its code appear here.') }}</p>
+            <div>
+                <p class="nm-label" id="l-price">{{ __('Price') }} <small id="price-count"></small></p>
+                <button type="button" class="nm-box" id="box-price" aria-labelledby="l-price in-price" aria-haspopup="dialog" disabled><span class="nm-face">{!! $line('<path d="M4 12.500V5.500A1.500 1.500 0 0 1 5.500 4h7l7.500 7.500a1.500 1.500 0 0 1 0 2.100l-5.900 5.900a1.500 1.500 0 0 1-2.100 0z"/><path d="M8.500 8.500v.1"/>', 17) !!}</span><span class="nm-in nm-num" id="in-price"></span>{!! $down !!}</button>
             </div>
 
-            <div id="orders-stack" class="sms-stack" hidden></div>
+            <div class="nm-bad" id="buy-error" role="alert" hidden>
+                <span id="buy-error-text"></span>
+                <a id="buy-error-action" href="{{ Route::has('wallet.index') ? route('wallet.index') : '#' }}" hidden>{{ __('Add funds') }}</a>
+                <button type="button" id="buy-error-reload" hidden>{{ __('Reload') }}</button>
+            </div>
 
-            <a id="orders-more" class="sms-more" hidden
-               href="{{ Route::has('orders.index') ? route('orders.index') : '#' }}">
-                <span id="orders-more-text">{{ __('View all') }}</span>
-            </a>
+            <div>
+                <p class="nm-label">{{ __('Charge') }}</p>
+                <div class="nm-charge"><b class="nm-num" id="total"></b><small>{{ __('Wallet:') }} <span class="nm-num" data-wallet-balance>{{ $wallet }}</span></small></div>
+            </div>
+            <button type="button" class="nm-go" id="buy" disabled><span id="buy-label"></span></button>
+            <p class="nm-rule">{{ __('No code? Cancel and get a full refund.') }}</p>
+        </div>
+    </section>
+
+    <div class="nm-side" id="my-numbers">
+        <section>
+            <div class="nm-h"><h2>{{ __('My numbers') }}</h2><span id="orders-count"></span></div>
+            <div id="orders-empty" class="nm-none"><span class="nm-face">{!! $line($phone, 18) !!}</span>{{ __('Your number and its code will show up here.') }}</div>
+            <div id="orders-stack" class="nm-stack" hidden></div>
+            <a id="orders-more" class="nm-more" style="margin-top:9px" hidden href="{{ Route::has('orders.index') ? route('orders.index') : '#' }}"><span id="orders-more-text"></span></a>
         </section>
 
-        <section class="sms-card" id="how-to">
-            <div class="sms-side-head"><h3 style="font-size:18px">{{ __('How to place an order') }}</h3></div>
-
+        <details class="nm-how">
+            <summary><span class="nm-face">?</span><span>{{ __('How it works') }}</span>{!! $down !!}</summary>
             @if ($tutorial)
-                <div class="sms-video">
-                    <iframe src="{{ $tutorial }}" title="{{ __('How to place an order') }}" loading="lazy"
-                            referrerpolicy="strict-origin-when-cross-origin"
-                            allow="accelerometer; clipboard-write; encrypted-media; picture-in-picture" allowfullscreen></iframe>
-                </div>
+                <iframe src="{{ $tutorial }}" title="{{ __('How it works') }}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; clipboard-write; encrypted-media; picture-in-picture" allowfullscreen></iframe>
             @endif
-
-            <ol class="sms-steps">
-                @foreach ([
-                    __('Pick United States or the country you need.'),
-                    __('Tap a popular service or search for yours.'),
-                    __('Choose a price, then press Buy.'),
-                    __('Enter the number in the app and request the code — it appears under My numbers.'),
-                    __('No code? Wait for the timer, then cancel for a full refund.'),
-                ] as $i => $step)
-                    <li><span>{{ $i + 1 }}</span><span>{{ $step }}</span></li>
-                @endforeach
+            <ol>
+                <li>{{ __('Choose United States or another country.') }}</li>
+                <li>{{ __('Choose the app you need the code for.') }}</li>
+                <li>{{ __('Pick a price and buy the number.') }}</li>
+                <li>{{ __('Type the number in the app and ask for the code. It shows under My numbers.') }}</li>
+                <li>{{ __('No code? Wait for the timer, then cancel for a full refund.') }}</li>
             </ol>
-        </section>
+        </details>
     </div>
 </div>
 
-{{-- ═══════════════ Confirm purchase ═══════════════ --}}
-<div id="confirm-buy" class="sms sms-modal" hidden>
-    <div class="sms-modal-scrim" data-confirm-close></div>
-    <div class="sms-modal-card" role="dialog" aria-modal="true" aria-labelledby="cb-title">
-        <h3 id="cb-title">{{ __('Confirm purchase') }}</h3>
-        <p>{{ __('Review before we charge your wallet.') }}</p>
-
-        <div class="sms-summary">
-            <div><span>{{ __('Service') }}</span><b id="cb-service"></b></div>
-            <div><span>{{ __('Where') }}</span><b id="cb-pool"></b></div>
-            <div class="sms-total"><span>{{ __('Total') }}</span><b id="cb-price"></b></div>
-        </div>
-
-        <p class="sms-fine">{{ __('The number is rented — enter it in the app and request your code. No code? Cancel for a full refund.') }}</p>
-
-        <div class="sms-modal-actions">
-            <button type="button" class="sms-btn-ghost" data-confirm-close>{{ __('Back') }}</button>
-            <button type="button" class="sms-btn-primary" id="cb-confirm">{{ __('Confirm & buy') }}</button>
+<dialog class="nms" id="sheet" aria-labelledby="sheet-title">
+    <div class="nms-head">
+        <div class="nms-title"><h2 id="sheet-title" tabindex="-1" autofocus></h2><button type="button" class="nms-x" id="sheet-x" aria-label="{{ __('Close') }}">{!! $line('<path d="M6 6l12 12M18 6 6 18"/>', 16) !!}</button></div>
+        <div class="nms-find" id="sheet-find">
+            {!! $line('<circle cx="11" cy="11" r="6.500"/><path d="m16 16 4.500 4.500"/>', 18) !!}
+            <input id="sheet-q" type="search" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="{{ __('Search') }}">
+            <button type="button" class="nms-clear" id="sheet-clear" hidden>{{ __('Clear') }}</button>
         </div>
     </div>
-</div>
+    <div class="nms-body" id="sheet-body"></div>
+</dialog>
 
-<div id="toast" class="sms sms-toast" role="status" aria-live="polite" hidden></div>
-</div>
+<dialog class="nmd" id="confirm-buy" aria-labelledby="cb-title">
+    <div class="nmd-ico">{!! $line($phone, 26) !!}</div>
+    <h2 id="cb-title">{{ __('Check before you pay') }}</h2>
+    <p>{{ __('The number is rented for one code. No code? Cancel for a full refund.') }}</p>
+    <dl>
+        <div><dt>{{ __('Service') }}</dt><dd id="cb-service"></dd></div>
+        <div><dt>{{ __('Country') }}</dt><dd id="cb-pool"></dd></div>
+        <div><dt>{{ __('Total') }}</dt><dd class="nm-num" id="cb-price"></dd></div>
+    </dl>
+    <button type="button" class="nm-go" id="cb-confirm"></button>
+    <button type="button" class="nmd-back" id="cb-back">{{ __('Go back') }}</button>
+</dialog>
+
+<div id="toast" class="nm-toast" role="status" aria-live="polite" hidden></div>
+<template id="search-ico">{!! $line('<circle cx="11" cy="11" r="6.500"/><path d="m16 16 4.500 4.500"/>', 16) !!}</template>
+<template id="globe-ico">{!! $line('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.500 2.700 3.800 5.700 3.800 9s-1.300 6.300-3.800 9c-2.500-2.700-3.800-5.700-3.800-9S9.500 5.700 12 3z"/>', 17) !!}</template>
 @endsection
 
 @push('scripts')
-<script>
-    window.NUMBERS = {
-        tab: @json($tab),
-        pollUsa: @json($pollUsa),
-        pollGlobal: @json($pollGlobal),
-        cancelLock: @json($cancelLock),
-        countries: @json($countries),
-        usaServices: @json($usaServices),
-        orders: @json($orders),
-        routes: {
-            usaServices:    @json(route('numbers.usa.services')),
-            globalServices: @json(url('/numbers/services')),
-            globalPrices:   @json(route('numbers.prices')),
-            purchase:       @json(route('numbers.store')),
-            order:          @json(url('/numbers/order')),
-        },
-    };
-</script>
+@php
+    $nmData = [
+        'tab' => $tab, 'pollUsa' => $pollUsa, 'pollGlobal' => $pollGlobal, 'cancelLock' => $cancelLock,
+        'countries' => $countries, 'usaServices' => $usaServices, 'orders' => $orders, 'logos' => $logos,
+        'zero' => config('services.numbers.currency.symbol', '₦') . '0',
+        'routes' => [
+            'globalServices' => url('/numbers/services'), 'globalPrices' => route('numbers.prices'),
+            'purchase' => route('numbers.store'), 'order' => url('/numbers/order'),
+        ],
+    ];
+@endphp
+<script>window.NUMBERS = {{ \Illuminate\Support\Js::from($nmData) }};</script>
 @verbatim
 <script>
 (function () {
@@ -569,10 +316,9 @@
     const $    = (id) => document.getElementById(id);
     const show = (node, on) => { if (node) node.hidden = !on; };
     const n    = (v) => Number(v).toLocaleString();
+    const sheet = $('sheet'), modal = $('confirm-buy');
 
-    // Overlays live directly in <body>: inside the scrolling page they get
-    // trapped under the bottom nav (iOS stacks scroll containers separately).
-    ['confirm-buy', 'toast'].forEach((id) => { const node = $(id); if (node) document.body.appendChild(node); });
+    document.body.append(sheet, modal, $('toast'));   // above the bottom nav on iPhones
 
     function el(tag, cls, text) {
         const node = document.createElement(tag);
@@ -629,7 +375,7 @@
     function toast(message, tone = 'ok') {
         const t = $('toast');
         t.textContent = message;
-        t.className = 'sms sms-toast' + (tone === 'error' ? ' is-error' : '');
+        t.className = 'nm-toast' + (tone === 'error' ? ' is-error' : '');
         show(t, true);
         clearTimeout(toastTimer);
         toastTimer = setTimeout(() => show(t, false), 3600);
@@ -637,445 +383,231 @@
 
     function setBalance(money) {
         if (!money) return;
-        document.querySelectorAll('#wallet-balance, [data-wallet-balance]')
-            .forEach((node) => { node.textContent = money.formatted; });
+        document.querySelectorAll('#wallet-balance, [data-wallet-balance]').forEach((node) => { node.textContent = money.formatted; });
     }
 
-    function flag(iso, name, cls) {
-        if (iso) {
-            const img = document.createElement('img');
-            img.src = 'https://flagcdn.com/w40/' + iso + '.png';
-            img.srcset = 'https://flagcdn.com/w80/' + iso + '.png 2x';
-            img.alt = ''; img.loading = 'lazy';
-            img.className = cls || 'sms-flag';
-            return img;
-        }
-        return el('span', 'sms-avatar', (name || '?').slice(0, 2).toUpperCase());
-    }
+    /* ═══════════════ Pictures ═══════════════ */
 
-    // Brand icons are rendered server-side on the popular chips; reuse them
-    // in search results when the name matches.
-    const chipIcons = {};
-    document.querySelectorAll('[data-popular]').forEach((chip) => {
-        const ico = chip.querySelector('.sms-chip-ico');
-        if (ico) chipIcons[chip.dataset.popular.toLowerCase()] = ico.innerHTML;
-    });
-
-    // Every service gets a logo attempt from the icon CDN (by name); if there
-    // isn't one, a letter shows instead. Popular ones reuse the chip's icon.
-    const iconTried = {};
-    function avatar(name) {
-        const key = (name || '').toLowerCase();
-        const hit = Object.keys(chipIcons).find((k) => key === k || key.startsWith(k + ' '));
-        const a = el('span', 'sms-avatar');
-        if (hit) { a.innerHTML = chipIcons[hit]; return a; }
-
-        const letter = el('b', 'sms-ico-letter', (name || '?').slice(0, 1).toUpperCase());
-        const slug = key.split(/[\s(\-–/]/)[0].replace(/[^a-z0-9]/g, '');
-
-        if (slug.length < 2 || iconTried[slug] === false) {
-            a.append(letter);
-            return a;
-        }
-
+    function flag(iso, name) {
+        const box = el('span', 'nm-face');
+        if (!iso) { box.textContent = (name || '?').slice(0, 2).toUpperCase(); return box; }
         const img = document.createElement('img');
-        img.src = 'https://cdn.simpleicons.org/' + slug;
-        img.alt = ''; img.width = 18; img.height = 18; img.loading = 'lazy';
-        letter.hidden = true;
-        img.onerror = () => { iconTried[slug] = false; img.hidden = true; letter.hidden = false; };
-        a.append(img, letter);
-        return a;
+        img.src = 'https://flagcdn.com/w80/' + iso + '.png'; img.alt = ''; img.loading = 'lazy';
+        img.onerror = () => { box.textContent = (name || '?').slice(0, 2).toUpperCase(); };
+        box.append(img);
+        return box;
     }
 
-    /* ═══════════════ Search dropdown ═══════════════ */
-
-    function searchBox({ input, results, items, row, onPick }) {
-        let filtered = [], active = -1;
-
-        function filter(force) {
-            const q = (force != null ? force : input.value).trim().toLowerCase();
-            const starts = [], contains = [];
-            items().forEach((it) => {
-                const name = (it.name || '').toLowerCase();
-                if (!q || name.startsWith(q)) starts.push(it);
-                else if (name.includes(q)) contains.push(it);
-            });
-            filtered = starts.concat(contains).slice(0, 100);
-            active = filtered.length ? 0 : -1;
-            draw();
+    // Our own logos first, then the icon library, then a letter.
+    const noIcon = {};
+    function face(name) {
+        const box = el('span', 'nm-face'), words = (name || '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+        const key = words[0] === 'x' ? 'twitter' : words.find((w) => Object.prototype.hasOwnProperty.call(cfg.logos, w));
+        const letter = (name || '?').slice(0, 1).toUpperCase();
+        if (key && cfg.logos[key]) {
+            const [back, front, path] = cfg.logos[key], ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path');
+            svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('fill', 'currentColor');
+            ['width', 'height'].forEach((d) => svg.style.setProperty(d, '52%', 'important'));
+            p.setAttribute('d', path); svg.append(p); box.append(svg);
+            box.classList.add('has-logo'); box.style.background = back; box.style.color = front;
+            return box;
         }
-
-        function draw() {
-            results.replaceChildren();
-            if (!filtered.length) {
-                results.append(el('li', 'sms-results-empty', 'Nothing matches that.'));
-            }
-            filtered.forEach((it, i) => {
-                const li = el('li', 'sms-result' + (i === active ? ' is-active' : ''));
-                li.setAttribute('role', 'option');
-                row(li, it);
-                // mousedown fires before the input's blur, so the pick lands.
-                li.addEventListener('mousedown', (e) => { e.preventDefault(); choose(it); });
-                results.append(li);
-            });
-            show(results, true);
-        }
-
-        function choose(it) {
-            show(results, false);
-            onPick(it);
-            input.blur();
-        }
-
-        input.addEventListener('focus', () => {
-            if (input.disabled) return;
-            // Showing a chosen value? Open the full list instead of just it.
-            filter(input.dataset.chosen && input.value === input.dataset.chosen ? '' : null);
-            if (input.dataset.chosen && input.value === input.dataset.chosen) input.select();
-        });
-        input.addEventListener('input', () => filter());
-        input.addEventListener('keydown', (e) => {
-            if (results.hidden) return;
-            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-                e.preventDefault();
-                if (!filtered.length) return;
-                active = e.key === 'ArrowDown'
-                    ? Math.min(active + 1, filtered.length - 1)
-                    : Math.max(active - 1, 0);
-                draw();
-                const node = results.children[active];
-                if (node) node.scrollIntoView({ block: 'nearest' });
-            } else if (e.key === 'Enter') {
-                e.preventDefault();
-                if (filtered[active]) choose(filtered[active]);
-            } else if (e.key === 'Escape') {
-                show(results, false);
-                input.blur();
-            }
-        });
-        input.addEventListener('blur', () => {
-            setTimeout(() => show(results, false), 120);
-            // Typed something and walked away: put the chosen value back.
-            if (input.dataset.chosen && input.value !== input.dataset.chosen) {
-                input.value = input.dataset.chosen;
-            }
-        });
-
-        return { close() { show(results, false); } };
+        const slug = words[0] || '';
+        if (slug.length < 2 || noIcon[slug]) { box.textContent = letter; return box; }
+        const img = document.createElement('img');
+        img.className = 'is-ico'; img.alt = ''; img.loading = 'lazy';
+        img.onerror = () => { noIcon[slug] = true; box.textContent = letter; };
+        img.src = 'https://cdn.simpleicons.org/' + slug;
+        box.append(img);
+        return box;
     }
 
     /* ═══════════════ State ═══════════════ */
 
-    let source      = cfg.tab;   // 'usa' | 'global'
-    let pick        = null;      // { code } for USA, { quote } for global
-    let serviceName = '';
-    let serviceCode = '';
-    let countryId   = '';
-    let countryName = '';
-    let globalList  = [];
-    let buying      = false;
+    let source = cfg.tab, country = null, service = null, options = [], pick = null;
+    let globalList = [], buying = false, unsure = false, loads = 0, asks = 0;
 
-    // USA lists the same service several times — one row per pool/price.
-    // Group by name; the pools become the price options.
-    const usaGroups = new Map();
-    (cfg.usaServices || []).forEach((s) => {
-        const key = (s.name || '').trim();
-        if (!usaGroups.has(key)) usaGroups.set(key, []);
-        usaGroups.get(key).push(s);
-    });
-    const usaItems = Array.from(usaGroups, ([name, entries]) => {
-        entries.sort((a, b) => a.price.amount - b.price.amount);
-        return { name, entries, price: entries[0].price };
-    });
+    // The USA pool lists a service once per price. Group them: the prices become the choices.
+    const groups = new Map();
+    (cfg.usaServices || []).forEach((s) => { const k = (s.name || '').trim(); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(s); });
+    const usaList = Array.from(groups, ([name, entries]) => { entries.sort((a, b) => a.price.amount - b.price.amount); return { name, entries, price: entries[0].price }; });
+    const list = () => (source === 'usa' ? usaList : globalList);
 
-    const cInput = $('country-search'), sInput = $('service-search'),
-          tiers  = $('tiers'), hint = $('tiers-hint'), buyBtn = $('buy'), buyLabel = $('buy-label');
+    /* ═══════════════ The three boxes ═══════════════ */
 
-    /* ═══════════════ Country ═══════════════ */
+    function fill(id, title, sub, empty, tag) {
+        const node = $('in-' + id), b = el('b', null, title);
+        if (tag) b.append(el('span', 'nm-tag', tag));
+        node.replaceChildren(b); if (sub) node.append(el('small', null, sub));
+        node.classList.toggle('is-empty', !!empty);
+    }
+    function setFace(id, node) { node.id = 'face-' + id; $('face-' + id).replaceWith(node); }
+    function plain(tpl) { const f = el('span', 'nm-face'); f.append(document.importNode($(tpl).content, true)); return f; }
+    function flash(id) { const b = $('box-' + id); b.classList.remove('is-new'); void b.offsetWidth; b.classList.add('is-new'); }
+    function loading(id) { $('in-' + id).replaceChildren(el('span', 'nm-ghost')); $('in-' + id).classList.remove('is-empty'); }
 
-    searchBox({
-        input: cInput,
-        results: $('country-results'),
-        items: () => cfg.countries || [],
-        row(li, c) {
-            li.append(flag(c.iso, c.name), el('span', 'sms-name', c.name));
-        },
-        onPick(c) {
-            countryId = String(c.id);
-            countryName = c.name;
-            cInput.value = c.name;
-            cInput.dataset.chosen = c.name;
-            $('country-flag').replaceChildren(flag(c.iso, c.name));
-            loadGlobalServices();
-        },
-    });
+    function stock(o) { return o.available != null ? n(o.available) + ' in stock' : 'Ready to use'; }
 
-    /* ═══════════════ Service ═══════════════ */
+    function draw() {
+        $('total').textContent = pick ? pick.price.formatted : cfg.zero;
+        const buy = $('buy');
+        buy.disabled = !pick || buying || unsure;
+        $('buy-label').textContent = buying ? 'Buying…' : pick ? 'Buy number' : source === 'global' && !country ? 'Choose a country' : !service ? 'Choose a service' : 'Choose a price';
+        // A soft ring shows the next box to tap.
+        const next = source === 'global' && !country ? 'country' : !service ? 'service' : null;
+        ['country', 'service'].forEach((k) => $('box-' + k).classList.toggle('is-next', k === next && !$('box-' + k).disabled));
+        document.querySelectorAll('.nm-pop').forEach((p) => p.setAttribute('aria-pressed', service && sameName(service.name, p.dataset.popular) ? 'true' : 'false'));
+    }
+    function sameName(a, b) { a = a.toLowerCase(); b = b.toLowerCase(); return a === b || a.startsWith(b + ' '); }
 
-    searchBox({
-        input: sInput,
-        results: $('service-results'),
-        items: () => (source === 'usa' ? usaItems : globalList),
-        row(li, s) {
-            li.append(avatar(s.name), el('span', 'sms-name', s.name));
-            if (s.price) {
-                li.append(el('span', 'sms-price',
-                    (s.entries && s.entries.length > 1 ? 'from ' : '') + s.price.formatted));
-            }
-        },
-        onPick: selectService,
-    });
-
-    $('service-clear').addEventListener('click', () => {
-        resetService();
-        sInput.focus();
-    });
-
-    function selectService(item) {
-        serviceName = item.name;
-        sInput.value = item.name;
-        sInput.dataset.chosen = item.name;
-        show($('service-clear'), true);
-        markChips(item.name);
-        clearBuyError();
-
-        if (source === 'usa') {
-            showTiers(item.entries.map((e) => ({ code: e.code, price: e.price })));
-        } else {
-            serviceCode = item.code;
-            loadPrices();
-        }
+    function clearService() {
+        service = null; asks++;
+        setFace('service', plain('search-ico'));
+        const count = list().length;
+        fill('service', count ? 'Choose a service' : source === 'global' && !country ? 'Choose a country first' : 'No services right now', null, true);
+        $('service-count').textContent = count ? n(count) + ' available' : '';
+        $('box-service').disabled = !count;
+        clearPrice();
+    }
+    function clearPrice(message) {
+        options = []; pick = null;
+        fill('price', message || 'Choose a service first', null, true);
+        $('box-price').disabled = true; $('price-count').textContent = '';
+        draw();
+    }
+    function setPrice(o) {
+        pick = o;
+        fill('price', o.price.formatted, stock(o), false, options.length > 1 && o === options[0] ? 'Lowest' : null);
+        flash('price'); draw();
+    }
+    function setOptions(rows) {
+        options = rows;
+        if (!rows.length) return clearPrice('No prices right now');
+        $('box-price').disabled = rows.length < 2;
+        $('price-count').textContent = rows.length > 1 ? n(rows.length) + ' options' : '';
+        setPrice(rows[0]);
     }
 
-    function resetService() {
-        serviceName = '';
-        serviceCode = '';
-        sInput.value = '';
-        delete sInput.dataset.chosen;
-        show($('service-clear'), false);
-        markChips('');
-        resetTiers('');
-    }
-
-    function markChips(name) {
-        const key = (name || '').toLowerCase();
-        document.querySelectorAll('[data-popular]').forEach((chip) => {
-            const want = chip.dataset.popular.toLowerCase();
-            chip.classList.toggle('is-active', !!key && (key === want || key.startsWith(want + ' ')));
-        });
-    }
-
-    document.querySelectorAll('[data-popular]').forEach((chip) => {
-        chip.addEventListener('click', () => {
-            if (source === 'global' && !countryId) {
-                toast('Pick a country first', 'error');
-                return cInput.focus();
-            }
-            if (source === 'global' && !globalList.length) {
-                return toast('Services are still loading — one moment', 'error');
-            }
-
-            const want = chip.dataset.popular.toLowerCase();
-            const list = source === 'usa' ? usaItems : globalList;
-            const found = list.find((i) => i.name.toLowerCase() === want)
-                       || list.find((i) => i.name.toLowerCase().startsWith(want))
-                       || list.find((i) => i.name.toLowerCase().includes(want));
-
-            if (!found) {
-                return toast(chip.dataset.popular + ' is not available here right now', 'error');
-            }
-            selectService(found);
-        });
-    });
-
-    async function loadGlobalServices() {
-        resetService();
-        globalList = [];
-        sInput.disabled = true;
-        sInput.placeholder = 'Loading services…';
-
-        const { ok, body } = await api(cfg.routes.globalServices + '/' + encodeURIComponent(countryId));
-
-        if (!ok) {
-            sInput.placeholder = 'Unavailable';
-            return buyError(body.message || 'Could not load services.');
-        }
-
-        globalList = body.data || [];
-        sInput.disabled = globalList.length === 0;
-        sInput.placeholder = globalList.length
-            ? 'Search ' + n(globalList.length) + ' services'
-            : 'No services in ' + countryName;
-    }
-
-    /* ═══════════════ Price ═══════════════ */
-
-    function setCta() {
-        if (!serviceName) {
-            buyBtn.disabled = true;
-            buyLabel.textContent = 'Choose a service';
-        } else if (!pick) {
-            buyBtn.disabled = true;
-            buyLabel.textContent = 'Choose a price';
-        } else {
-            buyBtn.disabled = buying;
-            buyLabel.textContent = buying ? 'Buying…' : 'Buy for ' + pick.price;
-        }
-    }
-
-    function resetTiers(message) {
-        tiers.replaceChildren();
-        show($('tiers-block'), false);
-        show($('tiers-skeleton'), false);
-        show(tiers, true);
-        hint.textContent = message || '';
-        show(hint, !!message);
-        pick = null;
-        setCta();
-    }
-
-    function clearBuyError() {
-        show($('buy-error'), false);
-        show($('buy-error-action'), false);
-    }
-
-    function buyError(message, short = false) {
-        $('buy-error-text').textContent = message;
-        show($('buy-error-action'), short);
-        show($('buy-error'), true);
-    }
-
-    function showTiers(options) {
-        tiers.replaceChildren();
-        pick = null;
-
-        if (!options || !options.length) {
-            return resetTiers('No prices available right now.');
-        }
-
-        show($('tiers-block'), true);
-        show(hint, options.length > 1);
-        hint.textContent = options.length > 1 ? 'Higher prices usually come from fresher stock.' : '';
-
-        const check = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
-
-        options.forEach((opt, i) => {
-            const label = el('label', 'sms-tier tone-' + (i % 5));
-            label.style.animationDelay = Math.min(i * 40, 320) + 'ms';
-
-            const input = document.createElement('input');
-            input.type = 'radio';
-            input.name = 'tier';
-            input.value = String(i);
-
-            const pill = el('span', 'sms-pill');
-
-            const top = el('span', 'sms-pill-top');
-            const radio = el('span', 'sms-radio');
-            radio.innerHTML = check;
-            const best = i === 0 && options.length > 1;
-            top.append(radio, el('span', 'sms-tag' + (best ? ' is-best' : ''),
-                best ? 'Best price' : (options.length === 1 ? 'Price' : 'Option ' + (i + 1))));
-
-            const meta = el('span', 'sms-pill-meta');
-            if (opt.available != null) {
-                const dot = el('i', Number(opt.available) < 20 ? 'low' : '');
-                meta.append(dot, document.createTextNode(n(opt.available) + ' in stock'));
-            } else {
-                meta.append(el('i'), document.createTextNode('Ready to use'));
-            }
-
-            pill.append(top, el('span', 'sms-pill-price', opt.price.formatted), meta);
-            label.append(input, pill);
-            tiers.append(label);
-
-            input.addEventListener('change', () => {
-                pick = opt.quote
-                    ? { quote: opt.quote, price: opt.price.formatted, service: serviceName }
-                    : { code: opt.code, price: opt.price.formatted, service: serviceName };
-                clearBuyError();
-                setCta();
-            });
-        });
-
-        setCta();
-        if (options.length === 1) tiers.querySelector('input').click();
-    }
-
-    async function loadPrices() {
-        resetTiers('');
-        show($('tiers-block'), true);
-        show(tiers, false);
-        show($('tiers-skeleton'), true);
-
-        let res;
-        try {
-            res = await api(cfg.routes.globalPrices, {
-                method: 'POST',
-                body: JSON.stringify({ country: Number(countryId), service: serviceCode }),
-            });
-        } catch (e) {
-            console.error('prices', e);
-            show($('tiers-skeleton'), false);
-            return resetTiers('Could not reach the server. Check your connection.');
-        }
-
-        show($('tiers-skeleton'), false);
-        show(tiers, true);
-
-        if (!res.ok) {
-            resetTiers('');
-            return buyError(res.body.message || 'No prices available right now.');
-        }
-
-        showTiers(res.body.data || []);
-    }
-
-    /* ═══════════════ Step 1 — where ═══════════════ */
-
-    function activateTab(name) {
-        source = name;
-
-        document.querySelectorAll('.sms-where-opt').forEach((btn) => {
-            const on = btn.dataset.tab === name;
-            btn.classList.toggle('is-active', on);
-            btn.setAttribute('aria-selected', on ? 'true' : 'false');
-        });
-
+    function setTab(name) {
+        source = name; country = null; globalList = []; loads++;
+        document.querySelectorAll('.nm-tab').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === name ? 'true' : 'false'));
         show($('country-step'), name === 'global');
-        $('service-num').textContent = name === 'global' ? '3' : '2';
-
-        clearBuyError();
-        resetService();
-        globalList = [];
-
-        if (name === 'usa') {
-            sInput.disabled = usaItems.length === 0;
-            sInput.placeholder = usaItems.length
-                ? 'Search ' + n(usaItems.length) + ' services'
-                : 'The USA pool is not responding — try All Countries';
-        } else {
-            countryId = '';
-            countryName = '';
-            cInput.value = '';
-            delete cInput.dataset.chosen;
-            $('country-flag').innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>';
-            sInput.disabled = true;
-            sInput.placeholder = 'Pick a country first';
-        }
-
-        show($('err-usa'), name === 'usa');
-        show($('err-global'), name === 'global');
-
-        const url = new URL(window.location);
-        url.searchParams.set('tab', name);
-        history.replaceState({}, '', url);
+        show($('err-usa'), name === 'usa'); show($('err-global'), name === 'global');
+        setFace('country', plain('globe-ico')); fill('country', 'Choose a country', n((cfg.countries || []).length) + ' countries', true);
+        $('box-country').disabled = !(cfg.countries || []).length;
+        error(''); clearService();
+        const url = new URL(window.location); url.searchParams.set('tab', name); history.replaceState({}, '', url);
     }
 
-    document.querySelectorAll('.sms-where-opt').forEach((b) => {
-        b.addEventListener('click', () => { if (!b.classList.contains('is-active')) activateTab(b.dataset.tab); });
+    async function setCountry(c) {
+        const mine = ++loads;
+        country = c; globalList = []; error('');
+        setFace('country', flag(c.iso, c.name)); fill('country', c.name); flash('country');
+        clearService(); loading('service');
+        let res = null;
+        try { res = await api(cfg.routes.globalServices + '/' + encodeURIComponent(c.id)); } catch (e) { console.error('services', e); }
+        if (mine !== loads) return;   // they already chose another country
+        if (!res || !res.ok) { clearService(); fill('service', 'Could not load services', null, true); return error(res ? res.body.message : 'Could not reach the server. Check your connection.'); }
+        globalList = res.body.data || [];
+        clearService();
+    }
+
+    function setService(s) {
+        service = s; error('');
+        setFace('service', face(s.name)); fill('service', s.name); flash('service');
+        if (source === 'usa') return setOptions(s.entries.map((e) => ({ code: e.code, price: e.price })));
+        loadPrices();
+    }
+
+    async function loadPrices(keepError) {
+        const mine = ++asks;
+        clearPrice(); loading('price'); $('buy-label').textContent = 'Getting prices…';
+        let res = null;
+        try { res = await api(cfg.routes.globalPrices, { method: 'POST', body: JSON.stringify({ country: Number(country.id), service: service.code }) }); } catch (e) { console.error('prices', e); }
+        if (mine !== asks) return;
+        if (!res || !res.ok) { clearPrice('No prices right now'); if (!keepError) error(res ? res.body.message : 'Could not reach the server. Check your connection.'); return; }
+        setOptions(res.body.data || []);
+    }
+
+    function error(message, action) {
+        $('buy-error-text').textContent = message || '';
+        show($('buy-error'), !!message);
+        show($('buy-error-action'), action === 'funds'); show($('buy-error-reload'), action === 'reload');
+    }
+
+    /* ═══════════════ Slide-up list ═══════════════ */
+
+    const q = $('sheet-q'), body = $('sheet-body');
+    let make = null, all = [];
+
+    function openSheet(title, rows, rowFor, placeholder) {
+        all = rows; make = rowFor; q.value = '';
+        $('sheet-title').textContent = title;
+        show($('sheet-find'), !!placeholder); q.placeholder = placeholder || '';
+        sheet.classList.toggle('is-short', !placeholder);
+        find(); sheet.showModal(); body.scrollTop = 0;
+    }
+    function find() {
+        const w = q.value.trim().toLowerCase(), starts = [], has = [];
+        show($('sheet-clear'), !!q.value);
+        all.forEach((r) => { const name = (r.name || '').toLowerCase(); if (!w || name.startsWith(w)) starts.push(r); else if (name.includes(w)) has.push(r); });
+        const rows = starts.concat(has);
+        body.replaceChildren(); more(rows, 0);
+        if (!rows.length) body.append(el('p', 'nms-none', 'Nothing matches "' + q.value.trim() + '".'));
+        body.scrollTop = 0;
+    }
+    function more(rows, from) {
+        body.append(...rows.slice(from, from + 60).map((r, i) => { const b = make(r); b.style.setProperty('--i', Math.min(i, 10)); return b; }));
+        if (rows.length > from + 60) {
+            const b = el('button', 'nms-more', 'Show more'); b.type = 'button';
+            b.addEventListener('click', () => { b.remove(); more(rows, from + 60); }); body.append(b);
+        }
+    }
+    function row(pic, title, sub, end, on, act, tag) {
+        const b = el('button', 'nms-row'), text = el('span', 'nm-in'), t = el('b', null, title);
+        b.type = 'button'; b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        if (tag) t.append(el('span', 'nm-tag', tag));
+        text.append(t); if (sub) text.append(el('small', null, sub));
+        b.append(pic, text); if (end) b.append(end);
+        b.addEventListener('click', () => { sheet.close(); act(); });
+        return b;
+    }
+
+    $('box-country').addEventListener('click', openCountries);
+    function openCountries() {
+        openSheet('Country', cfg.countries || [], (c) => row(flag(c.iso, c.name), c.name, null, null, country === c, () => setCountry(c)), 'Search countries');
+    }
+    $('box-service').addEventListener('click', () => {
+        openSheet(source === 'global' ? country.name : 'United States', list(), (s) => {
+            let end = null;
+            if (s.price) { end = el('em', 'nm-num'); if (s.entries && s.entries.length > 1) end.append(el('small', null, 'from ')); end.append(s.price.formatted); }
+            return row(face(s.name), s.name, null, end, service === s, () => setService(s));
+        }, 'Search services');
     });
-    activateTab(cfg.tab);
+    $('box-price').addEventListener('click', () => {
+        openSheet('Price', options, (o) => row(el('span', 'nm-face nm-num', String(options.indexOf(o) + 1)), o.price.formatted, stock(o), null, pick === o, () => { error(''); setPrice(o); }, o === options[0] ? 'Lowest' : null));
+        body.append(el('p', 'nm-rule nms-none', 'Higher prices usually come from fresher numbers.'));
+    });
+    $('sheet-x').addEventListener('click', () => sheet.close());
+    sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.close(); });
+    $('sheet-clear').addEventListener('click', () => { q.value = ''; q.focus(); find(); });
+    q.addEventListener('input', find);
+    q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); q.blur(); } });
+
+    document.querySelectorAll('.nm-tab').forEach((b) => b.addEventListener('click', () => { if (b.dataset.tab !== source && !buying) setTab(b.dataset.tab); }));
+    document.querySelectorAll('.nm-pop').forEach((chip) => {
+        chip.prepend(face(chip.dataset.popular));
+        chip.addEventListener('click', () => {
+            if (buying) return;
+            if (source === 'global' && !country) { toast('Choose a country first'); return openCountries(); }
+            const want = chip.dataset.popular.toLowerCase(), rows = list();
+            if (!rows.length) return toast('Services are still loading. One moment.', 'error');
+            const hit = rows.find((s) => s.name.toLowerCase() === want) || rows.find((s) => s.name.toLowerCase().startsWith(want)) || rows.find((s) => s.name.toLowerCase().includes(want));
+            if (!hit) return toast(chip.dataset.popular + ' is not available here right now', 'error');
+            setService(hit);
+        });
+    });
+    setTab(cfg.tab);
 
     /* ═══════════════ My numbers ═══════════════
        Every number bought stays on screen with its own timer. */
@@ -1095,7 +627,7 @@
         show(stack, orders.size > 0);
 
         const w = waiting();
-        oCount.textContent = w ? w + ' waiting' : 'Nothing waiting';
+        oCount.textContent = w ? w + ' waiting' : '';
 
         let hidden = 0;
         Array.from(stack.children).forEach((card, i) => {
@@ -1105,14 +637,14 @@
         });
 
         show($('orders-more'), orders.size > 0);
-        $('orders-more-text').textContent = hidden ? hidden + ' more · view all' : 'View all orders';
+        $('orders-more-text').textContent = hidden ? hidden + ' more. View all' : 'View all orders';
     }
 
     function copyButton(read, aria) {
-        const b = el('button', 'sms-copy');
+        const b = el('button', 'nm-copy');
         b.type = 'button';
         b.setAttribute('aria-label', aria);
-        b.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15H4.5A1.5 1.5 0 0 1 3 13.5v-9A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5V5"/></svg>';
+        b.innerHTML = '<svg width="15" height="15" style="width:15px !important;height:15px !important" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15H4.5A1.5 1.5 0 0 1 3 13.5v-9A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5V5"/></svg>';
         b.addEventListener('click', async () => {
             const text = read().trim();
             if (!text || text === '—') return;
@@ -1123,38 +655,38 @@
     }
 
     function buildCard(d) {
-        const card = el('article', 'sms-order');
+        const card = el('article', 'nm-order');
 
-        const head = el('div', 'sms-order-head');
-        const who = el('div', 'sms-order-who');
+        const head = el('div', 'nm-ohead');
+        const who = el('div', 'nm-owho');
         const fslot = el('span');
         const title = el('span');
         who.append(fslot, title);
-        const status = el('span', 'sms-badge');
+        const status = el('span', 'nm-badge');
         head.append(who, status);
 
-        const numBox = el('div', 'sms-box');
-        const num = el('span', 'sms-mono', d.number || '—');
+        const numBox = el('div', 'nm-line');
+        const num = el('span', 'nm-mono', d.number || '—');
         numBox.append(num, copyButton(() => num.textContent, 'Copy number'));
 
-        const codeBox = el('div', 'sms-code');
+        const codeBox = el('div', 'nm-code');
         codeBox.hidden = true;
-        const codeRow = el('div', 'sms-box');
+        const codeRow = el('div', 'nm-line');
         codeRow.style.cssText = 'margin:4px 0 0;padding:0;background:transparent';
-        const code = el('span', 'sms-mono');
+        const code = el('span', 'nm-mono');
         codeRow.append(code, copyButton(() => code.textContent, 'Copy code'));
-        codeBox.append(el('p', null, 'VERIFICATION CODE'), codeRow);
+        codeBox.append(el('p', null, 'Your code'), codeRow);
 
-        const meta = el('div', 'sms-meta');
+        const meta = el('div', 'nm-meta');
         const ref = el('span', null, d.ref);
         const paid = el('span', null, d.charged ? d.charged.formatted : '—');
         meta.append(ref, paid);
 
-        const cancel = el('button', 'sms-cancel');
+        const cancel = el('button', 'nm-cancel');
         cancel.type = 'button';
         cancel.addEventListener('click', () => cancelOrder(d.ref));
 
-        const note = el('p', 'sms-order-note');
+        const note = el('p', 'nm-onote');
 
         card.append(head, numBox, codeBox, meta, cancel, note);
         return { card, fslot, title, status, num, codeBox, code, paid, cancel, note };
@@ -1168,12 +700,11 @@
         nd.paid.textContent = d.charged ? d.charged.formatted : '—';
 
         if (!nd.fslot.firstChild) {
-            const match = (cfg.countries || []).find((c) => c.name === d.country);
-            nd.fslot.replaceChildren(flag(match ? match.iso : (d.mode === 'usa' ? 'us' : null), d.country));
+            nd.fslot.replaceChildren(face(d.service));
         }
 
         const tone = { Waiting: 'waiting', Completed: 'completed', Cancelled: 'cancelled' }[d.status] || 'waiting';
-        nd.status.className = 'sms-badge ' + tone;
+        nd.status.className = 'nm-badge ' + tone;
         nd.status.textContent = d.status;
 
         if (d.code) {
@@ -1205,7 +736,7 @@
                 nd.cancel.disabled = false;
                 nd.cancel.classList.add('is-claim');
                 nd.cancel.textContent = 'Claim refund';
-                nd.note.textContent = 'This number was cancelled by the network — claim your refund.';
+                nd.note.textContent = 'This number was cancelled by the network. Claim your refund.';
             }
         } else {
             const left = cfg.cancelLock - Math.floor(Date.now() / 1000 - d.bought_at);
@@ -1324,91 +855,53 @@
 
     /* ═══════════════ Buy ═══════════════ */
 
-    const modal = $('confirm-buy'), confirmBtn = $('cb-confirm');
+    $('buy').addEventListener('click', () => {
+        if (!pick || buying || unsure) return;
+        $('cb-service').textContent = service.name;
+        $('cb-pool').textContent = source === 'global' ? country.name : 'United States';
+        $('cb-price').textContent = pick.price.formatted;
+        $('cb-confirm').textContent = 'Pay ' + pick.price.formatted;
+        modal.showModal();
+    });
+    $('cb-back').addEventListener('click', () => modal.close());
+    modal.addEventListener('click', (e) => { if (e.target === modal) modal.close(); });
+    $('buy-error-reload').addEventListener('click', () => window.location.reload());
 
-    function openConfirm() {
-        if (!pick || buying) return;
-        $('cb-service').textContent = pick.service || serviceName || 'Number';
-        $('cb-pool').textContent = pick.quote ? (countryName || 'Global') : 'United States';
-        $('cb-price').textContent = pick.price || '';
-        confirmBtn.disabled = false;
-        show(modal, true);
-        document.body.style.overflow = 'hidden';
-    }
+    $('cb-confirm').addEventListener('click', async () => {
+        // One purchase at a time from this page, whatever gets tapped.
+        if (!pick || buying || unsure) return;
+        buying = true; modal.close(); error(''); draw();
 
-    function closeConfirm() {
-        show(modal, false);
-        document.body.style.overflow = '';
-    }
+        const global = source === 'global';
+        const payload = global ? { mode: 'global', quote: pick.quote, service_name: service.name } : { mode: 'usa', code: pick.code };
+        let res = null;
+        try { res = await api(cfg.routes.purchase, { method: 'POST', body: JSON.stringify(payload) }); } catch (e) { console.error('purchase', e); }
+        buying = false;
 
-    modal.querySelectorAll('[data-confirm-close]').forEach((b) => b.addEventListener('click', closeConfirm));
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !modal.hidden) closeConfirm(); });
-    buyBtn.addEventListener('click', openConfirm);
+        // No clear answer: the number may have been bought. Do not let them pay twice by tapping again.
+        if (!res || (!res.ok && res.status >= 500 && !res.body.code)) {
+            unsure = true; draw();
+            return error('We did not get an answer. Reload and check My numbers before you try again.', 'reload');
+        }
+        draw();
 
-    confirmBtn.addEventListener('click', async () => {
-        // One purchase at a time from this page, whatever gets clicked.
-        if (!pick || buying) return;
-        buying = true;
-        confirmBtn.disabled = true;
-        closeConfirm();
-
-        buyBtn.classList.add('is-busy');
-        setCta();
-        clearBuyError();
-
-        const payload = pick.quote
-            ? { mode: 'global', quote: pick.quote, service_name: serviceName }
-            : { mode: 'usa', code: pick.code };
-
-        let res;
-        try {
-            res = await api(cfg.routes.purchase, { method: 'POST', body: JSON.stringify(payload) });
-        } catch (e) {
-            console.error('purchase', e);
-            res = null;
-        } finally {
-            buying = false;
-            buyBtn.classList.remove('is-busy');
-            setCta();
+        if (!res.ok) {
+            const message = res.body.message || 'Could not buy this number.';
+            if (res.body.code === 'INSUFFICIENT_FUNDS') return error(message, 'funds');
+            error(message);
+            if (global) loadPrices(true);
+            return;
+        }
+        if (!res.body.data || !res.body.data.ref) {
+            console.error('purchase: unexpected response', res.body); unsure = true; draw();
+            return error('The order did not come back properly. Reload and check My numbers.', 'reload');
         }
 
-        if (!res) return buyError('Could not reach the server. Check your connection.');
-
-        const { ok, body } = res;
-
-        if (!ok) {
-            const message = body.message || 'Purchase failed';
-
-            if (body.code === 'INSUFFICIENT_FUNDS') return buyError(message, true);
-
-            if (payload.mode === 'global' && serviceCode) {
-                await loadPrices();
-            }
-            // Shown last: loadPrices() resets the area.
-            return buyError(message);
-        }
-
-        if (!body.data || !body.data.ref) {
-            console.error('purchase: unexpected response', body);
-            return buyError('The order did not come back properly. Check My numbers.');
-        }
-
-        try {
-            upsert(body.data);
-            setBalance(body.data.balance);
-        } catch (e) {
-            console.error('render order', e);
-            toast('Number bought — reload to see it', 'error');
-        }
-
-        toast('Number ready — waiting for the SMS');
-
-        // The global quote is spent once a number is issued; fetch fresh ones.
-        if (payload.mode === 'global' && serviceCode) loadPrices();
-
-        if (window.innerWidth < 1024) {
-            $('my-numbers').scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
+        try { upsert(res.body.data); setBalance(res.body.data.balance); }
+        catch (e) { console.error('render order', e); toast('Number bought. Reload to see it.', 'error'); }
+        toast('Number ready. Waiting for the code.');
+        if (global) loadPrices(true);   // a price offer works once, so fetch new ones
+        if (window.innerWidth < 1024) $('my-numbers').scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
 })();
 </script>
