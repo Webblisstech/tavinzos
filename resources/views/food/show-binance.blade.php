@@ -4,35 +4,53 @@
 @section('title', 'Binance Receipt')
 
 @section('content')
+@php
+    $coin = $data['coin'] ?? 'USDT';
+    $qty = $data['quantity'] ?? '0';
+    $network = $data['network'] ?? 'BSC';
+    $to = $data['to'] ?? '—';
+    $from = $data['from'] ?? null;
+    $fee = $data['fee'] ?? '0';
+    $txid = '0x' . bin2hex(random_bytes(16)) . bin2hex(random_bytes(16));
+    $date = now()->format('Y-m-d H:i:s');
+@endphp
+
 <style>
-    .bnr-wrap {
-        max-width: 480px;
-        margin: 40px auto;
-        background: #0b0e11;
-        color: #eaecef;
-        border-radius: 16px;
-        overflow: hidden;
-        box-shadow: 0 10px 40px rgba(0,0,0,.3);
-    }
-    .bnr-head {
+    .bnr {
+        max-width: 420px;
+        margin: 20px auto;
         background: #1e2329;
-        padding: 16px 20px;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        font-size: 12px;
-        color: #848e9c;
+        color: #eaecef;
+        min-height: 100vh;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
-    .bnr-body { padding: 28px 24px 32px; }
-    .bnr-title {
-        text-align: center;
-        font-size: 16px;
+    .bnr-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 16px 16px 12px;
+        border-bottom: 1px solid #2b3139;
+    }
+    .bnr-top a {
+        color: #eaecef;
+        text-decoration: none;
+        font-size: 20px;
+    }
+    .bnr-top h1 {
+        margin: 0;
+        font-size: 17px;
         font-weight: 600;
-        margin-bottom: 24px;
+    }
+    .bnr-body { padding: 24px 20px 40px; }
+    .bnr-label {
+        text-align: center;
+        font-size: 13px;
+        color: #848e9c;
+        margin-bottom: 6px;
     }
     .bnr-amount {
         text-align: center;
-        font-size: 36px;
+        font-size: 34px;
         font-weight: 600;
         margin-bottom: 8px;
     }
@@ -40,114 +58,131 @@
         text-align: center;
         font-size: 14px;
         color: #0ecb81;
-        margin-bottom: 20px;
+        margin-bottom: 16px;
         display: flex;
         align-items: center;
         justify-content: center;
         gap: 6px;
     }
-    .bnr-status::before {
-        content: "";
-        width: 8px;
-        height: 8px;
-        background: #0ecb81;
-        border-radius: 50%;
-    }
+    .bnr-status svg { width: 16px; height: 16px; }
     .bnr-note {
         text-align: center;
         font-size: 13px;
         color: #848e9c;
-        margin-bottom: 28px;
         line-height: 1.5;
+        margin-bottom: 8px;
+    }
+    .bnr-link {
+        text-align: center;
+        font-size: 13px;
+        color: #f0b90b;
+        margin-bottom: 28px;
+    }
+    .bnr-divider {
+        height: 1px;
+        background: #2b3139;
+        margin: 8px 0 16px;
     }
     .bnr-row {
         display: flex;
         justify-content: space-between;
+        align-items: flex-start;
         padding: 12px 0;
-        border-bottom: 1px solid #2b3139;
         font-size: 14px;
     }
-    .bnr-row:last-child { border-bottom: 0; }
-    .bnr-row span:first-child { color: #848e9c; }
-    .bnr-row span:last-child {
-        font-weight: 500;
+    .bnr-row .label { color: #848e9c; flex-shrink: 0; }
+    .bnr-row .value {
         text-align: right;
-        max-width: 55%;
+        max-width: 62%;
         word-break: break-all;
+        font-weight: 500;
+    }
+    .bnr-row .value.yellow { color: #f0b90b; }
+    .bnr-copy {
+        display: inline-block;
+        margin-left: 6px;
+        opacity: .6;
+        vertical-align: middle;
     }
     .bnr-actions {
-        margin-top: 24px;
+        margin-top: 32px;
         text-align: center;
     }
-    .bnr-actions button,
-    .bnr-actions a {
-        display: inline-block;
-        padding: 10px 20px;
+    .bnr-actions button {
+        padding: 12px 28px;
         background: #f0b90b;
         color: #1e2329;
         border: 0;
         border-radius: 8px;
         font-weight: 600;
-        text-decoration: none;
         font-size: 14px;
         cursor: pointer;
     }
 </style>
 
-<div class="bnr-wrap">
-    <div class="bnr-head">
-        <span>BINANCE RECEIPT</span>
-        <span>{{ now()->format('Y-m-d H:i') }}</span>
+<div class="bnr">
+    <div class="bnr-top">
+        <a href="{{ route('food.index') }}">←</a>
+        <h1>Withdrawal Details</h1>
+        <span></span>
     </div>
 
     <div class="bnr-body">
-        <div class="bnr-title">Withdrawal Details</div>
-
-        <div class="bnr-amount">-{{ $data['quantity'] ?? '0' }} {{ $data['coin'] ?? 'BTC' }}</div>
-        <div class="bnr-status">Completed</div>
+        <div class="bnr-label">Amount</div>
+        <div class="bnr-amount">{{ $qty }} {{ $coin }}</div>
+        <div class="bnr-status">
+            <svg viewBox="0 0 24 24" fill="#0ecb81"><path d="M9 16.2L4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2z"/></svg>
+            Completed
+        </div>
 
         <div class="bnr-note">
             Crypto transferred out of Binance. Please contact the recipient platform for your transaction receipt.
         </div>
+        <div class="bnr-link">Why hasn't my withdrawal arrived?</div>
+
+        <div class="bnr-divider"></div>
 
         <div class="bnr-row">
-            <span>Coin</span>
-            <span>{{ $data['coin'] ?? 'BTC' }}</span>
+            <span class="label">Confirmations</span>
+            <span class="value">20 / 15</span>
         </div>
         <div class="bnr-row">
-            <span>Network</span>
-            <span>{{ $data['network'] ?? '—' }}</span>
+            <span class="label">Network</span>
+            <span class="value">{{ $network }}</span>
         </div>
         <div class="bnr-row">
-            <span>Address</span>
-            <span>{{ $data['to'] ?? '—' }}</span>
-        </div>
-        @if(!empty($data['from']))
-            <div class="bnr-row">
-                <span>From</span>
-                <span>{{ $data['from'] }}</span>
-            </div>
-        @endif
-        <div class="bnr-row">
-            <span>Amount</span>
-            <span>{{ $data['quantity'] ?? '0' }} {{ $data['coin'] ?? 'BTC' }}</span>
+            <span class="label">Withdrawal Wallet</span>
+            <span class="value">Spot Wallet</span>
         </div>
         <div class="bnr-row">
-            <span>Network fee</span>
-            <span>{{ $data['fee'] ?? '0' }} {{ $data['coin'] ?? 'BTC' }}</span>
+            <span class="label">Address</span>
+            <span class="value">
+                {{ $to }}
+                <svg class="bnr-copy" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            </span>
         </div>
         <div class="bnr-row">
-            <span>Wallet</span>
-            <span>Spot Wallet</span>
+            <span class="label"></span>
+            <span class="value yellow">Save Address</span>
         </div>
         <div class="bnr-row">
-            <span>Date</span>
-            <span>{{ now()->format('Y-m-d H:i:s') }}</span>
+            <span class="label">Txid</span>
+            <span class="value" style="text-decoration:underline;">
+                {{ $txid }}
+                <svg class="bnr-copy" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            </span>
+        </div>
+        <div class="bnr-row">
+            <span class="label">Network fee</span>
+            <span class="value">{{ $fee }} {{ $coin }}</span>
+        </div>
+        <div class="bnr-row">
+            <span class="label">Date</span>
+            <span class="value">{{ $date }}</span>
         </div>
 
         <div class="bnr-actions">
-            <button onclick="window.print()">Print / Save as PDF</button>
-            <a href="{{ route('food.index') }}" style="margin-left:10px;background:#2b3139;color:#eaecef;">Back</a>
+            <button onclick="window.print()">Print / Save</button>
         </div>
     </div>
 </div>
