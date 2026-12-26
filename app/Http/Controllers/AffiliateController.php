@@ -8,18 +8,15 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * The affiliate dashboard: referral link, visit/conversion/earnings stats,
- * tier + commission rate, and recent activity.
+ * Refer and earn: the customer's link, what it has brought in, and who joined.
+ *
+ * The reward shown here is read from the Referral settings in the admin panel,
+ * so the page never promises something the site does not pay.
  */
 class AffiliateController extends Controller
 {
-    /** Commission tiers by lifetime earnings (₦). Rate is a percentage. */
-    private const TIERS = [
-        ['name' => 'Bronze',   'min' => 0,       'rate' => 5],
-        ['name' => 'Silver',   'min' => 50000,   'rate' => 7],
-        ['name' => 'Gold',     'min' => 250000,  'rate' => 10],
-        ['name' => 'Platinum', 'min' => 1000000, 'rate' => 12],
-    ];
+    /** How many friends and rewards the page loads. */
+    private const LIMIT = 50;
 
     public function index(Request $request)
     {
@@ -32,108 +29,107 @@ class AffiliateController extends Controller
             $user->ref_code = $code;
         }
 
-        $uid   = $user->id;
-        $today = now()->startOfDay();
-        $d7    = now()->subDays(7);
-        $d30   = now()->subDays(30);
+        $uid = (int) $user->id;
 
-        $earned = (float) $user->affiliate_earned;
-        $tier   = $this->tierFor($earned);
+        // If one of these tables is missing, show zeros instead of an error page.
+        $schema = DB::getSchemaBuilder();
+        $visits = $schema->hasTable('affiliate_visits') ? DB::table('affiliate_visits')->where('user_id', $uid) : null;
+        $convs  = $schema->hasTable('affiliate_conversions') ? DB::table('affiliate_conversions')->where('user_id', $uid) : null;
+        $friends = DB::table('users')->where('referred_by', $uid);
 
-        // The affiliate feature spans three tables. If a migration hasn't run
-        // (e.g. affiliate_conversions is missing), degrade to zeros instead of
-        // white-screening the whole page.
-        $hasVisits = DB::getSchemaBuilder()->hasTable('affiliate_visits');
-        $hasConvs  = DB::getSchemaBuilder()->hasTable('affiliate_conversions');
+        $window = function ($since) use ($visits, $convs, $friends) {
+            $count = fn ($q) => $q ? (clone $q)->when($since, fn ($w) => $w->where('created_at', '>=', $since)) : null;
 
-        $visits = $hasVisits ? DB::table('affiliate_visits')->where('user_id', $uid) : null;
-        $convs  = $hasConvs  ? DB::table('affiliate_conversions')->where('user_id', $uid) : null;
+            return [
+                'visits'  => $count($visits)?->count() ?? 0,
+                'people'  => $count($visits)?->distinct()->count('visitor') ?? 0,
+                'joined'  => $count($friends)->count(),
+                'rewards' => $count($convs)?->count() ?? 0,
+                'earned'  => $this->money((float) ($count($convs)?->sum('commission') ?? 0))['formatted'],
+            ];
+        };
 
-        $stats = [
-            'visits'       => $visits ? (clone $visits)->count() : 0,
-            'unique'       => $visits ? (clone $visits)->distinct('visitor')->count('visitor') : 0,
-            'conversions'  => $convs ? (clone $convs)->count() : 0,
-            'referred'     => DB::table('users')->where('referred_by', $uid)->count(),
-            'earned'       => $this->money($earned),
-            'ltv'          => $this->money($convs ? (float) (clone $convs)->sum('amount') : 0),
-        ];
-
-        // Conversion rate: conversions ÷ visits.
-        $stats['rate'] = $stats['visits']
-            ? round($stats['conversions'] / $stats['visits'] * 100, 1)
-            : 0.0;
-
-        $window = fn ($since) => [
-            'visits'      => $visits ? (clone $visits)->where('created_at', '>=', $since)->count() : 0,
-            'conversions' => $convs ? (clone $convs)->where('created_at', '>=', $since)->count() : 0,
-            'earned'      => $this->money($convs ? (float) (clone $convs)->where('created_at', '>=', $since)->sum('commission') : 0),
+        $earned  = $this->money((float) $user->affiliate_earned)['formatted'];
+        $periods = [
+            'today' => $window(now()->startOfDay()),
+            '7'     => $window(now()->subDays(7)),
+            '30'    => $window(now()->subDays(30)),
+            'all'   => ['earned' => $earned] + $window(null),
         ];
 
         return view('affiliates.index', [
-            'refLink'   => rtrim(config('app.url'), '/') . '/?ref=' . $user->ref_code,
-            'refCode'   => $user->ref_code,
-            'tier'      => $tier,
-            'nextTier'  => $this->nextTier($earned),
-            'stats'     => $stats,
-            'today'     => $window($today),
-            'last7'     => $window($d7),
-            'last30'    => $window($d30),
-            'recent'    => $hasConvs ? $this->recentConversions($uid) : collect(),
-            'referrals' => $this->recentReferrals($uid),
+            'refLink' => rtrim(config('app.url'), '/') . '/?ref=' . $user->ref_code,
+            'refCode' => $user->ref_code,
+            'earned'  => $earned,
+            'periods' => $periods,
+            'reward'  => $this->reward(),
+            'rewards' => $convs ? $this->rewards($uid) : collect(),
+            'friends' => $this->friends($uid),
         ]);
     }
 
-    private function recentConversions(int $uid)
+    /** What the admin panel says we pay. Amounts are null when they are not set yet. */
+    private function reward(): array
+    {
+        $spend = (float) $this->setting('referral.threshold', 0);
+        $value = (float) $this->setting('referral.value', 0);
+        $earn  = $this->setting('referral.mode', 'percent') === 'flat' ? $value : $spend * $value / 100;
+        $ready = $spend > 0 && $earn > 0;
+
+        return [
+            'on'    => (bool) $this->setting('referral.enabled', true),
+            'spend' => $ready ? $this->short($spend) : null,
+            'earn'  => $ready ? $this->short($earn) : null,
+        ];
+    }
+
+    private function rewards(int $uid)
     {
         return DB::table('affiliate_conversions')
             ->leftJoin('users', 'users.id', '=', 'affiliate_conversions.referred_user_id')
             ->where('affiliate_conversions.user_id', $uid)
             ->orderByDesc('affiliate_conversions.id')
-            ->limit(10)
-            ->get([
-                'affiliate_conversions.*',
-                'users.name AS user_name',
-            ])
+            ->limit(self::LIMIT)
+            ->get(['affiliate_conversions.created_at', 'affiliate_conversions.commission', 'users.name AS user_name'])
             ->map(fn ($c) => [
-                'at'         => $c->created_at,
-                'type'       => $c->type,
-                'user'       => $c->user_name ? Str::of($c->user_name)->before(' ') . ' ' . Str::substr($c->user_name, -1) : 'User',
-                'amount'     => $this->money((float) $c->amount),
-                'commission' => $this->money((float) $c->commission),
+                'name'   => $this->shortName($c->user_name),
+                'amount' => $this->money((float) $c->commission)['formatted'],
+                'at'     => $this->ago($c->created_at),
             ]);
     }
 
-    private function recentReferrals(int $uid)
+    private function friends(int $uid)
     {
         return DB::table('users')
             ->where('referred_by', $uid)
             ->orderByDesc('id')
-            ->limit(8)
+            ->limit(self::LIMIT)
             ->get(['name', 'created_at'])
-            ->map(fn ($u) => [
-                // Privacy: first name + last initial only.
-                'name' => $u->name ? Str::of($u->name)->before(' ') . ' ' . Str::substr(Str::afterLast($u->name, ' '), 0, 1) . '.' : 'User',
-                'at'   => $u->created_at,
-            ]);
+            ->map(fn ($u) => ['name' => $this->shortName($u->name), 'at' => $this->ago($u->created_at)]);
     }
 
-    private function tierFor(float $earned): array
+    /** Privacy: first name and the first letter of the last name, never more. */
+    private function shortName(?string $name): string
     {
-        $tier = self::TIERS[0];
-        foreach (self::TIERS as $t) {
-            if ($earned >= $t['min']) $tier = $t;
+        $parts = preg_split('/\s+/u', trim((string) $name), -1, PREG_SPLIT_NO_EMPTY);
+
+        // Some people sign up with an email or a phone number as their name.
+        if (! $parts || preg_match('/@|\d{5,}/', $parts[0])) {
+            return __('A friend');
         }
-        return $tier;
+
+        return Str::limit($parts[0], 18) . (count($parts) > 1 ? ' ' . Str::upper(Str::substr(end($parts), 0, 1)) . '.' : '');
     }
 
-    private function nextTier(float $earned): ?array
+    private function ago(?string $at): string
     {
-        foreach (self::TIERS as $t) {
-            if ($earned < $t['min']) {
-                return $t + ['remaining' => $this->money($t['min'] - $earned)];
-            }
-        }
-        return null; // already at top
+        return $at ? \Illuminate\Support\Carbon::parse($at)->diffForHumans() : '';
+    }
+
+    /** 10000 becomes "10,000", 12.5 stays "12.50". */
+    private function short(float $amount): string
+    {
+        return $this->setting('numbers.currency.symbol') . number_format($amount, floor($amount) === $amount ? 0 : 2);
     }
 
     private function makeCode(): string
