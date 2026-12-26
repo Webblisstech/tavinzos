@@ -7,36 +7,143 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
- * A customer's order history across both product lines — virtual numbers and
- * account logs — merged into one timeline. Read-only: the actual actions
- * (cancel a number, download a log) live on their own pages/endpoints.
+ * Everything a customer has bought, newest first, on one page: numbers,
+ * accounts, Telegram, followers and Playground. Read-only: the real actions
+ * (cancel a number, download a file) live on their own endpoints.
  */
 class OrderController extends Controller
 {
+    private const KINDS = ['numbers', 'accounts', 'telegram', 'followers', 'playground'];
+
+    /** How many of each kind the page loads. */
+    private const LIMIT = 200;
+
     public function index(Request $request)
     {
-        $userId = $request->user()->id;
-        $tab = in_array($request->query('tab'), ['numbers', 'accounts']) ? $request->query('tab') : 'all';
+        $userId = (int) $request->user()->id;
 
-        $numbers  = $this->numbers($userId);
-        $accounts = $this->accounts($userId);
-
-        // A merged, newest-first feed for the "All" tab.
-        $all = $numbers->concat($accounts)
+        // The newer shops are optional: if a table is not there yet, the page still opens.
+        $orders = collect()
+            ->concat($this->numbers($userId))
+            ->concat($this->accounts($userId))
+            ->concat($this->optional(fn () => $this->telegram($userId)))
+            ->concat($this->optional(fn () => $this->followers($userId)))
+            ->concat($this->optional(fn () => $this->playground($userId)))
             ->sortByDesc('at')
+            ->map(fn (array $o) => $this->dated($o))
             ->values();
 
+        $tab = $request->query('tab');
+
         return view('orders.index', [
-            'tab'      => $tab,
-            'all'      => $all,
-            'numbers'  => $numbers,
-            'accounts' => $accounts,
-            'counts'   => [
-                'all'      => $all->count(),
-                'numbers'  => $numbers->count(),
-                'accounts' => $accounts->count(),
-            ],
+            'tab'    => in_array($tab, self::KINDS, true) ? $tab : 'all',
+            'orders' => $orders,
+            'counts' => ['all' => $orders->count()] + collect(self::KINDS)
+                ->mapWithKeys(fn ($k) => [$k => $orders->where('kind', $k)->count()])->all(),
+            'today'  => now()->format('Y-m-d'),
         ]);
+    }
+
+    private function optional(callable $rows)
+    {
+        try {
+            return $rows();
+        } catch (\Illuminate\Database\QueryException) {
+            return collect();
+        }
+    }
+
+    /** Split the time into what the page needs: the day to group by and the words to show. */
+    private function dated(array $o): array
+    {
+        $at = \Illuminate\Support\Carbon::parse($o['at']);
+
+        return ['day' => $at->format('Y-m-d'), 'time' => $at->format('H:i'), 'when' => $at->format('j M Y, H:i')] + $o;
+    }
+
+    /** Telegram Stars and Premium. */
+    private function telegram(int $userId)
+    {
+        return $this->mine('telegram_orders', $userId)->map(fn ($o) => [
+            'kind'     => 'telegram',
+            'ref'      => $o->reference,
+            'title'    => $o->product_name,
+            'sub'      => $o->recipient,
+            'logo'     => 'telegram',
+            'amount'   => $this->money((float) $o->total)['formatted'],
+            'returned' => (float) $o->refunded > 0 ? $this->money((float) $o->refunded)['formatted'] : null,
+            'at'       => $o->created_at,
+        ] + $this->state($o->status));
+    }
+
+    /** Followers, likes and views. */
+    private function followers(int $userId)
+    {
+        return $this->mine('follower_orders', $userId)->map(fn ($o) => [
+            'kind'     => 'followers',
+            'ref'      => $o->reference,
+            'title'    => number_format((int) $o->quantity) . ' ' . $this->platform((string) $o->platform) . ' ' . $o->goal,
+            'sub'      => (string) preg_replace('~^https?://(www\.)?~i', '', (string) $o->link),
+            'logo'     => $o->platform,
+            'amount'   => $this->money((float) $o->total)['formatted'],
+            'returned' => (float) $o->refunded > 0 ? $this->money((float) $o->refunded)['formatted'] : null,
+            'at'       => $o->created_at,
+        ] + $this->state($o->status));
+    }
+
+    private function platform(string $key): string
+    {
+        return ['tiktok' => 'TikTok', 'youtube' => 'YouTube', 'linkedin' => 'LinkedIn', 'twitter' => 'X'][$key] ?? ucfirst($key);
+    }
+
+    /** Pictures, videos and voices made in the Playground. */
+    private function playground(int $userId)
+    {
+        return $this->mine('play_orders', $userId)->map(function ($o) {
+            $tool = str_replace('_hd', '', (string) $o->tool);
+
+            return [
+                'kind'     => 'playground',
+                'ref'      => $o->reference,
+                'title'    => match ($tool) {
+                    'image'      => __('Picture'),
+                    'video'      => __('Video'),
+                    'background' => __('Background removed'),
+                    'voice'      => __('Voice'),
+                    default      => __('Playground'),
+                },
+                'sub'      => $tool === 'background' ? '' : $o->label,
+                'tool'     => $tool,
+                'amount'   => $this->money((float) $o->total)['formatted'],
+                'returned' => $o->status === 'refunded' ? $this->money((float) $o->total)['formatted'] : null,
+                'at'       => $o->created_at,
+            ] + $this->state($o->status);
+        });
+    }
+
+    private function mine(string $table, int $userId)
+    {
+        return DB::table($table)->where('user_id', $userId)->orderByDesc('id')->limit(self::LIMIT)->get();
+    }
+
+    /** Our own status words, the same on every kind of order. */
+    private function state(string $status): array
+    {
+        [$bucket, $label] = match (strtolower($status)) {
+            'waiting'                      => ['active', __('Waiting')],
+            'review'                       => ['active', __('Checking')],
+            'completed'                    => ['done', __('Completed')],
+            'delivered'                    => ['done', __('Delivered')],
+            'done'                         => ['done', __('Ready')],
+            'partial'                      => ['done', __('Partly delivered')],
+            'cancelled', 'canceled'        => ['closed', __('Cancelled')],
+            'refunded'                     => ['closed', __('Refunded')],
+            'new', 'pending', 'sending',
+            'processing'                   => ['active', __('In progress')],
+            default                        => ['closed', ucfirst($status)],
+        };
+
+        return ['bucket' => $bucket, 'status' => $label];
     }
 
     /** Virtual-number rentals, normalised to the shared shape. */
@@ -45,16 +152,18 @@ class OrderController extends Controller
         return DB::table('verifications')
             ->where('user_id', $userId)
             ->orderByDesc('id')
-            ->limit(200)
+            ->limit(self::LIMIT)
             ->get()
             ->map(fn ($v) => [
-                'kind'        => 'number',
+                'kind'        => 'numbers',
                 'ref'         => $v->reference,
                 'title'       => $v->service ?: 'Number',
-                'sub'         => trim(($v->country ? $v->country . ' · ' : '') . ($v->phone_number ?? '')),
+                'sub'         => $v->phone_number ?: (string) $v->country,
+                'country'     => $v->country,
+                'number'      => $v->phone_number,
                 'code'        => $v->code,
-                'status'      => ucfirst($v->status),
-                'amount'      => $this->money((float) $v->price),
+                'amount'      => $this->money((float) $v->price)['formatted'],
+                'returned'    => $v->refunded_at ? $this->money((float) $v->price)['formatted'] : null,
                 'at'          => $v->created_at,
                 // Cancel eligibility, mirroring the numbers page: only a
                 // still-waiting order past its lock window can be cancelled.
@@ -62,7 +171,7 @@ class OrderController extends Controller
                 'bought_at'   => \Illuminate\Support\Carbon::parse($v->created_at)->timestamp,
                 'lock'        => (int) $this->setting('numbers.cancel_lock', 180),
                 'flag'        => $this->isoFor($v->country),
-            ]);
+            ] + $this->state((string) $v->status));
     }
 
     /** Account-log purchases. */
@@ -73,27 +182,27 @@ class OrderController extends Controller
             ->leftJoin('log_products', 'log_products.id', '=', 'log_orders.log_product_id')
             ->leftJoin('log_categories', 'log_categories.id', '=', 'log_products.log_category_id')
             ->orderByDesc('log_orders.id')
-            ->limit(200)
+            ->limit(self::LIMIT)
             ->select('log_orders.*')
             ->selectRaw('log_products.image AS p_image')
             ->selectRaw('log_products.flag AS p_flag')
             ->selectRaw('log_categories.icon AS p_icon')
             ->get()
             ->map(fn ($o) => [
-                'kind'      => 'account',
+                'kind'      => 'accounts',
                 'ref'       => $o->reference,
                 'title'     => $o->product_name,
                 'sub'       => $o->quantity . ' × ' . $this->money((float) $o->unit_price)['formatted'],
                 'quantity'  => $o->quantity,
-                'status'    => ucfirst($o->status),
-                'amount'    => $this->money((float) $o->total),
+                'amount'    => $this->money((float) $o->total)['formatted'],
+                'url'       => route('orders.show', $o->reference),
                 'at'        => $o->created_at,
                 // Product artwork, so the row shows the real image/logo. The
                 // product may be gone (nullOnDelete) — all three can be null.
                 'image'     => $o->p_image ? route('media.show', $o->p_image) : null,
                 'flag'      => $o->p_flag,
                 'icon'      => $o->p_icon,
-            ]);
+            ] + $this->state((string) $o->status));
     }
 
     /** Country name → ISO2 for the flag. Null if unknown. */

@@ -3,361 +3,438 @@
 @section('title', __('Orders'))
 
 @section('content')
+@php
+    $logos = is_file($file = resource_path('brand-logos.php')) ? require $file : [];
+
+    // Sizes are set inline so site-wide icon rules cannot shrink them.
+    $line = fn (string $d, int $n = 16) => '<svg viewBox="0 0 24 24" width="' . $n . '" height="' . $n . '" style="display:block;flex-shrink:0;width:' . $n . 'px !important;height:' . $n . 'px !important;max-width:none !important" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $d . '</svg>';
+    $down = $line('<path d="m6 9 6 6 6-6"/>', 16);
+    $copy = $line('<rect x="9" y="9" width="11" height="11" rx="2.500"/><path d="M5 15h-.500A1.500 1.500 0 0 1 3 13.500v-9A1.500 1.500 0 0 1 4.500 3h9A1.500 1.500 0 0 1 15 4.500V5"/>', 15);
+
+    $kinds = ['all' => __('All'), 'numbers' => __('Numbers'), 'accounts' => __('Accounts'), 'telegram' => __('Telegram'), 'followers' => __('Followers'), 'playground' => __('Playground')];
+    $pages = ['numbers' => 'numbers.index', 'accounts' => 'logs.index', 'telegram' => 'telegram.index', 'followers' => 'followers.index', 'playground' => 'playground.index'];
+    $pages = array_map(fn ($r) => route($r), array_filter($pages, fn ($r) => \Illuminate\Support\Facades\Route::has($r)));
+
+    $icons = [
+        'bag'        => '<path d="M6.500 8h11l1.200 10.400A2.300 2.300 0 0 1 16.400 21H7.600a2.300 2.300 0 0 1-2.300-2.600z"/><path d="M9 10.500V7a3 3 0 0 1 6 0v3.500"/>',
+        'image'      => '<rect x="3" y="4.500" width="18" height="15" rx="3.500"/><circle cx="8.500" cy="9.800" r="1.500"/><path d="m4 17 4.800-4.300 3.200 2.800 3.500-3.500 4.700 4.500"/>',
+        'video'      => '<rect x="3" y="6" width="12.500" height="12" rx="3"/><path d="m15.500 10.500 5.500-3v9l-5.500-3z"/>',
+        'background' => '<circle cx="6" cy="6.500" r="2.800"/><circle cx="6" cy="17.500" r="2.800"/><path d="M20 5 8.300 15.900M20 19 8.300 8.100"/>',
+        'voice'      => '<path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10.500v3"/>',
+    ];
+@endphp
+
 <style>
-    /* ── Orders: self-contained, no Tailwind rebuild needed ─────────── */
-    .od { --blue:#3b78f0; --green:#57c25c; --coral:#ec5c3d; --pink:#ea6fb4; --violet:#8b5cf6; --amber:#f5a524;
-          --ink:#0f172a; --muted:#64748b; --line:#e6e8ef; --card:#fff; --soft:#f4f6fb; --ease:cubic-bezier(.2,.7,.2,1);
-          display:grid; gap:10px; grid-template-columns:minmax(0,1fr); min-width:0; color:var(--ink); }
-    .dark .od { --ink:#e8eaf2; --muted:#9aa3b8; --line:#262c40; --card:#11182b; --soft:#161e33; }
-    .od * { box-sizing:border-box; }
-    .od > * { min-width:0; max-width:100%; }
-    .od[hidden], .od [hidden] { display:none !important; }
-    .od-num { font-variant-numeric:tabular-nums; letter-spacing:-.02em; }
+    /* ── Orders: phone first, colours come from the layout ── */
+    .or { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; color:var(--ink); }
+    .or, .or *, .ors, .ors * { box-sizing:border-box; }
+    .or [hidden], .ors [hidden], .or-toast[hidden] { display:none !important; }
+    .or p, .or h2, .ors p, .ors h2 { margin:0; }
+    .or a, .ors a { text-decoration:none; }
+    .or button, .ors button { font-family:inherit; cursor:pointer; -webkit-tap-highlight-color:transparent; touch-action:manipulation; }
+    .or-num { font-variant-numeric:tabular-nums; letter-spacing:-.02em; }
+    @media (min-width:640px) { .or { max-width:640px; margin:0 auto; } }
 
-    /* Tabs */
-    .od-tabs { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:4px; padding:4px; border-radius:16px; background:var(--card); border:1px solid var(--line); }
-    @media (min-width:640px) { .od-tabs { display:inline-grid; width:auto; justify-self:start; grid-template-columns:repeat(3, auto); } }
-    .od-tab { display:flex; align-items:center; justify-content:center; gap:6px; height:36px; padding:0 14px; border:0; border-radius:12px;
-              background:transparent; color:var(--muted); font-size:11.5px; font-weight:800; cursor:pointer; transition:background .2s, color .2s, box-shadow .2s; }
-    .od-tab span { padding:1px 7px; border-radius:999px; background:var(--soft); font-size:9.5px; font-weight:800; font-variant-numeric:tabular-nums; }
-    .od-tab.is-on { background:var(--c); color:#fff; box-shadow:0 8px 16px -10px var(--c); }
-    .od-tab.is-on span { background:rgba(255,255,255,.25); color:#fff; }
+    /* Kinds */
+    .or-tabs { display:flex; gap:7px; margin:0 -10px; padding:2px 10px; overflow-x:auto; scrollbar-width:none; }
+    .or-tabs::-webkit-scrollbar { display:none; }
+    .or-tab { display:inline-flex; align-items:center; gap:7px; flex-shrink:0; height:38px; padding:0 14px; border:1px solid var(--line); border-radius:19px; background:var(--surface); color:var(--muted); font-size:12.5px; font-weight:600; transition:background .2s, color .2s, border-color .2s; }
+    .or-tab small { font-size:11px; font-weight:700; opacity:.75; }
+    .or-tab[aria-selected="true"] { border-color:transparent; background:var(--peach); color:var(--accent); font-weight:700; }
 
-    /* Search + filters */
-    .od-search { display:flex; align-items:center; gap:10px; height:46px; padding:0 14px; border:1px solid var(--line); border-radius:16px; background:var(--card); transition:border-color .2s, box-shadow .2s; }
-    .od-search:focus-within { border-color:var(--blue); box-shadow:0 0 0 4px rgba(59,120,240,.1); }
-    .od-search svg { flex-shrink:0; color:var(--muted); }
-    .od-search input { flex:1; min-width:0; height:100%; border:0; outline:0; background:transparent; padding:0; color:var(--ink); font-size:16px; font-weight:500; box-shadow:none !important; }
-    .od-search input::placeholder { color:#a0a7b8; font-weight:400; font-size:13px; }
+    /* Search and the two selection boxes */
+    .or-find { display:flex; align-items:center; gap:9px; height:46px; padding:0 6px 0 15px; border:1.5px solid var(--line); border-radius:23px; background:var(--surface); color:var(--muted); transition:border-color .2s, box-shadow .2s; }
+    .or-find:focus-within { border-color:var(--blue); box-shadow:0 0 0 4px var(--blue-t); }
+    .or .or-find input { flex:1; min-width:0; height:100%; margin:0; padding:0; border:0; outline:0; background:transparent; box-shadow:none; color:var(--ink); font-size:16px; font-weight:500; -webkit-appearance:none; appearance:none; }
+    .or .or-find input::placeholder { color:var(--muted); opacity:.85; font-size:13.5px; font-weight:400; }
+    .or .or-find input::-webkit-search-cancel-button { display:none; }
+    .or-clear { height:34px; padding:0 12px; border:0; border-radius:17px; background:var(--bg); color:var(--ink); font-size:12px; font-weight:700; }
+    .or-two { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:9px; }
+    .or-box { display:flex; align-items:center; gap:8px; width:100%; min-width:0; height:50px; padding:0 12px 0 14px; border:1.5px solid var(--line); border-radius:16px; background:var(--surface); color:var(--ink); text-align:left; transition:border-color .2s, transform .15s; }
+    .or-box:active { transform:scale(.98); }
+    .or-box.is-on { border-color:var(--blue); }
+    .or-box > svg { color:var(--muted); }
+    .or-box span { flex:1; min-width:0; }
+    .or-box small { display:block; font-size:11px; line-height:1.3; color:var(--muted); }
+    .or-box b { display:block; overflow:hidden; font-size:13px; font-weight:600; line-height:1.35; text-overflow:ellipsis; white-space:nowrap; }
 
-    .od-chips { display:flex; gap:6px; overflow-x:auto; margin:0 -12px; padding:2px 12px 4px; scrollbar-width:none; }
-    .od-chips::-webkit-scrollbar { display:none; }
-    @media (min-width:640px) { .od-chips { flex-wrap:wrap; overflow:visible; margin:0; padding:0; } }
-    .od-chip { display:inline-flex; align-items:center; gap:6px; flex-shrink:0; height:32px; padding:0 12px; border:1px solid var(--line); border-radius:999px;
-               background:var(--card); color:var(--muted); font-size:11px; font-weight:700; cursor:pointer; transition:border-color .2s, color .2s, background .2s, transform .15s; }
-    .od-chip i { width:7px; height:7px; border-radius:999px; background:var(--c); }
-    .od-chip:hover { color:var(--ink); border-color:var(--c); }
-    .od-chip:active { transform:scale(.95); }
-    .od-chip.is-on { background:var(--c); border-color:var(--c); color:#fff; box-shadow:0 8px 16px -10px var(--c); }
-    .od-chip.is-on i { background:#fff; }
-    .od-sep { width:1px; height:20px; flex-shrink:0; align-self:center; background:var(--line); }
+    /* List */
+    .or-day { display:flex; align-items:baseline; justify-content:space-between; margin:6px 2px 7px !important; font-size:12.5px; font-weight:700; }
+    .or-day:first-child { margin-top:2px !important; }
+    .or-group { border:1px solid var(--line); border-radius:22px; background:var(--surface); overflow:hidden; }
+    .or-row { display:flex; align-items:center; gap:11px; width:100%; min-width:0; min-height:62px; padding:10px 13px 10px 12px; border:0; background:transparent; color:var(--ink); text-align:left; animation:or-in .32s var(--ease) backwards; animation-delay:calc(var(--i, 0) * 22ms); transition:background .2s; }
+    .or-row + .or-row { border-top:1px solid var(--line); }
+    .or-row:active { background:var(--bg); }
+    @media (hover:hover) { .or-row:hover { background:var(--bg); } }
+    .or-face { position:relative; display:grid; place-items:center; width:38px; height:38px; flex-shrink:0; border-radius:50%; background:var(--peach); color:var(--accent); font-size:13.5px; font-weight:800; }
+    .or-face.has-logo { box-shadow:inset 0 0 0 1px rgba(255,255,255,.16); }
+    .or-face > img { display:block; width:100%; height:100%; border-radius:50%; object-fit:cover; background:none !important; }
+    .or-face > img.is-ico { width:19px; height:19px; border-radius:0; object-fit:contain; }
+    .or-face > img.is-flag { position:absolute; right:-3px; bottom:-2px; width:17px; height:17px; border:2px solid var(--surface); }
+    .or-in { flex:1; min-width:0; }
+    .or-in b { display:block; overflow:hidden; font-size:13px; font-weight:600; line-height:1.4; text-overflow:ellipsis; white-space:nowrap; }
+    .or-in small { display:block; overflow:hidden; margin-top:1px; font-size:11.5px; line-height:1.4; color:var(--muted); text-overflow:ellipsis; white-space:nowrap; }
+    .or-end { display:grid; justify-items:end; gap:3px; flex-shrink:0; }
+    .or-end b { font-size:13px; font-weight:700; }
+    .or-pill { display:inline-flex; align-items:center; gap:5px; padding:1px 8px; border-radius:10px; background:var(--bg); color:var(--muted); font-size:10.5px; font-weight:700; line-height:1.65; white-space:nowrap; }
+    .or-pill.done { background:var(--mint-t); color:var(--mint); }
+    .or-pill.active { background:rgba(245,165,36,.16); color:#92560a; }
+    .dark .or-pill.active { color:#fbbf24; }
+    .or-pill.active::before { content:""; width:5px; height:5px; border-radius:50%; background:currentColor; animation:or-pulse 1.4s infinite; }
+    .or-row .or-pill.closed { background:transparent; padding-right:0; }
+    .or-more { width:100%; height:44px; border:1px solid var(--line); border-radius:22px; background:var(--surface); color:var(--accent); font-size:12.5px; font-weight:700; }
 
-    .od-dates { display:flex; align-items:center; gap:6px; flex-shrink:0; }
-    .od-dates input { height:32px; padding:0 8px; border:1px solid var(--line); border-radius:999px; background:var(--card); color:var(--ink);
-                      font-size:11px; font-weight:600; box-shadow:none !important; outline:0; }
-    .od-dates input:focus { border-color:var(--blue); }
-    .od-dates em { font-style:normal; font-size:11px; color:var(--muted); }
-    .od-clear { height:32px; padding:0 10px; border:0; border-radius:999px; background:rgba(236,92,61,.1); color:var(--coral); font-size:11px; font-weight:800; cursor:pointer; }
+    .or-none { display:grid; justify-items:center; gap:5px; padding:38px 20px; border:1px solid var(--line); border-radius:22px; background:var(--surface); text-align:center; font-size:12.5px; line-height:1.5; color:var(--muted); }
+    .or-none .or-face { width:52px; height:52px; margin-bottom:5px; }
+    .or-none b { font-size:14px; font-weight:700; color:var(--ink); }
 
-    /* Rows */
-    .od-list { display:grid; gap:8px; grid-template-columns:minmax(0,1fr); }
-    @media (min-width:1280px) { .od-list { grid-template-columns:repeat(2, minmax(0,1fr)); } }
-    .od-row { display:flex; align-items:center; gap:11px; min-width:0; padding:11px 12px; border-radius:18px; background:var(--card); border:1px solid var(--line);
-              transition:transform .2s var(--ease), box-shadow .2s; animation:od-rise .4s var(--ease) backwards; }
-    .od-row:hover { transform:translateY(-1px); box-shadow:0 12px 24px -16px rgba(15,23,42,.3); }
-    .od-thumb { position:relative; width:40px; height:40px; flex-shrink:0; }
-    .od-thumb > img:first-child, .od-thumb > .od-ico { width:100%; height:100%; border-radius:13px; object-fit:cover; }
-    .od-ico { display:grid; place-items:center; color:#fff; background:var(--c); }
-    .od-ico svg, .od-ico img { width:18px; height:18px; }
-    .od-flag { position:absolute; right:-4px; bottom:-4px; width:18px; height:13px; border-radius:3px; object-fit:cover; box-shadow:0 0 0 2px var(--card); }
-    .od-main { flex:1; min-width:0; }
-    .od-main b { display:block; font-size:12px; font-weight:700; color:var(--ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-    .od-main small { display:flex; align-items:center; gap:5px; margin-top:2px; font-size:10.5px; color:var(--muted); min-width:0; }
-    .od-main small > span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-    .od-code { flex-shrink:0; padding:1px 7px; border-radius:6px; background:rgba(59,120,240,.12); color:var(--blue); font-weight:800; letter-spacing:.08em; font-variant-numeric:tabular-nums; }
-    .od-pill { display:inline-flex; align-items:center; gap:4px; flex-shrink:0; padding:2px 8px; border-radius:999px; font-size:9.5px; font-weight:800; }
-    .od-pill.done   { background:rgba(87,194,92,.14); color:#15803d; }
-    .od-pill.active { background:rgba(245,165,36,.16); color:#b45309; }
-    .od-pill.closed { background:var(--soft); color:var(--muted); }
-    .dark .od-pill.done { color:#4ade80; } .dark .od-pill.active { color:#fbbf24; }
-    .od-pill.active::before { content:""; width:5px; height:5px; border-radius:999px; background:currentColor; animation:od-pulse 1.4s infinite; }
-    .od-end { display:flex; flex-direction:column; align-items:flex-end; gap:5px; flex-shrink:0; }
-    .od-amt { font-size:12.5px; font-weight:800; }
-    .od-when { font-size:9.5px; color:var(--muted); }
-    .od-meta { display:flex; align-items:center; gap:6px; }
-    .od-btn { display:inline-flex; align-items:center; justify-content:center; height:28px; padding:0 12px; border:1px solid var(--line); border-radius:999px;
-              background:var(--card); color:var(--ink); font-size:10.5px; font-weight:800; text-decoration:none; cursor:pointer; white-space:nowrap;
-              transition:border-color .2s, color .2s, background .2s, transform .15s; }
-    .od-btn:hover:not(:disabled) { border-color:var(--blue); color:var(--blue); }
-    .od-btn:active:not(:disabled) { transform:scale(.94); }
-    .od-btn.is-view { background:var(--blue); border-color:var(--blue); color:#fff; }
-    .od-btn.is-view:hover { color:#fff; filter:brightness(1.06); }
-    .od-btn:disabled { opacity:.5; cursor:not-allowed; }
-    .od-btn.is-done { border-color:transparent; background:var(--soft); color:var(--muted); }
-    .od-ref { font-size:9.5px; color:var(--muted); font-variant-numeric:tabular-nums; }
+    .or-go { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; height:48px; padding:0 20px; border:0; border-radius:24px; background:var(--blue); color:#fff !important; font-size:13.5px; font-weight:700; transition:background .25s, transform .15s; }
+    .or-go:hover { background:var(--blue-2); }
+    .or-go:active { transform:scale(.98); }
+    .or-go.is-soft { background:var(--bg); color:var(--ink) !important; }
+    .or-go:disabled { background:var(--bg); color:var(--muted) !important; cursor:default; transform:none; }
+    .or-none .or-go { width:auto; height:42px; margin-top:9px; font-size:12.5px; }
 
-    /* Below 420px the pill drops under the title to save width */
-    .od-pill.side { display:none; }
-    @media (min-width:420px) { .od-pill.side { display:inline-flex; } .od-pill.inline { display:none; } }
-    @media (max-width:374px) { .od-row { padding:10px; gap:9px; } .od-thumb { width:36px; height:36px; } .od-when { display:none; } }
+    /* Slide-up card */
+    .ors { position:fixed; inset:auto 0 0; width:100%; max-width:none; max-height:88vh; max-height:88dvh; margin:0; padding:9px 16px calc(18px + env(safe-area-inset-bottom, 0px)); border:0; border-radius:26px 26px 0 0; overflow-y:auto; overscroll-behavior:contain; background:var(--surface); color:var(--ink); }
+    .ors::before { content:""; display:block; width:44px; height:5px; margin:0 auto 10px; border-radius:5px; background:var(--line); }
+    .ors[open] { animation:or-up .36s var(--ease); }
+    .ors::backdrop { background:rgba(8,8,12,.55); animation:or-fade .25s ease; }
+    @media (min-width:640px) { .ors { inset:0; width:400px; height:max-content; margin:auto; padding-top:16px; border-radius:26px; } .ors::before { display:none; } .ors[open] { animation-name:or-rise; } }
+    .ors-top { display:flex; align-items:center; gap:11px; margin-bottom:13px; }
+    .ors-top h2 { flex:1; min-width:0; outline:0; font-size:15px; font-weight:800; letter-spacing:-.02em; line-height:1.35; overflow-wrap:anywhere; }
+    .ors-x { display:grid; place-items:center; width:36px; height:36px; flex-shrink:0; border:0; border-radius:50%; background:var(--bg); color:var(--ink); }
+    .ors-pick { display:flex; align-items:center; justify-content:space-between; width:100%; min-height:50px; margin-bottom:7px; padding:0 15px; border:1.5px solid var(--line); border-radius:16px; background:transparent; color:var(--ink); font-size:13px; font-weight:600; text-align:left; }
+    .ors-pick small { font-size:11.5px; font-weight:600; color:var(--muted); }
+    .ors-pick[aria-pressed="true"] { border-color:var(--blue); background:var(--blue-t); }
+    .ors .ors-dates { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:9px; margin:9px 0 12px; }
+    .ors .ors-dates label { display:block; min-width:0; margin:0; font-size:12px; font-weight:700; line-height:1.4; color:var(--ink); }
+    .ors .ors-dates input { display:block; width:100%; min-width:0; height:46px; margin:5px 0 0; padding:0 11px; border:1.5px solid var(--line); border-radius:15px; outline:0; background:var(--surface); box-shadow:none; color:var(--ink); font-family:inherit; font-size:16px; -webkit-appearance:none; appearance:none; }
+    .ors .ors-dates input:focus { border-color:var(--blue); }
 
-    .od-empty { padding:40px 16px; text-align:center; border-radius:20px; background:var(--card); border:1px dashed var(--line); }
-    .od-empty b { display:block; font-size:12.5px; color:var(--ink); }
-    .od-empty p { margin:4px 0 14px; font-size:11px; color:var(--muted); }
-    .od-empty div { display:flex; justify-content:center; gap:8px; flex-wrap:wrap; }
-    .od-empty a { display:inline-flex; align-items:center; height:36px; padding:0 16px; border-radius:999px; font-size:11.5px; font-weight:800; text-decoration:none; }
-    .od-empty a.ghost { border:1px solid var(--line); color:var(--ink); }
-    .od-empty a.main { background:var(--blue); color:#fff; }
+    .ors-code { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:9px; padding:9px 9px 9px 15px; border-radius:16px; background:var(--mint-t); color:var(--mint); animation:or-pop .4s var(--ease); }
+    .ors-code small { display:block; font-size:11.5px; font-weight:600; }
+    .ors-code b { display:block; font-size:23px; font-weight:800; letter-spacing:.1em; line-height:1.25; overflow-wrap:anywhere; }
+    .ors-wait { margin-bottom:9px !important; padding:11px 14px; border-radius:15px; background:rgba(245,165,36,.14); color:#92560a; font-size:12.5px; font-weight:600; line-height:1.45; }
+    .dark .ors-wait { color:#fbbf24; }
+    .ors dl { margin:0 0 13px; padding:2px 6px 2px 14px; border-radius:16px; background:var(--bg); font-size:12.5px; }
+    .ors dl div { display:flex; align-items:center; justify-content:space-between; gap:14px; min-height:42px; padding:4px 0; }
+    .ors dl div + div { border-top:1px solid var(--line); }
+    .ors dt { flex-shrink:0; color:var(--muted); }
+    .ors dd { display:flex; align-items:center; gap:7px; min-width:0; margin:0; padding-right:8px; font-weight:700; text-align:right; }
+    .ors dd > span:first-child { min-width:0; overflow-wrap:anywhere; }
+    .ors dd.has-copy { padding-right:0; }
+    .or-copy { display:grid; place-items:center; width:34px; height:34px; flex-shrink:0; border:0; border-radius:50%; background:var(--surface); color:var(--accent); }
+    .or-copy:active { transform:scale(.9); }
+    .ors-acts { display:grid; gap:8px; }
+    .ors-bad { margin-bottom:9px !important; padding:10px 14px; border-radius:15px; background:var(--blue-t); color:var(--accent); font-size:12.5px; font-weight:600; line-height:1.45; }
 
-    @keyframes od-rise  { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
-    @keyframes od-pulse { 0%,100% { opacity:1; } 50% { opacity:.3; } }
-    @media (prefers-reduced-motion: reduce) { .od * { animation:none !important; } }
+    .or-toast { position:fixed; left:50%; bottom:calc(var(--tabbar) + env(safe-area-inset-bottom, 0px) + 14px); z-index:210; width:max-content; max-width:calc(100% - 32px); margin:0; padding:12px 18px; border:0; border-radius:22px; background:#18181b; color:#fff; font-size:12.5px; font-weight:600; text-align:center; transform:translateX(-50%); box-shadow:0 0 0 1px rgba(255,255,255,.1), 0 18px 40px -12px rgba(0,0,0,.5); animation:or-toast .3s var(--ease); }
+
+    .or button:focus-visible, .or a:focus-visible, .ors button:focus-visible, .ors a:focus-visible { outline:3px solid var(--accent); outline-offset:-3px; }
+
+    @keyframes or-in    { from { opacity:0; transform:translateY(6px); } }
+    @keyframes or-rise  { from { opacity:0; transform:translateY(12px); } }
+    @keyframes or-up    { from { transform:translateY(100%); } }
+    @keyframes or-fade  { from { opacity:0; } }
+    @keyframes or-pop   { from { opacity:0; transform:scale(.94); } }
+    @keyframes or-toast { from { opacity:0; transform:translate(-50%, 12px); } }
+    @keyframes or-pulse { 50% { opacity:.3; } }
+    @media (prefers-reduced-motion: reduce) { .or *, .ors, .ors *, .or-toast { animation:none !important; transition:none !important; } }
 </style>
 
-<div class="od">
-    {{-- Tabs --}}
-    <div class="od-tabs" role="tablist">
-        @foreach (['all' => [__('All'), 'var(--blue)'], 'numbers' => [__('Numbers'), 'var(--green)'], 'accounts' => [__('Accounts'), 'var(--pink)']] as $key => [$label, $c])
-            <button type="button" role="tab" class="od-tab" data-tab="{{ $key }}" style="--c: {{ $c }}">
-                {{ $label }} <span>{{ $counts[$key] }}</span>
-            </button>
-        @endforeach
-    </div>
-
-    {{-- Search --}}
-    <label for="order-search" class="sr-only">{{ __('Search orders') }}</label>
-    <div class="od-search">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
-        <input id="order-search" type="search" autocomplete="off" placeholder="{{ __('Search by name, code or reference…') }}">
-    </div>
-
-    {{-- Status --}}
-    <div class="od-chips" aria-label="{{ __('Status') }}">
-        @foreach (['all' => [__('Any status'), 'var(--blue)'], 'active' => [__('Waiting'), 'var(--amber)'], 'done' => [__('Completed'), 'var(--green)'], 'closed' => [__('Cancelled'), 'var(--muted)']] as $key => [$label, $c])
-            <button type="button" class="od-chip status-btn" data-status="{{ $key }}" style="--c: {{ $c }}"><i></i>{{ $label }}</button>
-        @endforeach
-    </div>
-
-    {{-- Date range --}}
-    <div class="od-chips" aria-label="{{ __('Date') }}">
-        @foreach (['all' => __('Any time'), 'today' => __('Today'), '7d' => __('7 days'), '30d' => __('30 days')] as $key => $label)
-            <button type="button" class="od-chip range-btn" data-range="{{ $key }}" style="--c: var(--violet)">{{ $label }}</button>
-        @endforeach
-        <span class="od-sep"></span>
-        <div class="od-dates">
-            <input type="date" id="date-from" aria-label="{{ __('From date') }}">
-            <em>–</em>
-            <input type="date" id="date-to" aria-label="{{ __('To date') }}">
-            <button type="button" id="date-clear" class="od-clear" hidden>{{ __('Clear') }}</button>
-        </div>
-    </div>
-
-    <div id="orders-empty-filter" class="od-empty" hidden>
-        <b>{{ __('No orders match your filters') }}</b>
-        <p style="margin-bottom:0">{{ __('Try another status, date or search.') }}</p>
-    </div>
-
-    {{-- One list per tab; the script shows the active one --}}
-    @foreach (['all' => $all, 'numbers' => $numbers, 'accounts' => $accounts] as $key => $rows)
-        <div data-panel="{{ $key }}" @if ($key !== $tab) hidden @endif>
-            @if (count($rows))
-                <div class="od-list">
-                    @foreach ($rows as $row)
-                        @php
-                            $isAccount = $row['kind'] === 'account';
-                            $bucket = match ($row['status']) {
-                                'Completed', 'Delivered' => 'done',
-                                'Waiting', 'Pending'     => 'active',
-                                default                  => 'closed',
-                            };
-                            $haystack = \Illuminate\Support\Str::lower(($row['title'] ?? '') . ' ' . ($row['sub'] ?? '') . ' ' . ($row['ref'] ?? '') . ' ' . ($row['code'] ?? ''));
-                            $c = $isAccount ? 'var(--pink)' : 'var(--green)';
-                            $at = \Illuminate\Support\Carbon::parse($row['at']);
-                        @endphp
-                        <div class="od-row order-row" data-status="{{ $bucket }}" data-search="{{ $haystack }}" data-date="{{ $at->format('Y-m-d') }}"
-                             style="animation-delay: {{ min($loop->index * 35, 350) }}ms">
-                            <span class="od-thumb">
-                                @if (($row['image'] ?? '') !== '')
-                                    <img src="{{ $row['image'] }}" alt="" loading="lazy">
-                                @elseif (($row['icon'] ?? '') !== '')
-                                    <span class="od-ico" style="--c: {{ $c }}">@include('partials.brand-icon', ['icon' => $row['icon'], 'class' => 'h-[18px] w-[18px]'])</span>
-                                @else
-                                    <span class="od-ico" style="--c: {{ $c }}">
-                                        @if ($isAccount)
-                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 8h11l1.2 10.4A2.3 2.3 0 0 1 16.4 21H7.6a2.3 2.3 0 0 1-2.3-2.6z"/><path d="M9.5 11a2.5 2.5 0 0 0 5 0"/></svg>
-                                        @else
-                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/></svg>
-                                        @endif
-                                    </span>
-                                @endif
-                                @if (($row['flag'] ?? '') !== '')
-                                    <img class="od-flag" src="https://flagcdn.com/w40/{{ $row['flag'] }}.png" alt="" loading="lazy">
-                                @endif
-                            </span>
-
-                            <div class="od-main">
-                                <b>{{ $row['title'] }}</b>
-                                <small>
-                                    <span>{{ $row['sub'] }}</span>
-                                    @if (($row['code'] ?? '') !== '')<span class="od-code">{{ $row['code'] }}</span>@endif
-                                    <span class="od-pill inline {{ $bucket }}" data-status-pill-inline>{{ $row['status'] }}</span>
-                                </small>
-                            </div>
-
-                            <span class="od-pill side {{ $bucket }}" data-status-pill>{{ $row['status'] }}</span>
-
-                            <div class="od-end">
-                                <span class="od-amt od-num">{{ $row['amount']['formatted'] }}</span>
-                                <div class="od-meta">
-                                    <span class="od-when">{{ $at->format('j M, H:i') }}</span>
-                                    @if ($isAccount)
-                                        <a href="{{ route('orders.show', $row['ref']) }}" class="od-btn is-view" data-nav>{{ __('View') }}</a>
-                                    @elseif ($row['cancellable'] ?? false)
-                                        <button type="button" class="od-btn cancel-btn"
-                                                data-ref="{{ $row['ref'] }}" data-bought="{{ $row['bought_at'] }}" data-lock="{{ $row['lock'] }}">{{ __('Cancel') }}</button>
-                                    @endif
-                                </div>
-                            </div>
-                        </div>
-                    @endforeach
-                </div>
-            @else
-                <div class="od-empty">
-                    <b>{{ __('Nothing here yet') }}</b>
-                    <p>
-                        @if ($key === 'numbers') {{ __('Buy a virtual number and it will show up here.') }}
-                        @elseif ($key === 'accounts') {{ __('Accounts you buy appear here — download them anytime.') }}
-                        @else {{ __('Your purchases will appear here.') }}
-                        @endif
-                    </p>
-                    <div>
-                        <a href="{{ route('numbers.index') }}" class="ghost">{{ __('Buy a number') }}</a>
-                        <a href="{{ route('logs.index') }}" class="main">{{ __('Browse accounts') }}</a>
-                    </div>
-                </div>
+<div class="or">
+    <div class="or-tabs" role="tablist" aria-label="{{ __('Kind of order') }}">
+        @foreach ($kinds as $key => $label)
+            @if (in_array($key, ['all', 'numbers', 'accounts', $tab], true) || ($counts[$key] ?? 0) > 0)
+                <button type="button" role="tab" class="or-tab" data-kind="{{ $key }}" aria-selected="false">{{ $label }}<small class="or-num">{{ $counts[$key] ?? 0 }}</small></button>
             @endif
-        </div>
-    @endforeach
+        @endforeach
+    </div>
+
+    <div class="or-find">
+        {!! $line('<circle cx="11" cy="11" r="6.500"/><path d="m16 16 4.500 4.500"/>', 18) !!}
+        <input id="or-q" type="search" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search" placeholder="{{ __('Search name, number or reference') }}" aria-label="{{ __('Search orders') }}">
+        <button type="button" class="or-clear" id="or-q-clear" hidden>{{ __('Clear') }}</button>
+    </div>
+
+    <div class="or-two">
+        <button type="button" class="or-box" id="or-status" aria-haspopup="dialog"><span><small>{{ __('Status') }}</small><b></b></span>{!! $down !!}</button>
+        <button type="button" class="or-box" id="or-date" aria-haspopup="dialog"><span><small>{{ __('Date') }}</small><b></b></span>{!! $down !!}</button>
+    </div>
+
+    <div id="or-list"></div>
 </div>
+
+<dialog class="ors" id="or-sheet" aria-labelledby="or-title">
+    <div class="ors-top"><span id="or-face" hidden></span><h2 id="or-title" tabindex="-1" autofocus></h2><button type="button" class="ors-x" id="or-x" aria-label="{{ __('Close') }}">{!! $line('<path d="M6 6l12 12M18 6 6 18"/>', 16) !!}</button></div>
+    <div id="or-body"></div>
+</dialog>
+
+<div id="or-toast" class="or-toast" role="status" aria-live="polite" hidden></div>
+<template id="or-copy-ico">{!! $copy !!}</template>
+@foreach ($icons as $key => $path)<template data-icon="{{ $key }}">{!! $line($path, 18) !!}</template>@endforeach
 @endsection
 
 @push('scripts')
+@php
+    $orData = ['tab' => $tab, 'orders' => $orders, 'today' => $today, 'logos' => $logos, 'pages' => $pages, 'order' => url('/numbers/order')];
+@endphp
+<script>window.ORDERS = {{ \Illuminate\Support\Js::from($orData) }};</script>
+@verbatim
 <script>
 (function () {
-    const params = new URLSearchParams(location.search);
-    const has = (v) => ['all', 'numbers', 'accounts'].includes(v);
+    const cfg = window.ORDERS, $ = (id) => document.getElementById(id);
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.content;
+    const list = $('or-list'), sheet = $('or-sheet'), body = $('or-body'), q = $('or-q'), STEP = 40;
+    document.body.append(sheet, $('or-toast'));   // above the bottom nav on iPhones
 
-    let tab    = has(params.get('tab')) ? params.get('tab') : @json($tab);
-    let status = 'all', query = '', range = 'all', from = null, to = null;
+    const orders = cfg.orders || [];
+    const STATUS = { all: 'Any status', active: 'In progress', done: 'Completed', closed: 'Cancelled or refunded' };
+    const DATES  = { all: 'Any time', today: 'Today', '7': 'Last 7 days', '30': 'Last 30 days' };
+    const EMPTY  = { all: ['No orders yet', 'What you buy will show up here.', 'numbers', 'Buy a number'], numbers: ['No numbers yet', 'Buy a number and it will show up here.', 'numbers', 'Buy a number'], accounts: ['No accounts yet', 'What you buy will show up here.', 'accounts', 'Open store'], telegram: ['Nothing here yet', 'Your Telegram orders will show up here.', 'telegram', 'Open Telegram'], followers: ['Nothing here yet', 'Your followers orders will show up here.', 'followers', 'Grow an account'], playground: ['Nothing here yet', 'What you make will show up here.', 'playground', 'Open Playground'] };
+    const AGAIN  = { numbers: 'Buy another number', telegram: 'Open Telegram', followers: 'Open followers', playground: 'Open Playground' };
+    let kind = cfg.tab, status = 'all', range = 'all', from = '', to = '', limit = STEP;
 
-    const fromInput = document.getElementById('date-from');
-    const toInput   = document.getElementById('date-to');
-    const clearBtn  = document.getElementById('date-clear');
-    const search    = document.getElementById('order-search');
-    const emptyNote = document.getElementById('orders-empty-filter');
+    function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+    function button(cls, text, act) { const b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', act); return b; }
+    function link(cls, text, url) { const a = el('a', cls, text); a.href = url; return a; }
+    function tpl(node) { return document.importNode(node.content, true); }
 
-    const ymd = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-    function resolveRange() {
-        if (from || to) return { lo: from, hi: to };
-        const today = new Date();
-        if (range === 'today') return { lo: ymd(today), hi: ymd(today) };
-        if (range === '7d')  { const d = new Date(); d.setDate(d.getDate() - 6);  return { lo: ymd(d), hi: ymd(today) }; }
-        if (range === '30d') { const d = new Date(); d.setDate(d.getDate() - 29); return { lo: ymd(d), hi: ymd(today) }; }
-        return { lo: null, hi: null };
+    let toastTimer;
+    function toast(text) {
+        const t = $('or-toast'); t.textContent = text; t.hidden = false;
+        if (sheet.open) sheet.append(t); else document.body.append(t);
+        clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 2600);
+    }
+    async function copyText(text) { try { await navigator.clipboard.writeText(text); toast('Copied'); } catch (e) { toast('Could not copy'); } }
+    function copyButton(text, label) { const b = button('or-copy', null, () => copyText(text)); b.setAttribute('aria-label', label); b.append(tpl($('or-copy-ico'))); return b; }
+
+    /* ── Pictures ── */
+
+    const noIcon = {};
+    function face(o) {
+        const box = el('span', 'or-face'), letter = (o.title || '?').slice(0, 1).toUpperCase();
+        const words = (o.logo || o.title || '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+        const own = (w) => Object.prototype.hasOwnProperty.call(cfg.logos, w), key = words[0] === 'x' ? 'twitter' : words.find(own);
+        const icon = document.querySelector('template[data-icon="' + (o.tool || (o.kind === 'accounts' ? 'bag' : '')) + '"]');
+
+        if (o.image) {
+            const img = el('img'); img.alt = ''; img.loading = 'lazy'; img.src = o.image;
+            img.onerror = () => img.replaceWith(icon ? tpl(icon) : letter); box.append(img);
+        } else if (o.tool) {
+            if (icon) box.append(tpl(icon)); else box.textContent = letter;
+        } else if (key && own(key)) {
+            const [back, front, path] = cfg.logos[key], ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path');
+            svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('fill', 'currentColor');
+            ['width', 'height'].forEach((d) => svg.style.setProperty(d, '20px', 'important'));
+            p.setAttribute('d', path); svg.append(p); box.append(svg);
+            box.classList.add('has-logo'); box.style.background = back; box.style.color = front;
+        } else if (o.kind === 'accounts') {
+            if (icon) box.append(tpl(icon));
+        } else if ((words[0] || '').length > 1 && !noIcon[words[0]]) {
+            const img = el('img', 'is-ico'); img.alt = ''; img.loading = 'lazy'; img.src = 'https://cdn.simpleicons.org/' + words[0];
+            img.onerror = () => { noIcon[words[0]] = true; img.replaceWith(letter); }; box.append(img);
+        } else box.textContent = letter;
+
+        if (o.flag) {
+            const f = el('img', 'is-flag'); f.alt = ''; f.loading = 'lazy'; f.src = 'https://flagcdn.com/w40/' + String(o.flag).toLowerCase() + '.png';
+            f.onerror = () => f.remove(); box.append(f);
+        }
+        return box;
+    }
+    const pill = (o) => el('span', 'or-pill ' + o.bucket, o.status);
+
+    /* ── The list ── */
+
+    function back(days) { const d = new Date(cfg.today + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - days); return d.toISOString().slice(0, 10); }
+    function dayName(day) {
+        if (day === cfg.today) return 'Today';
+        if (day === back(1)) return 'Yesterday';
+        const d = new Date(day + 'T12:00:00Z'), year = day.slice(0, 4) !== cfg.today.slice(0, 4);
+        return d.toLocaleDateString('en-GB', Object.assign({ day: 'numeric', month: 'long', timeZone: 'UTC' }, year ? { year: 'numeric' } : {}));
+    }
+    function dateWords() { return from && to ? short(from) + ' to ' + short(to) : from ? 'From ' + short(from) : to ? 'Until ' + short(to) : DATES[range]; }
+    function short(day) { return new Date(day + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }); }
+
+    function matching() {
+        const words = q.value.trim().toLowerCase(), bare = words.replace(/[\s+()-]/g, '').replace(/^0(?=\d)/, '');
+        const lo = from || (range === 'all' || to ? '' : range === 'today' ? cfg.today : back(Number(range) - 1));
+        return orders.filter((o) => {
+            if (kind !== 'all' && o.kind !== kind) return false;
+            if (status !== 'all' && o.bucket !== status) return false;
+            if ((lo && o.day < lo) || (to && o.day > to)) return false;
+            if (!words) return true;
+            const text = [o.title, o.sub, o.country, o.ref, o.code].filter(Boolean).join(' ').toLowerCase();
+            return text.includes(words) || (/^\d{3,}$/.test(bare) && ((o.number || '') + ' ' + (o.code || '')).replace(/[^\d ]/g, '').includes(bare));
+        });
+    }
+
+    function row(o, i) {
+        const b = button('or-row', null, () => openOrder(o)), text = el('span', 'or-in'), end = el('span', 'or-end');
+        b.style.setProperty('--i', Math.min(i, 12));
+        text.append(el('b', null, o.title), el('small', null, o.code ? 'Code ' + o.code : [o.time, o.sub].filter(Boolean).join(' · ')));
+        end.append(el('b', 'or-num', o.amount), pill(o));
+        b.append(face(o), text, end);
+        return b;
+    }
+
+    function draw(keep) {
+        if (!keep) limit = STEP;
+        document.querySelectorAll('.or-tab').forEach((t) => t.setAttribute('aria-selected', t.dataset.kind === kind ? 'true' : 'false'));
+        const s = $('or-status'), d = $('or-date'), dated = range !== 'all' || !!from || !!to;
+        s.querySelector('b').textContent = STATUS[status]; s.classList.toggle('is-on', status !== 'all');
+        d.querySelector('b').textContent = dateWords(); d.classList.toggle('is-on', dated);
+        $('or-q-clear').hidden = !q.value;
+
+        const rows = matching(), out = [];
+        let day = null, group = null;
+        rows.slice(0, limit).forEach((o, i) => {
+            if (o.day !== day) { day = o.day; group = el('div', 'or-group'); out.push(el('p', 'or-day', dayName(day)), group); }
+            const r = row(o, i); if (keep) r.style.animation = 'none'; group.append(r);
+        });
+        if (rows.length > limit) { const m = button('or-more', 'Show more', () => { limit += STEP; draw(true); }); m.style.marginTop = '12px'; out.push(m); }
+
+        if (!rows.length) {
+            const box = el('div', 'or-none'), any = orders.some((o) => kind === 'all' || o.kind === kind), e = EMPTY[kind], ico = el('span', 'or-face');
+            ico.append(tpl(document.querySelector('template[data-icon="bag"]')));
+            if (any) box.append(ico, el('b', null, 'Nothing found'), 'Try another word, status or date.', button('or-go', 'Clear filters', clearAll));
+            else { box.append(ico, el('b', null, e[0]), e[1]); if (cfg.pages[e[2]]) box.append(link('or-go', e[3], cfg.pages[e[2]])); }
+            out.push(box);
+        }
+        list.replaceChildren(...out);
+    }
+    function clearAll() { q.value = ''; status = range = 'all'; from = to = ''; draw(); }
+
+    /* ── Slide-up card ── */
+
+    let shown = null, poll = null;
+    function openSheet(title, pic) {
+        $('or-title').textContent = title;
+        const f = pic || el('span'); f.id = 'or-face'; f.hidden = !pic; $('or-face').replaceWith(f);
+        body.replaceChildren();
+        if (!sheet.open) sheet.showModal(); sheet.scrollTop = 0;
+    }
+    sheet.addEventListener('close', () => { shown = null; clearInterval(poll); poll = null; });
+    sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.close(); });
+    $('or-x').addEventListener('click', () => sheet.close());
+
+    function pick(label, on, act, count) {
+        const b = button('ors-pick', label, () => { act(); sheet.close(); draw(); });
+        b.setAttribute('aria-pressed', on ? 'true' : 'false'); if (count != null) b.append(el('small', 'or-num', String(count)));
+        return b;
+    }
+    $('or-status').addEventListener('click', () => {
+        openSheet('Status');
+        const mine = orders.filter((o) => kind === 'all' || o.kind === kind);
+        Object.keys(STATUS).forEach((k) => body.append(pick(STATUS[k], status === k, () => { status = k; }, mine.filter((o) => k === 'all' || o.bucket === k).length)));
+    });
+    $('or-date').addEventListener('click', () => {
+        openSheet('Date');
+        Object.keys(DATES).sort((a, b) => ['all', 'today', '7', '30'].indexOf(a) - ['all', 'today', '7', '30'].indexOf(b))
+            .forEach((k) => body.append(pick(DATES[k], !from && !to && range === k, () => { range = k; from = to = ''; })));
+        const two = el('div', 'ors-dates'), a = el('input'), b = el('input');
+        [[a, 'From', from], [b, 'To', to]].forEach(([input, name, value]) => { const l = el('label', null, name); input.type = 'date'; input.max = cfg.today; input.value = value; l.append(input); two.append(l); });
+        body.append(two, button('or-go', 'Use these dates', () => {
+            if (!a.value && !b.value) return toast('Choose a date first');
+            [from, to] = a.value && b.value && a.value > b.value ? [b.value, a.value] : [a.value, b.value];
+            range = 'all'; sheet.close(); draw();
+        }));
+    });
+
+    function openOrder(o) {
+        shown = o; openSheet(o.title, face(o)); paint();
+        if (o.kind === 'numbers' && o.bucket === 'active') { clearInterval(poll); poll = setInterval(check, 5000); check(); }
+    }
+
+    function line(name, value, canCopy) {
+        const d = el('div'), dd = el('dd'); dd.append(value instanceof Node ? value : el('span', null, value));
+        if (canCopy) { dd.classList.add('has-copy'); dd.append(copyButton(value, 'Copy ' + name.toLowerCase())); }
+        d.append(el('dt', null, name), dd); return d;
     }
 
     function paint() {
-        document.querySelectorAll('.od-tab').forEach((b) => { const on = b.dataset.tab === tab; b.classList.toggle('is-on', on); b.setAttribute('aria-selected', on); });
-        document.querySelectorAll('.status-btn').forEach((b) => b.classList.toggle('is-on', b.dataset.status === status));
-        document.querySelectorAll('.range-btn').forEach((b) => b.classList.toggle('is-on', !from && !to && b.dataset.range === range));
-        if (clearBtn) clearBtn.hidden = !(from || to);
+        const o = shown; if (!o) return;
+        const dl = el('dl'), acts = el('div', 'ors-acts'), out = [];
+        if (o.code) {
+            const c = el('div', 'ors-code'), t = el('div'); t.append(el('small', null, 'Your code'), el('b', 'or-num', o.code));
+            c.append(t, copyButton(o.code, 'Copy code')); out.push(c);
+        } else if (o.kind === 'numbers' && o.bucket === 'active') out.push(el('p', 'ors-wait', 'Waiting for the code. It will show here by itself.'));
+        if (o.error) out.push(el('p', 'ors-bad', o.error));
+
+        dl.append(line('Status', pill(o)));
+        if (o.number) dl.append(line('Number', o.number, true));
+        if (o.kind === 'numbers' && o.country) dl.append(line('Country', o.country));
+        if (o.kind !== 'numbers' && o.sub) dl.append(line({ followers: 'Link', telegram: 'Sent to', accounts: 'Quantity', playground: 'Details' }[o.kind], o.sub));
+        dl.append(line('Paid', o.amount));
+        if (o.returned) dl.append(line('Returned', o.returned));
+        dl.append(line('Date', o.when), line('Reference', o.ref, true));
+        out.push(dl);
+
+        if (o.cancellable) { const b = button('or-go is-soft', '', () => cancel(o)); b.id = 'or-cancel'; acts.append(b); }
+        if (o.url) acts.append(link('or-go', 'View order', o.url));
+        else if (!o.cancellable && cfg.pages[o.kind]) acts.append(link('or-go', AGAIN[o.kind], cfg.pages[o.kind]));
+        out.push(acts); body.replaceChildren(...out); tick();
     }
 
-    function apply(animate) {
-        document.querySelectorAll('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== tab; });
-        const panel = document.querySelector('[data-panel="' + tab + '"]');
-        if (!panel) return;
-        const { lo, hi } = resolveRange();
-        let shown = 0;
-        const rows = panel.querySelectorAll('.order-row');
-        rows.forEach((row) => {
-            const d = row.dataset.date || '';
-            const on = (status === 'all' || row.dataset.status === status)
-                    && (!query || (row.dataset.search || '').includes(query))
-                    && (!lo || d >= lo) && (!hi || d <= hi);
-            row.style.display = on ? '' : 'none';
-            if (on) {
-                if (animate) { row.style.animation = 'none'; void row.offsetWidth; row.style.animation = ''; row.style.animationDelay = Math.min(shown * 35, 350) + 'ms'; }
-                shown++;
+    /* ── A number that is still waiting ── */
+
+    function tick() {
+        const b = $('or-cancel'), o = shown; if (!b || !o) return;
+        const left = Number(o.bought_at) + Number(o.lock) - Math.floor(Date.now() / 1000);
+        const gone = o.bucket === 'closed';   // the network cancelled it: the refund is ready now
+        b.disabled = !!o.busy || (left > 0 && !gone);
+        b.textContent = o.busy ? 'Please wait…' : gone ? 'Claim refund' : left > 0 ? 'You can cancel in ' + left + 's' : 'Cancel and refund';
+    }
+    setInterval(tick, 1000);
+
+    async function call(url, options) {
+        const res = await fetch(url, Object.assign({ headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, 'X-Requested-With': 'XMLHttpRequest' } }, options));
+        const data = await res.json().catch(() => ({}));
+        return { ok: res.ok && data.success !== false, message: data.message, data: data.data || {} };
+    }
+    function gotCode(o, code) { Object.assign(o, { code: code || o.code, bucket: 'done', status: 'Completed', cancellable: false }); }
+    function refresh(o) { if (shown === o) paint(); if (o.bucket !== 'active') { if (shown === o) { clearInterval(poll); poll = null; } } draw(true); }
+
+    let checking = false;
+    async function check() {
+        const o = shown; if (!o || o.busy || checking || o.bucket !== 'active' || document.hidden) return;
+        checking = true;
+        try {
+            const r = await call(cfg.order + '/' + encodeURIComponent(o.ref));
+            if (!r.ok || o.busy || o.bucket !== 'active') return;
+            if (r.data.code) { gotCode(o, r.data.code); refresh(o); toast('Your code is here'); }
+            else if (r.data.status === 'Cancelled') {
+                Object.assign(o, { bucket: 'closed', status: 'Cancelled', cancellable: !r.data.refunded, returned: r.data.refunded ? o.amount : null });
+                refresh(o);
             }
-        });
-        if (emptyNote) emptyNote.hidden = !(rows.length > 0 && shown === 0);
+        } catch (e) { /* no network: the next check tries again */ } finally { checking = false; }
     }
 
-    function setTab(name) { tab = name; paint(); apply(true); const u = new URL(location); u.searchParams.set('tab', name); history.replaceState({}, '', u); }
-    function setRange(v)  { range = v; from = to = null; if (fromInput) fromInput.value = ''; if (toInput) toInput.value = ''; paint(); apply(true); }
-    function setCustom()  { from = fromInput.value || null; to = toInput.value || null; paint(); apply(true); }
-
-    document.querySelectorAll('.od-tab').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
-    document.querySelectorAll('.status-btn').forEach((b) => b.addEventListener('click', () => { status = b.dataset.status; paint(); apply(true); }));
-    document.querySelectorAll('.range-btn').forEach((b) => b.addEventListener('click', () => setRange(b.dataset.range)));
-    if (fromInput) fromInput.addEventListener('change', setCustom);
-    if (toInput)   toInput.addEventListener('change', setCustom);
-    if (clearBtn)  clearBtn.addEventListener('click', () => setRange('all'));
-    if (search)    search.addEventListener('input', () => { query = search.value.trim().toLowerCase(); apply(false); });
-
-    /* ── Cancel a waiting number — one request per button, ever ───── */
-    const csrf = document.querySelector('meta[name="csrf-token"]')?.content;
-    const cancelBase = @json(url('/numbers/order'));
-
-    function tickCancels() {
-        const now = Math.floor(Date.now() / 1000);
-        document.querySelectorAll('.cancel-btn').forEach((btn) => {
-            if (btn.dataset.busy || btn.dataset.done) return;
-            const left = (parseInt(btn.dataset.bought, 10) + parseInt(btn.dataset.lock, 10)) - now;
-            btn.disabled = left > 0;
-            btn.textContent = left > 0 ? 'Cancel in ' + left + 's' : 'Cancel';
-        });
-    }
-    setInterval(tickCancels, 1000);
-    tickCancels();
-
-    function setPills(row, bucket, text) {
-        row.dataset.status = bucket;
-        row.querySelectorAll('[data-status-pill], [data-status-pill-inline]').forEach((p) => {
-            p.textContent = text;
-            p.classList.remove('done', 'active', 'closed');
-            p.classList.add(bucket);
-        });
+    async function cancel(o) {
+        if (o.busy || !o.cancellable) return;   // one request at a time, whatever gets tapped
+        o.busy = true; o.error = null; if (shown === o) paint();
+        let r = null;
+        try { r = await call(cfg.order + '/' + encodeURIComponent(o.ref) + '/cancel', { method: 'POST' }); } catch (e) { console.error('cancel', e); }
+        o.busy = false;
+        if (!r || !r.ok) { o.error = r ? r.message || 'Could not cancel. Please try again.' : 'Could not reach the server. Check your connection.'; if (shown === o) paint(); return; }
+        if (r.data.outcome === 'code_received') { gotCode(o, r.data.code); refresh(o); return toast('Your code is here'); }
+        Object.assign(o, { bucket: 'closed', status: 'Cancelled', cancellable: false, returned: r.data.refund ? r.data.refund.formatted : o.amount });
+        if (r.data.balance) document.querySelectorAll('#wallet-balance, [data-wallet-balance]').forEach((n) => { n.textContent = r.data.balance.formatted; });
+        refresh(o); toast('Money returned to your wallet');
     }
 
-    document.querySelectorAll('.cancel-btn').forEach((btn) => {
-        btn.addEventListener('click', async () => {
-            if (btn.disabled || btn.dataset.busy || btn.dataset.done) return;
-            btn.dataset.busy = '1';
-            btn.disabled = true;
-            btn.textContent = 'Cancelling…';
+    /* ── Controls ── */
 
-            let ok = false, body = {};
-            try {
-                const res = await fetch(cancelBase + '/' + encodeURIComponent(btn.dataset.ref) + '/cancel', {
-                    method: 'POST',
-                    headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, 'X-Requested-With': 'XMLHttpRequest' },
-                });
-                body = await res.json().catch(() => ({}));
-                ok = res.ok && body.success !== false;
-            } catch (e) {
-                delete btn.dataset.busy; btn.disabled = false; btn.textContent = 'Try again';
-                return;
-            }
-
-            const d = body.data || {};
-            const row = btn.closest('.order-row');
-
-            if (ok && d.outcome === 'code_received') {
-                btn.dataset.done = '1'; btn.classList.add('is-done'); btn.textContent = 'Code received';
-                if (row) setPills(row, 'done', 'Completed');
-                return;
-            }
-            if (!ok) { delete btn.dataset.busy; btn.disabled = false; btn.textContent = 'Try again'; return; }
-
-            btn.dataset.done = '1'; btn.classList.add('is-done'); btn.textContent = 'Refunded';
-            if (row) setPills(row, 'closed', 'Cancelled');
-            if (d.balance) document.querySelectorAll('#wallet-balance, [data-wallet-balance]').forEach((n) => { n.textContent = d.balance.formatted; });
-        });
-    });
-
-    paint(); apply(false);
+    document.querySelectorAll('.or-tab').forEach((t) => t.addEventListener('click', () => {
+        kind = t.dataset.kind; t.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); draw();
+        const url = new URL(location); url.searchParams.set('tab', kind); history.replaceState({}, '', url);
+    }));
+    q.addEventListener('input', () => { draw(); list.querySelectorAll('.or-row').forEach((r) => { r.style.animation = 'none'; }); });
+    q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); q.blur(); } });
+    $('or-q-clear').addEventListener('click', () => { q.value = ''; q.focus(); draw(); });
+    draw();
 })();
 </script>
+@endverbatim
 @endpush
