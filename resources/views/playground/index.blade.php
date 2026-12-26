@@ -34,52 +34,59 @@
     @media (min-width:1024px) { .pg { grid-template-columns:minmax(0,1fr) 360px; gap:28px; align-items:start; max-width:980px; margin:0; } .pg-hist { display:none; } }
 
     .pg-card { min-width:0; padding:13px 13px 15px; border:1px solid var(--line); border-radius:24px; background:var(--surface); animation:pg-rise .5s var(--ease) backwards; }
+    /* Tabs: swipe sideways on phones */
     .pg-tabs { display:flex; gap:7px; margin:0 -13px 13px; padding:0 13px; overflow-x:auto; scrollbar-width:none; }
     .pg-tabs::-webkit-scrollbar { display:none; }
-    .pg-tab { display:inline-flex; align-items:center; gap:7px; flex-shrink:0; height:40px; padding:0 15px 0 12px; border:1px solid var(--line); border-radius:20px; background:transparent; color:var(--muted); font-size:12.5px; font-weight:600; white-space:nowrap; transition:background .2s, color .2s, border-color .2s, transform .15s; }
+    @media (min-width:640px) { .pg-tabs { flex-wrap:wrap; margin:0 0 13px; padding:0; } }
+    .pg-tab { display:inline-flex; align-items:center; gap:7px; flex-shrink:0; height:38px; padding:0 14px 0 7px; border:1px solid var(--line); border-radius:19px; background:transparent; color:var(--muted); font-size:12.5px; font-weight:600; white-space:nowrap; transition:background .2s, color .2s, border-color .2s, transform .15s; }
+    .pg-tab > span { display:grid; place-items:center; width:26px; height:26px; border-radius:50%; background:var(--bg); color:var(--accent); transition:background .2s, color .2s; }
     .pg-tab:active { transform:scale(.96); }
     .pg-tab[aria-pressed="true"] { border-color:transparent; background:var(--peach); color:var(--accent); font-weight:700; }
+    .pg-tab[aria-pressed="true"] > span { background:var(--blue); color:#fff; }
 
-    .pg-body { display:grid; grid-template-columns:minmax(0,1fr); gap:13px; }
-    .pg-part { display:grid; grid-template-columns:minmax(0,1fr); gap:13px; animation:pg-in .35s var(--ease); }
-    .pg .pg-label { display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin:0 0 6px 2px; font-size:12.5px; font-weight:700; letter-spacing:-.01em; line-height:1.4; color:var(--ink); }
+    .pg-body, .pg-part { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; }
+    .pg-part { animation:pg-in .35s var(--ease); }
+    .pg-two { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:9px; }
+    .pg .pg-label { display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin:0 0 5px 2px; font-size:12.5px; font-weight:700; letter-spacing:-.01em; line-height:1.4; color:var(--ink); }
     .pg-label small { font-size:11.5px; font-weight:500; letter-spacing:0; color:var(--muted); }
-    /* 16px typed text, so iPhones do not zoom */
-    .pg textarea { display:block; width:100%; min-height:104px; margin:0; padding:11px 13px; border:1.5px solid var(--line); border-radius:16px; outline:0; background:var(--surface); box-shadow:none; color:var(--ink); font:500 16px/1.5 inherit; font-family:inherit; resize:vertical; transition:border-color .2s, box-shadow .2s; }
-    .pg textarea::placeholder { color:var(--muted); opacity:.85; font-size:13.5px; }
-    .pg textarea:focus { border-color:var(--blue); box-shadow:0 0 0 4px var(--blue-t); }
-    .pg-ideas { display:flex; gap:6px; margin:7px -13px 0; padding:0 13px; overflow-x:auto; scrollbar-width:none; }
-    .pg-ideas::-webkit-scrollbar { display:none; }
-    .pg-ideas button { flex-shrink:0; height:34px; padding:0 13px; border:1px solid var(--line); border-radius:17px; background:transparent; color:var(--ink); font-size:12px; font-weight:500; }
+    .pg-top { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:3px; }
+    .pg .pg-top .pg-label { margin-bottom:0; }
+    .pg-idea { display:inline-flex; align-items:center; gap:5px; height:34px; padding:0 4px; border:0; background:transparent; color:var(--accent); font-size:12px; font-weight:700; }
 
-    /* Choices */
-    .pg-pick { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:7px; }
-    .pg-pick button { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; min-width:0; min-height:46px; padding:7px 4px; border:1.5px solid var(--line); border-radius:15px; background:transparent; color:var(--ink); font-size:12px; font-weight:600; line-height:1.25; transition:border-color .2s, background .2s, transform .15s; }
-    .pg-pick button:active { transform:scale(.96); }
-    .pg-pick button[aria-pressed="true"] { border-color:var(--blue); background:var(--blue-t); font-weight:700; }
-    .pg-pick small { font-size:11px; font-weight:500; color:var(--muted); }
-    .pg-pick i { display:block; border:2px solid currentColor; border-radius:4px; opacity:.75; }
-    .pg-voices { grid-auto-flow:row; grid-template-columns:repeat(4, minmax(0,1fr)); }
-    .pg-voices button { min-height:44px; }
+    /* Boxes. 16px typed text, so iPhones do not zoom */
+    .pg textarea { display:block; width:100%; min-height:92px; margin:0; padding:11px 13px; border:1.5px solid var(--line); border-radius:15px; outline:0; background:var(--surface); box-shadow:none; color:var(--ink); font-family:inherit; font-size:16px !important; font-weight:500; line-height:1.5; resize:none; transition:border-color .2s, box-shadow .2s; }
+    .pg textarea::placeholder { color:var(--muted); opacity:.85; font-size:13px; font-weight:400; }
+    .pg textarea:focus { border-color:var(--blue); box-shadow:0 0 0 4px var(--blue-t); }
+    .pg-box { display:flex; align-items:center; gap:9px; width:100%; min-width:0; min-height:48px; padding:6px 11px 6px 12px; border:1.5px solid var(--line); border-radius:15px; background:var(--surface); color:var(--ink); text-align:left; transition:border-color .2s, transform .15s; }
+    .pg-box:hover { border-color:var(--blue); }
+    .pg-box:active { transform:scale(.985); }
+    .pg-box > span:nth-child(2) { flex:1; min-width:0; }
+    .pg-box b { display:block; overflow:hidden; font-size:12.5px; font-weight:600; line-height:1.35; text-overflow:ellipsis; white-space:nowrap; }
+    .pg-box small { display:block; overflow:hidden; font-size:11px; line-height:1.35; color:var(--muted); text-overflow:ellipsis; white-space:nowrap; }
+    .pg-box > svg { color:var(--muted); }
+    .pg-face { display:grid; place-items:center; width:30px; height:30px; flex-shrink:0; border-radius:50%; background:var(--peach); color:var(--accent); font-size:12px; font-weight:800; }
+    .pg-face i { display:block; border:2px solid currentColor; border-radius:3px; }
 
     /* Photo */
-    .pg-drop { position:relative; display:grid; place-items:center; gap:6px; min-height:168px; padding:18px; border:2px dashed var(--line); border-radius:20px; background:var(--bg); text-align:center; cursor:pointer; overflow:hidden; transition:border-color .2s, background .2s; }
+    .pg-drop { position:relative; display:grid; place-items:center; align-content:center; gap:5px; min-height:158px; padding:14px; border:1.5px dashed color-mix(in srgb, var(--muted) 45%, transparent); border-radius:18px; background:var(--bg); text-align:center; cursor:pointer; overflow:hidden; transition:border-color .2s, background .2s; }
     .pg-drop:hover, .pg-drop.is-over, .pg-drop:focus-within { border-color:var(--blue); background:var(--blue-t); }
+    .pg-drop.has-photo { min-height:0; border-style:solid; border-color:var(--line); background:var(--bg); }
     .pg-drop input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; font-size:16px; }
-    .pg-drop-ico { display:grid; place-items:center; width:48px; height:48px; border-radius:50%; background:var(--peach); color:var(--accent); }
+    .pg-drop-ico { display:grid; place-items:center; width:46px; height:46px; margin-bottom:3px; border-radius:50%; background:var(--blue); color:#fff; }
     .pg-drop b { font-size:13px; font-weight:700; }
     .pg-drop small { font-size:11.5px; color:var(--muted); }
-    .pg-drop img { max-width:100%; max-height:240px; border-radius:12px; }
+    .pg .pg-drop img { display:block; max-width:100%; max-height:230px; border-radius:12px; background:none !important; opacity:1 !important; }
+    .pg-swap { display:inline-flex; align-items:center; height:30px; margin-top:4px; padding:0 13px; border-radius:15px; background:var(--surface); box-shadow:inset 0 0 0 1px var(--line); font-size:11.5px; font-weight:700; color:var(--ink); }
 
     .pg-bad { padding:9px 13px; border-radius:14px; background:var(--blue-t); font-size:12.5px; font-weight:600; line-height:1.45; color:var(--accent); animation:pg-in .3s var(--ease); }
-    .pg .pg-go { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; min-height:56px; padding:7px 7px 7px 20px; border:0; border-radius:28px; background:var(--blue); color:#fff; text-align:left; transition:background .25s, transform .15s; }
+    /* Charge */
+    .pg-charge { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:54px; padding:8px 14px; border-radius:15px; background:var(--peach); color:var(--brown); }
+    .pg-charge b { flex-shrink:0; font-size:19px; font-weight:800; }
+    .pg-charge small { min-width:0; text-align:right; font-size:11.5px; font-weight:500; line-height:1.4; }
+    .pg .pg-go { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; height:50px; padding:0 20px; border:0; border-radius:25px; background:var(--blue); color:#fff; font-size:14px; font-weight:700; transition:background .25s, color .25s, transform .15s; }
     .pg .pg-go:hover { background:var(--blue-2); }
     .pg .pg-go:active { transform:scale(.98); }
     .pg .pg-go:disabled { background:var(--bg); color:var(--muted); box-shadow:inset 0 0 0 1px var(--line); cursor:not-allowed; transform:none; }
-    .pg-go b { display:block; font-size:17px; font-weight:800; line-height:1.25; }
-    .pg-go small { display:block; font-size:11.5px; font-weight:500; line-height:1.35; }
-    .pg-go > span:last-child { display:inline-flex; align-items:center; gap:6px; flex-shrink:0; height:42px; padding:0 18px; border-radius:21px; background:rgba(255,255,255,.18); font-size:13.5px; font-weight:700; }
-    .pg-go:disabled > span:last-child { background:var(--surface); }
     .pg-rule { font-size:11.5px; line-height:1.5; color:var(--muted); text-align:center; }
 
     /* What was made */
@@ -110,16 +117,45 @@
     .pg-dots { display:flex; gap:5px; }
     .pg-dots i { width:8px; height:8px; border-radius:50%; background:var(--blue); animation:pg-dot 1s ease-in-out infinite !important; }
     .pg-dots i:nth-child(2) { animation-delay:.15s !important; } .pg-dots i:nth-child(3) { animation-delay:.3s !important; }
-    .pg-none { padding:26px 18px; border:1px solid var(--line); border-radius:20px; background:var(--surface); text-align:center; font-size:12.5px; line-height:1.5; color:var(--muted); }
+    /* Not made, or removed: one slim line instead of an empty square */
+    .pg-slim { grid-column:1 / -1; display:flex; align-items:center; gap:11px; padding:10px 13px; border:1px solid var(--line); border-radius:18px; background:var(--surface); }
+    .pg-slim > span:nth-child(2) { flex:1; min-width:0; }
+    .pg-slim b { display:block; overflow:hidden; font-size:12.5px; font-weight:600; text-overflow:ellipsis; white-space:nowrap; }
+    .pg-slim small { display:block; margin-top:1px; font-size:11.5px; line-height:1.4; color:var(--muted); }
+    .pg-slim .pg-face { background:var(--bg); color:var(--muted); }
+    .pg-none { padding:24px 18px; border:1px solid var(--line); border-radius:20px; background:var(--surface); text-align:center; font-size:12.5px; line-height:1.5; color:var(--muted); }
     .pg-none b { display:block; margin-bottom:2px; font-size:14px; color:var(--ink); }
+
+    /* Slide-up list of choices */
+    .pgs, .pgs * { box-sizing:border-box; }
+    .pgs { position:fixed; inset:auto 0 0; width:100%; max-width:none; max-height:82vh; max-height:82dvh; margin:0; padding:0; border:0; border-radius:26px 26px 0 0; overflow:hidden; background:var(--bg); color:var(--ink); }
+    .pgs[open] { display:flex; flex-direction:column; animation:pg-up .36s var(--ease); }
+    .pgs::backdrop { background:rgba(8,8,12,.55); animation:pg-fade .25s ease; }
+    @media (min-width:640px) { .pgs { inset:0; width:420px; height:max-content; margin:auto; border-radius:26px; } .pgs[open] { animation-name:pg-rise; } }
+    .pgs-head { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:13px 14px 12px 18px; border-bottom:1px solid var(--line); background:var(--surface); }
+    .pgs h2 { margin:0; outline:0; font-size:15px; font-weight:800; letter-spacing:-.02em; }
+    .pgs button { font-family:inherit; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+    .pgs-x { display:grid; place-items:center; width:36px; height:36px; flex-shrink:0; border:0; border-radius:50%; background:var(--bg); color:var(--ink); }
+    .pgs-body { min-height:0; padding:11px 14px calc(16px + env(safe-area-inset-bottom, 0px)); overflow-y:auto; overscroll-behavior:contain; }
+    .pgs-row { display:flex; align-items:center; gap:11px; width:100%; min-width:0; margin-bottom:7px; padding:10px 14px 10px 11px; border:1.5px solid transparent; border-radius:17px; background:var(--surface); color:var(--ink); text-align:left; animation:pg-in .3s var(--ease) backwards; animation-delay:calc(var(--i) * 25ms); transition:transform .15s; }
+    .pgs-row:active { transform:scale(.985); }
+    .pgs-row[aria-pressed="true"] { border-color:var(--blue); }
+    .pgs-row .pg-face { width:36px; height:36px; font-size:13.5px; }
+    .pgs-row > span:nth-child(2) { flex:1; min-width:0; }
+    .pgs-row b { display:block; font-size:13px; font-weight:600; line-height:1.4; }
+    .pgs-row small { display:block; font-size:11.5px; line-height:1.4; color:var(--muted); }
+    .pgs-row em { flex-shrink:0; font-size:13px; font-style:normal; font-weight:800; }
+    .pgs button:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
     .pg button:focus-visible, .pg a:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
-    @media (max-width:359px) { .pg-card { padding:11px 10px 12px; } .pg-tabs, .pg-ideas { margin-left:-10px; margin-right:-10px; padding:0 10px; } .pg .pg-go { padding-left:15px; } .pg-go > span:last-child { padding:0 13px; } }
+    @media (max-width:359px) { .pg-card { padding:11px 10px 12px; } .pg-tabs { margin:0 -10px 11px; padding:0 10px; } .pg-box { padding-left:9px; padding-right:8px; gap:7px; } }
 
     @keyframes pg-rise { from { opacity:0; transform:translateY(12px); } }
     @keyframes pg-in   { from { opacity:0; transform:translateY(-4px); } }
+    @keyframes pg-up   { from { transform:translateY(100%); } }
+    @keyframes pg-fade { from { opacity:0; } }
     @keyframes pg-load { from { background-position:100% 0; } to { background-position:-60% 0; } }
     @keyframes pg-dot  { 50% { transform:translateY(-6px); } }
-    @media (prefers-reduced-motion: reduce) { .pg *, .pg-card, .pg-side { animation:none !important; transition:none !important; } }
+    @media (prefers-reduced-motion: reduce) { .pg *, .pg-card, .pg-side, .pgs, .pgs * { animation:none !important; transition:none !important; } }
 </style>
 
 <div class="pg">
@@ -134,7 +170,7 @@
         <form class="pg-card" id="pg-form" novalidate>
             <div class="pg-tabs" role="group" aria-label="{{ __('Tool') }}">
                 @foreach ($tools as $key => $name)
-                    <button type="button" class="pg-tab" data-tool="{{ $key }}" aria-pressed="false">{!! $line($icons[$key], 17) !!}{{ $name }}</button>
+                    <button type="button" class="pg-tab" data-tool="{{ $key }}" aria-pressed="false"><span>{!! $line($icons[$key], 15) !!}</span>{{ $name }}</button>
                 @endforeach
             </div>
 
@@ -142,33 +178,22 @@
                 {{-- Pictures --}}
                 <div class="pg-part" data-part="image" hidden>
                     <div>
-                        <label class="pg-label" for="pg-prompt">{{ __('What should it look like?') }}</label>
+                        <div class="pg-top">
+                            <label class="pg-label" for="pg-prompt">{{ __('Describe your picture') }}</label>
+                            <button type="button" class="pg-idea" data-open="idea" aria-haspopup="dialog">{!! $line('<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.600 10.800c.7.6 1.100 1.300 1.100 2.200h5c0-.9.4-1.600 1.100-2.200A6 6 0 0 0 12 3z"/>', 14) !!}{{ __('Get an idea') }}</button>
+                        </div>
                         <textarea id="pg-prompt" maxlength="1000" placeholder="{{ __('Example: a cup of jollof rice on a wooden table, warm light') }}"></textarea>
-                        <div class="pg-ideas" id="pg-ideas" role="group" aria-label="{{ __('Ideas') }}">
-                            <button type="button" data-idea="{{ __('Flyer background for a birthday party, gold and black, balloons, empty space in the middle, no text') }}">{{ __('Flyer background') }}</button>
-                            <button type="button" data-idea="{{ __('Simple logo of a lion head, flat design, orange on white') }}">{{ __('Logo') }}</button>
-                            <button type="button" data-idea="{{ __('Product photo of a perfume bottle on black stone, soft light, water drops') }}">{{ __('Product photo') }}</button>
-                            <button type="button" data-idea="{{ __('Lagos skyline at sunset, painted style, warm colours') }}">{{ __('Wallpaper') }}</button>
-                        </div>
                     </div>
-                    <div>
-                        <p class="pg-label">{{ __('Shape') }}</p>
-                        <div class="pg-pick" data-pick="size">
-                            <button type="button" data-v="square_hd"><i style="width:18px;height:18px"></i>{{ __('Square') }}</button>
-                            <button type="button" data-v="portrait_4_3"><i style="width:15px;height:20px"></i>{{ __('Post') }}</button>
-                            <button type="button" data-v="portrait_16_9"><i style="width:12px;height:21px"></i>{{ __('Status') }}</button>
-                            <button type="button" data-v="landscape_16_9"><i style="width:24px;height:14px"></i>{{ __('Wide') }}</button>
-                        </div>
-                    </div>
-                    @if ($prices['image'] !== null && $prices['image_hd'] !== null)
+                    <div class="pg-two">
                         <div>
-                            <p class="pg-label">{{ __('Quality') }}</p>
-                            <div class="pg-pick" data-pick="quality">
-                                <button type="button" data-v="image">{{ __('Fast') }}<small class="pg-num" data-price="image"></small></button>
-                                <button type="button" data-v="image_hd">{{ __('Better') }}<small class="pg-num" data-price="image_hd"></small></button>
-                            </div>
+                            <p class="pg-label" id="pg-l-size">{{ __('Shape') }}</p>
+                            <button type="button" class="pg-box" data-open="size" aria-haspopup="dialog"></button>
                         </div>
-                    @endif
+                        <div>
+                            <p class="pg-label" id="pg-l-quality">{{ __('Quality') }}</p>
+                            <button type="button" class="pg-box" data-open="quality" aria-haspopup="dialog"></button>
+                        </div>
+                    </div>
                 </div>
 
                 {{-- Background --}}
@@ -177,11 +202,11 @@
                         <p class="pg-label">{{ __('Your photo') }} <small>{{ __('JPG or PNG') }}</small></p>
                         <label class="pg-drop" id="pg-drop">
                             <input type="file" id="pg-photo" accept="image/jpeg,image/png,image/webp" aria-label="{{ __('Choose a photo') }}">
-                            <span class="pg-drop-ico" data-empty>{!! $line('<path d="M12 16V5M7 9.500l5-5 5 5M5 19.500h14"/>', 21) !!}</span>
-                            <b data-empty>{{ __('Tap to choose a photo') }}</b>
-                            <small data-empty>{{ __('People, products, cars, anything') }}</small>
+                            <span class="pg-drop-ico" data-empty>{!! $line('<path d="M12 5v14M5 12h14"/>', 21) !!}</span>
+                            <b data-empty>{{ __('Choose a photo') }}</b>
+                            <small data-empty>{{ __('Best with one clear thing: a person, a shoe, a car') }}</small>
                             <img id="pg-preview" alt="{{ __('Your photo') }}" hidden>
-                            <small id="pg-swap" hidden>{{ __('Tap to change') }}</small>
+                            <span class="pg-swap" id="pg-swap" hidden>{{ __('Change photo') }}</span>
                         </label>
                     </div>
                 </div>
@@ -192,44 +217,29 @@
                         <label class="pg-label" for="pg-say">{{ __('What should it say?') }} <small class="pg-num" id="pg-count"></small></label>
                         <textarea id="pg-say" maxlength="{{ $maxText }}" placeholder="{{ __('Type in English') }}"></textarea>
                     </div>
-                    @if ($prices['voice'] !== null && $prices['voice_hd'] !== null)
-                        <div>
-                            <p class="pg-label">{{ __('Quality') }}</p>
-                            <div class="pg-pick" data-pick="say">
-                                <button type="button" data-v="voice">{{ __('Standard') }}<small class="pg-num" data-price="voice"></small></button>
-                                <button type="button" data-v="voice_hd">{{ __('Natural') }}<small class="pg-num" data-price="voice_hd"></small></button>
-                            </div>
-                        </div>
-                    @endif
-                    @foreach ($voices as $kind => $names)
-                        <div data-voices="{{ $kind }}" hidden>
-                            <p class="pg-label">{{ __('Voice') }}</p>
-                            <div class="pg-pick pg-voices" data-pick="name_{{ $kind }}">
-                                @foreach ($names as $code => $name)
-                                    <button type="button" data-v="{{ $code }}">{{ $name }}<small>{{ in_array($name, $female, true) ? __('Female') : __('Male') }}</small></button>
-                                @endforeach
-                            </div>
-                        </div>
-                    @endforeach
                     <div>
-                        <p class="pg-label">{{ __('Speed') }}</p>
-                        <div class="pg-pick" data-pick="speed">
-                            <button type="button" data-v="0.8">{{ __('Slow') }}</button>
-                            <button type="button" data-v="1">{{ __('Normal') }}</button>
-                            <button type="button" data-v="1.2">{{ __('Fast') }}</button>
+                            <p class="pg-label" id="pg-l-name">{{ __('Voice') }}</p>
+                            <button type="button" class="pg-box" data-open="name" aria-haspopup="dialog"></button>
+                        </div>
+                    <div class="pg-two">
+                        <div>
+                            <p class="pg-label" id="pg-l-say">{{ __('Quality') }}</p>
+                            <button type="button" class="pg-box" data-open="say" aria-haspopup="dialog"></button>
+                        </div>
+                        <div>
+                            <p class="pg-label" id="pg-l-speed">{{ __('Speed') }}</p>
+                            <button type="button" class="pg-box" data-open="speed" aria-haspopup="dialog"></button>
                         </div>
                     </div>
                 </div>
 
                 <p class="pg-bad" id="pg-bad" role="alert" hidden></p>
-                <button type="submit" class="pg-go" id="pg-go" disabled>
-                    <span><b class="pg-num" data-total></b><small data-note aria-live="polite"></small></span>
-                    <span id="pg-go-text">{{ __('Create') }}</span>
-                </button>
-                <a href="{{ route('wallet.index') }}" class="pg-go" id="pg-fund" hidden>
-                    <span><b class="pg-num" data-total></b><small data-note></small></span>
-                    <span>{{ __('Add funds') }}</span>
-                </a>
+                <div>
+                    <p class="pg-label">{{ __('Charge') }}</p>
+                    <div class="pg-charge"><b class="pg-num" data-total></b><small data-note aria-live="polite"></small></div>
+                </div>
+                <button type="submit" class="pg-go" id="pg-go" disabled><span id="pg-go-text">{{ __('Create') }}</span></button>
+                <a href="{{ route('wallet.index') }}" class="pg-go" id="pg-fund" hidden>{{ __('Add funds') }}</a>
                 <p class="pg-rule" id="pg-rule"></p>
             </div>
         </form>
@@ -242,17 +252,55 @@
         <p class="pg-rule" id="pg-keep" style="margin-top:9px" hidden>{{ __('Files are removed after 30 days, so download what you want to keep.') }}</p>
     </section>
 </div>
+<dialog class="pgs" id="pgs" aria-labelledby="pgs-title">
+    <div class="pgs-head">
+        <h2 id="pgs-title" tabindex="-1" autofocus></h2>
+        <button type="button" class="pgs-x" id="pgs-x" aria-label="{{ __('Close') }}">{!! $line('<path d="M6 6l12 12M18 6 6 18"/>', 16) !!}</button>
+    </div>
+    <div class="pgs-body" id="pgs-body"></div>
+</dialog>
+<template id="pg-down-ico">{!! $line('<path d="m6 9 6 6 6-6"/>', 15) !!}</template>
+<template id="pg-no-ico">{!! $line('<path d="M12 7.500v5.500M12 16.500v.2"/><circle cx="12" cy="12" r="9"/>', 16) !!}</template>
 <template id="pg-save-ico">{!! $line($down, 17) !!}</template>
 @endsection
 
 @push('scripts')
 @php
+    $who    = fn (array $names) => collect($names)->map(fn ($name, $code) => ['v' => $code, 'name' => $name, 'sub' => in_array($name, $female, true) ? __('Female') : __('Male'), 'face' => mb_substr($name, 0, 1)])->values();
     $pgData = [
+        'lists' => [
+            'size' => ['title' => __('Shape'), 'rows' => [
+                ['v' => 'square_hd',      'name' => __('Square'), 'sub' => __('Logo'),      'shape' => [14, 14]],
+                ['v' => 'portrait_4_3',   'name' => __('Post'),   'sub' => __('Instagram'),     'shape' => [12, 16]],
+                ['v' => 'portrait_16_9',  'name' => __('Status'), 'sub' => __('Full phone'),   'shape' => [10, 17]],
+                ['v' => 'landscape_16_9', 'name' => __('Wide'),   'sub' => __('Banner'),    'shape' => [18, 11]],
+            ]],
+            'quality' => ['title' => __('Quality'), 'rows' => [
+                ['v' => 'image',    'name' => __('Fast'),   'sub' => __('Good for trying ideas'), 'price' => 'image',    'face' => '1'],
+                ['v' => 'image_hd', 'name' => __('Better'), 'sub' => __('More detail'),           'price' => 'image_hd', 'face' => '2'],
+            ]],
+            'say' => ['title' => __('Quality'), 'rows' => [
+                ['v' => 'voice',    'name' => __('Standard'), 'sub' => __('Clear'),               'price' => 'voice',    'face' => '1'],
+                ['v' => 'voice_hd', 'name' => __('Natural'),  'sub' => __('Sounds more human'),   'price' => 'voice_hd', 'face' => '2'],
+            ]],
+            'speed' => ['title' => __('Speed'), 'rows' => [
+                ['v' => '0.8', 'name' => __('Slow'), 'face' => '−'], ['v' => '1', 'name' => __('Normal'), 'face' => '='], ['v' => '1.2', 'name' => __('Fast'), 'face' => '+'],
+            ]],
+            'name_voice'    => ['title' => __('Voice'), 'rows' => $who($voices['voice'])],
+            'name_voice_hd' => ['title' => __('Voice'), 'rows' => $who($voices['voice_hd'])],
+            'idea' => ['title' => __('Ideas'), 'rows' => [
+                ['v' => __('Flyer background for a birthday party, gold and black, balloons, empty space in the middle, no text'), 'name' => __('Flyer background'), 'face' => 'F'],
+                ['v' => __('Simple logo of a lion head, flat design, orange on white'), 'name' => __('Logo'), 'face' => 'L'],
+                ['v' => __('Product photo of a perfume bottle on black stone, soft light, water drops'), 'name' => __('Product photo'), 'face' => 'P'],
+                ['v' => __('Plate of jollof rice and fried plantain on a dark table, restaurant menu photo, top view'), 'name' => __('Food menu'), 'face' => 'M'],
+                ['v' => __('Lagos skyline at sunset, painted style, warm colours'), 'name' => __('Wallpaper'), 'face' => 'W'],
+            ]],
+        ],
         'prices' => $prices, 'balance' => $balance, 'symbol' => $symbol, 'made' => $made, 'max' => $maxText,
         'urls' => ['make' => route('playground.make'), 'status' => url('/playground/items')],
         't' => [
             'wallet' => __('Wallet: :p'), 'short' => __('You need :gap more in your wallet.'), 'needText' => __('Type what you want'), 'needPhoto' => __('Choose a photo'), 'needSay' => __('Type some text'),
-            'create' => __('Create'), 'starting' => __('Starting…'), 'making' => __('Making it…'), 'long' => __('Still working…'), 'letters' => __(':n of :m letters'),
+            'create' => __('Create'), 'starting' => __('Starting…'), 'making' => __('Making it…'), 'long' => __('Still working…'), 'letters' => __(':n of :m'),
             'ruleImage' => __('Do not make nude pictures, fake receipts or IDs, or pictures of real people without their permission.'),
             'ruleBack' => __('Your photo is only used to make this. It is not saved on our site.'),
             'ruleVoice' => __('Do not use it to pretend to be another person or company.'),
@@ -299,8 +347,11 @@
             img.onload = function () { link.classList.remove('is-wait'); };
             img.onerror = function () { link.classList.remove('is-wait'); link.replaceChildren(el('span', 'pg-note', t.tapOpen)); };
             img.src = o.url + '?small=1'; link.append(img); box.append(link);
-        } else {
-            var note = el('div', wide ? 'pg-note' : 'pg-pic'); note.append(el('span', wide ? null : 'pg-note', o.status === 'expired' ? t.expired : (o.why || '') + ' ' + fill(t.back, { p: o.total }))); box.append(note);
+        } else {   // not made, or removed after 30 days
+            var slim = el('div', 'pg-slim'), face = el('span', 'pg-face'), say = el('span');
+            slim.dataset.ref = o.ref; face.append(document.importNode($('pg-no-ico').content, true));
+            say.append(el('b', null, o.label), el('small', null, o.status === 'expired' ? t.expired + ' · ' + o.at : (o.why || '') + ' ' + fill(t.back, { p: o.total }))); slim.append(face, say);
+            return slim;
         }
         var foot = el('div', 'pg-foot'), text = el('span'); text.append(el('b', null, o.label), el('small', 'pg-num', o.total + ' · ' + o.at)); foot.append(text);
         if (o.status === 'done') {
@@ -334,6 +385,7 @@
     cfg.made.forEach(function (o) { grid.append(card(o)); if (o.status === 'making') watch(o.ref); });
     empty();
     if (!form) return;
+    var sheet = $('pgs'); document.body.append(sheet);
 
     /* ── Choosing ── */
     var tool = null, pick = { size: 'square_hd', quality: prices.image !== null ? 'image' : 'image_hd', say: prices.voice !== null ? 'voice' : 'voice_hd', speed: '1' }, photo = null, busy = false, unsure = null;
@@ -351,8 +403,11 @@
         form.querySelectorAll('[data-note]').forEach(function (x) { x.textContent = note; });
         $('pg-go').disabled = busy || total === null; $('pg-go').hidden = short; $('pg-fund').hidden = !short;
         $('pg-go-text').textContent = busy ? t.starting : t.create;
-        form.querySelectorAll('[data-price]').forEach(function (x) { var k = x.dataset.price, v = k.indexOf('voice') === 0; x.textContent = cash(price(k, v ? Math.max(n, 1) : 1) || 0); });
-        form.querySelectorAll('[data-voices]').forEach(function (x) { x.hidden = x.dataset.voices !== pick.say; });
+        form.querySelectorAll('.pg-box').forEach(function (b) {
+            var row = chosen(b.dataset.open); if (!row) return;
+            var words = el('span'); words.append(el('b', null, row.name)); if (row.price || row.sub) words.append(el('small', 'pg-num', row.price ? cash(cost(row.price, n) || 0) : row.sub));
+            b.replaceChildren(face(row), words, document.importNode($('pg-down-ico').content, true));
+        });
         $('pg-count').textContent = fill(t.letters, { n: num(Array.from(words.voice.value.trim()).length), m: num(cfg.max) });
     }
     function setTool(k) {
@@ -363,13 +418,37 @@
         draw();
     }
     form.querySelectorAll('.pg-tab').forEach(function (b) { b.addEventListener('click', function () { setTool(b.dataset.tool); }); });
-    form.querySelectorAll('[data-pick]').forEach(function (group) {
-        var key = group.dataset.pick, all = group.querySelectorAll('button');
-        if (!pick[key]) pick[key] = all[0].dataset.v;
-        function mark() { all.forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.v === pick[key] ? 'true' : 'false'); }); }
-        all.forEach(function (b) { b.addEventListener('click', function () { pick[key] = b.dataset.v; mark(); draw(); }); }); mark();
-    });
-    $('pg-ideas').addEventListener('click', function (e) { var b = e.target.closest('[data-idea]'); if (b) { words.image.value = b.dataset.idea; oops(''); draw(); } });
+    /* ── Choices open in one slide-up list ── */
+    var lists = cfg.lists;
+    function listOf(key) { return key === 'name' ? 'name_' + pick.say : key; }
+    function rowsOf(key) { return lists[listOf(key)].rows.filter(function (x) { return !x.price || prices[x.price] !== null; }); }   // only what is for sale
+    function chosen(key) { key = listOf(key); var rows = lists[key] && lists[key].rows; if (!rows) return null; if (!pick[key]) pick[key] = rows[0].v; return rows.filter(function (x) { return x.v === pick[key]; })[0]; }
+    function cost(key, n) { return price(key, key.indexOf('voice') === 0 ? Math.max(n, 1) : 1); }
+    function face(row) {
+        var f = el('span', 'pg-face', row.shape ? null : row.face);
+        if (row.shape) { var i = el('i'); i.style.width = row.shape[0] + 'px'; i.style.height = row.shape[1] + 'px'; f.append(i); }
+        return f;
+    }
+    function openList(key) {
+        var list = lists[listOf(key)], n = units();
+        $('pgs-title').textContent = list.title;
+        $('pgs-body').replaceChildren.apply($('pgs-body'), rowsOf(key).map(function (row, i) {
+            var b = el('button', 'pgs-row'), say = el('span'), idea = key === 'idea';
+            b.type = 'button'; b.style.setProperty('--i', i); b.dataset.v = row.v;
+            if (!idea) b.setAttribute('aria-pressed', row === chosen(key) ? 'true' : 'false');
+            say.append(el('b', null, row.name)); if (idea || row.sub) say.append(el('small', null, idea ? row.v : row.sub));
+            b.append(face(row), say); if (row.price) b.append(el('em', 'pg-num', cash(cost(row.price, n) || 0)));
+            b.addEventListener('click', function () {
+                if (idea) { words.image.value = row.v; oops(''); } else pick[listOf(key)] = row.v;
+                sheet.close(); draw();
+            });
+            return b;
+        }));
+        sheet.showModal(); $('pgs-body').scrollTop = 0;
+    }
+    form.querySelectorAll('[data-open]').forEach(function (b) { b.addEventListener('click', function () { openList(b.dataset.open); }); });
+    $('pgs-x').addEventListener('click', function () { sheet.close(); });
+    sheet.addEventListener('click', function (e) { if (e.target === sheet) sheet.close(); });
     [words.image, words.voice].forEach(function (w) { w.addEventListener('input', function () { oops(''); draw(); }); });
 
     /* Photo: made smaller on the phone first, so it uploads fast */
@@ -389,7 +468,7 @@
                 if (!blob) return oops(t.badPhoto);
                 if (blob.size > 8000000) return oops(t.big);
                 photo = blob; if (seen) URL.revokeObjectURL(seen); seen = URL.createObjectURL(blob);
-                $('pg-preview').src = seen; $('pg-preview').hidden = false; $('pg-swap').hidden = false;
+                $('pg-preview').src = seen; $('pg-preview').hidden = false; $('pg-swap').hidden = false; drop.classList.add('has-photo');
                 drop.querySelectorAll('[data-empty]').forEach(function (n) { n.hidden = true; }); draw();
             }, 'image/jpeg', .92);
         };
