@@ -15,6 +15,7 @@
         'globe'       => $globe,
         'isp'         => '<path d="M4 20V9.500a2 2 0 0 1 2-2h4V5a1.500 1.500 0 0 1 1.500-1.500h7A1.500 1.500 0 0 1 20 5v15M2.500 20.500h19"/><path d="M13.500 8h3M13.500 12h3M13.500 16h3M7 12h.1M7 16h.1"/>',
         'tick'        => '<path d="m5 12.500 4.500 4.500L19 7.500"/>',
+        'down'        => '<path d="m6 9 6 6 6-6"/>',
         'copy'        => '<rect x="9" y="9" width="11" height="11" rx="2.500"/><path d="M5 15h-.500A1.500 1.500 0 0 1 3 13.500v-9A1.500 1.500 0 0 1 4.500 3h9A1.500 1.500 0 0 1 15 4.500V5"/>',
     ];
     $steps = ['product' => __('Proxy type'), 'plan' => __('Plan'), 'country' => __('Country'), 'type' => __('Connection'), 'item' => __('Address')];
@@ -189,6 +190,27 @@
     .px-secret { display:flex; align-items:center; gap:8px; margin-bottom:7px; padding:7px 7px 7px 14px; border-radius:15px; background:var(--mint-t); }
     .px-secret code { flex:1; min-width:0; font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:12px; font-weight:600; line-height:1.5; color:var(--ink); overflow-wrap:anywhere; background:none; }
     .px-secret button { display:grid; place-items:center; width:36px; height:36px; flex-shrink:0; border:0; border-radius:50%; background:var(--surface); color:var(--accent); }
+    .px-many { max-height:236px; margin-bottom:8px; overflow-y:auto; overscroll-behavior:contain; border-radius:15px; }
+    .px-copy { display:inline-flex; align-items:center; justify-content:flex-end; gap:8px; max-width:100%; min-height:40px; margin:-5px 0; padding:0; border:0; background:none; color:inherit; font:inherit; text-align:right; overflow-wrap:anywhere; }
+    .px-copy svg { color:var(--accent); }
+    .px-turn { display:flex; align-items:center; justify-content:space-between; margin:14px 0 7px 2px; font-size:12.5px; font-weight:700; }
+    .px-turn span { display:flex; gap:6px; }
+    .px-turn button { display:grid; place-items:center; width:38px; height:38px; border:0; border-radius:50%; background:var(--bg); color:var(--ink); }
+    .px-turn button:first-child svg { transform:rotate(90deg); } .px-turn button:last-child svg { transform:rotate(-90deg); }
+    .px-turn button:disabled { opacity:.35; }
+    .px-how { margin:4px 0 14px; padding:15px 14px 14px; border:1px solid var(--line); border-radius:20px; }
+    .px-how h3 { margin:0 0 10px; font-size:14px; font-weight:800; letter-spacing:-.02em; }
+    .px-tabs { display:flex; gap:6px; margin:0 -14px 14px; padding:2px 14px; overflow-x:auto; scrollbar-width:none; }
+    .px-tabs::-webkit-scrollbar { display:none; }
+    .px-tabs button { flex:1 0 auto; min-height:38px; padding:0 13px; border:0; border-radius:19px; background:var(--bg); color:var(--muted); font-size:12px; font-weight:700; }
+    .px-tabs button[aria-selected="true"] { background:var(--blue-t); color:var(--accent); }
+    .px-how ol { display:grid; gap:11px; margin:0; padding:0; list-style:none; counter-reset:n; animation:px-in .25s ease; }
+    .px-how li { display:flex; gap:10px; font-size:12.5px; line-height:1.55; overflow-wrap:anywhere; }
+    .px-how li::before { counter-increment:n; content:counter(n); display:grid; place-items:center; flex:0 0 22px; height:22px; border-radius:50%; background:var(--peach); color:var(--accent); font-size:11px; font-weight:800; }
+    .px-how li span { min-width:0; }
+    .px-how li b { font-weight:700; }
+    .px-how p { margin:13px 0 0 !important; padding:10px 13px; border-radius:14px; background:var(--bg); color:var(--muted); font-size:12px; line-height:1.5; }
+    .px-how p a { color:var(--accent); font-weight:700; }
     .px-sub { margin:2px 0 7px 2px !important; font-size:12.5px; font-weight:700; }
     .px-note { margin-bottom:10px !important; padding:11px 14px; border-radius:15px; background:rgba(245,165,36,.14); color:#92560a; font-size:12.5px; font-weight:600; line-height:1.45; }
     .dark .px-note { color:#fbbf24; }
@@ -383,18 +405,78 @@
         if (!r.ok) { if (!poll) body.replaceChildren(el('p', 'px-note', r.message), button('px-go is-soft', 'Try again', () => load(ref))); return; }
         paint(r.data);
     }
+    /* ── How to connect: the steps depend on the device and on the kind of proxy ── */
+    function partsOf(p) {
+        if (p.part && p.part.host && p.part.port) return p.part;
+        const m = String(p.line).match(/^(?:(\w+):\/\/)?(?:([^:@\s]+):([^@\s]+)@)?([^:@\s\/]+):(\d+)(?::([^:\s]+):(\S+))?$/);
+        return m ? { protocol: m[1] || '', host: m[4], port: m[5], username: m[2] || m[6], password: m[3] || m[7] } : null;
+    }
+    const user = (p) => p.username ? 'Type the *Username* and *Password*.' : '';
+    const GUIDES = {
+        http: {
+            iPhone: (p) => [['Open *Settings*, then *Wi-Fi*.', 'Tap the small *i* beside the Wi-Fi you are using.', 'Scroll down, tap *Configure Proxy*, then *Manual*.', `Server: *${p.host}*. Port: *${p.port}*.`, p.username ? 'Turn on *Authentication*. ' + user(p) : '', 'Tap *Save*.'], 'It works on this Wi-Fi only, not on mobile data. When you finish, set Configure Proxy back to Off.'],
+            Android: (p) => [['Open *Settings*, then *Wi-Fi*.', 'Tap your Wi-Fi (or the gear beside it), then *Edit* or *Advanced*.', 'Change *Proxy* to *Manual*.', `Host name: *${p.host}*. Port: *${p.port}*. Tap *Save*.`, p.username ? 'Open Chrome. When it asks, type the *Username* and *Password*.' : ''], 'It works on this Wi-Fi only, and some apps ignore it. When you finish, set Proxy back to None.'],
+            Windows: (p) => [['Open *Settings*, then *Network & internet*, then *Proxy*.', 'Beside *Manual proxy setup*, click *Set up* and turn it on.', `Address: *${p.host}*. Port: *${p.port}*. Click *Save*.`, p.username ? 'Open your browser. When it asks, type the *Username* and *Password*.' : ''], 'When you finish, turn Manual proxy setup off.'],
+            Mac: (p) => [['Open *System Settings*, then *Network*, then *Wi-Fi*.', 'Click *Details*, then *Proxies*.', 'Turn on *Web proxy (HTTP)* and *Secure web proxy (HTTPS)*.', `In both, Server: *${p.host}*. Port: *${p.port}*.`, p.username ? 'Turn on *Proxy server requires password*. ' + user(p) : '', 'Click *OK*.'], 'When you finish, turn both proxies off.'],
+        },
+        socks: {
+            iPhone: (p) => [['iPhone settings do not accept SOCKS5, so you need an app that does, such as *Shadowrocket*.', 'In the app, add a new server and choose the type *SOCKS5*.', `Address: *${p.host}*. Port: *${p.port}*.`, user(p), 'Save it, then switch it on. Allow the VPN message if your phone asks.'], 'When you finish, switch it off in the app.'],
+            Android: (p) => [['Android settings do not accept SOCKS5, so you need an app that does, such as *v2rayNG*.', 'In the app, tap *+* and choose *SOCKS*.', `Address: *${p.host}*. Port: *${p.port}*.`, user(p), 'Save it, then switch it on. Allow the VPN message if your phone asks.'], 'When you finish, switch it off in the app.'],
+            Computer: (p) => [['Windows, Mac and Chrome do not take a SOCKS5 password, so install *Proxifier*.', 'Open it, go to *Proxy Servers*, then *Add*.', `Address: *${p.host}*. Port: *${p.port}*. Protocol: *SOCKS Version 5*.`, p.username ? 'Turn on *Authentication*. ' + user(p) : '', 'Click *OK*, and say yes if it asks to use this proxy by default.'], 'When you finish, close Proxifier.'],
+            Telegram: (p) => [['Open Telegram *Settings*, then *Data and Storage*, then *Proxy*. On a computer it is under *Advanced*, then *Connection type*.', 'Tap *Add proxy* and choose *SOCKS5*.', `Server: *${p.host}*. Port: *${p.port}*.`, user(p), 'Save. It shows *Connected* when it is working.'], 'This changes Telegram only, not your other apps.'],
+        },
+    };
+    let device = null;
+    function rich(tag, text) { const n = el(tag); text.split('*').forEach((t, i) => { if (t) n.append(i % 2 ? el('b', null, t) : t); }); return n; }
+    function howTo(p) {
+        const kind = /socks/i.test(p.protocol || '') ? 'socks' : 'http', all = GUIDES[kind], ua = navigator.userAgent, box = el('section', 'px-how'), tabs = el('div', 'px-tabs'), out = el('div');
+        const mine = /iPhone|iPad/.test(ua) ? 'iPhone' : /Android/.test(ua) ? 'Android' : kind === 'socks' ? 'Computer' : /Mac/.test(ua) ? 'Mac' : 'Windows';
+        if (!all[device]) device = mine;
+        const draw = () => {
+            const [steps, end] = all[device](p), list = el('ol'); steps.filter(Boolean).forEach((s) => { const li = el('li'); li.append(rich('span', s)); list.append(li); });
+            const check = el('p'), a = el('a', null, 'Check your IP'); a.href = 'https://ipinfo.io'; a.target = '_blank'; a.rel = 'noopener noreferrer';
+            check.append(device === 'Telegram' ? '' : 'Is it working? ', ...(device === 'Telegram' ? [] : [a, '. It should show the proxy, not your own place. ']), end);
+            out.replaceChildren(list, check);
+            [...tabs.children].forEach((t) => { const on = t.textContent === device; t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1; });
+        };
+        tabs.setAttribute('role', 'tablist'); const names = Object.keys(all);
+        names.forEach((n, i) => { const t = button(null, n, () => { device = n; draw(); }); t.setAttribute('role', 'tab'); t.addEventListener('keydown', (e) => { const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (d) { const x = tabs.children[(i + d + names.length) % names.length]; x.click(); x.focus(); } }); tabs.append(t); });
+        box.append(el('h3', null, 'How to connect'), tabs, out); draw(); return box;
+    }
+    /* Details of one proxy, each with its own copy button, then the steps for it */
+    let pickAt = 0, pickRef = null;
+    function useIt(o, list) {
+        const wrap = el('div');
+        if (pickRef !== o.ref) { pickRef = o.ref; pickAt = 0; }
+        const draw = () => {
+            const p = partsOf(list[pickAt]); wrap.replaceChildren();
+            if (list.length > 1) {
+                const t = el('div', 'px-turn'), g = el('span'), move = (d, name) => { const b = button(null, null, () => { pickAt += d; draw(); }); b.setAttribute('aria-label', name); b.append(icon('down')); b.disabled = !list[pickAt + d]; g.append(b); };
+                move(-1, 'Previous proxy'); move(1, 'Next proxy'); t.append(el('b', null, 'Proxy ' + (pickAt + 1) + ' of ' + list.length), g); wrap.append(t);
+            }
+            if (!p) return;
+            const dl = el('dl');
+            [['Type', p.protocol && String(p.protocol).toUpperCase()], ['Host', p.host], ['Port', p.port], ['Username', p.username], ['Password', p.password]].forEach(([a, v]) => {
+                if (v == null || v === '') return; const x = el('div'), dd = el('dd');
+                if (a === 'Type') dd.textContent = v; else { const b = button('px-copy', null, () => copy(String(v))); b.append(el('span', null, String(v)), icon('copy')); b.setAttribute('aria-label', 'Copy ' + a.toLowerCase() + ' ' + v); dd.append(b); }
+                x.append(el('dt', null, a), dd); dl.append(x);
+            });
+            wrap.append(dl); if (o.status === 'active') wrap.append(howTo(p));
+        };
+        draw(); return wrap;
+    }
     function paint(d) {
         const o = d.order, dl = el('dl'), out = [], acts = el('div', 'px-acts'); keep(o); setBalance(d.balance); $('px-title').textContent = o.label;
         const row = (a, b) => { const x = el('div'); x.append(el('dt', null, a), el('dd', null, b)); dl.append(x); };
         if (o.status === 'open') out.push(el('p', 'px-note', 'We did not get a clear answer yet, so we are checking. You will get your proxies or your money back. Please do not order again.'));
         if (o.status === 'refunded') out.push(el('p', 'px-note', 'This order could not be completed. Your ' + o.total + ' is back in your wallet.'));
-        if (fresh && d.proxies.length) { const y = el('div', 'px-yes'), i = el('i'); i.append(icon('tick')); y.append(i, el('b', null, d.proxies.length > 1 ? 'Your proxies are ready' : 'Your proxy is ready'), el('span', null, 'Copy it now. It also stays under My proxies.')); out.push(y); fresh = false; }
+        if (fresh && d.proxies.length) { const y = el('div', 'px-yes'), i = el('i'); i.append(icon('tick')); y.append(i, el('b', null, d.proxies.length > 1 ? 'Your proxies are ready' : 'Your proxy is ready'), el('span', null, 'See how to connect below. It also stays under My proxies.')); out.push(y); fresh = false; }
         if (d.proxies.length) {
             out.push(el('p', 'px-sub', d.proxies.length > 1 ? 'Copy one, or copy all' : 'Full address'));
-            d.proxies.forEach((p) => { const s = el('div', 'px-secret'), b = button(null, null, () => copy(p.line)); b.setAttribute('aria-label', 'Copy'); b.append(icon('copy')); s.append(el('code', null, p.line), b); out.push(s); });
-            const p = d.proxies[0].part;
-            if (d.proxies.length === 1 && p) [['Type', p.protocol && String(p.protocol).toUpperCase()], ['Host', p.host], ['Port', p.port], ['Username', p.username], ['Password', p.password]].forEach(([a, b]) => { if (b != null && b !== '') row(a, String(b)); });
-            if (d.proxies.length > 1) acts.append(button('px-go', 'Copy all', () => copy(d.proxies.map((x) => x.line).join('\n'))));
+            const many = el('div', d.proxies.length > 4 ? 'px-many' : null); out.push(many);
+            d.proxies.forEach((p) => { const s = el('div', 'px-secret'), b = button(null, null, () => copy(p.line)); b.setAttribute('aria-label', 'Copy'); b.append(icon('copy')); s.append(el('code', null, p.line), b); many.append(s); });
+            if (d.proxies.length > 1) { const all = button('px-go is-soft', 'Copy all ' + d.proxies.length, () => copy(d.proxies.map((x) => x.line).join('\n'))); all.style.marginBottom = '4px'; out.push(all); }
+            out.push(useIt(o, d.proxies));
         } else if (o.status === 'active' || o.status === 'ended') out.push(el('p', 'px-note', 'We could not open this one. Please contact support with the reference below.'));
         row('Plan', (o.quantity > 1 ? o.quantity + ' × ' : '') + o.plan); if (left(o)) row('Time left', left(o).replace(/^Ends (in|within) /, '')); row('Paid', o.total); row('Bought', o.at); row('Reference', o.ref);
         out.push(dl, acts); body.replaceChildren(...out);
