@@ -100,12 +100,13 @@
         .app-nav.has-glider .app-glider { opacity:1; }
 
         .app-help { display:grid; gap:8px; margin:0 16px 16px; padding-top:14px; border-top:1px solid var(--line); flex-shrink:0; }
-        .app-help a { display:flex; align-items:center; justify-content:center; gap:8px; height:38px; border-radius:999px;
-            font-size:12px; font-weight:700; text-decoration:none; transition:filter .2s, transform .15s; }
-        .app-help a:hover { filter:brightness(1.05); }
-        .app-help a:active { transform:scale(.97); }
-        .app-help .app-help-green { background:#25d366; color:#06371a; }
-        .app-help svg { width:16px; height:16px; }
+        .app-join { display:flex; align-items:center; gap:10px; min-width:0; padding:10px 12px 10px 10px; border-radius:18px; background:var(--peach); color:var(--brown); text-decoration:none; transition:background .2s, transform .15s; }
+        .app-join:hover { background:var(--peach-2); }
+        .app-join:active { transform:scale(.98); }
+        .app-join-ico { display:grid; place-items:center; width:36px; height:36px; flex-shrink:0; border-radius:50%; background:#25d366; color:#fff; }
+        .app-join-text { flex:1; min-width:0; }
+        .app-join b { display:block; overflow:hidden; font-size:12.5px; font-weight:700; line-height:1.35; text-overflow:ellipsis; white-space:nowrap; }
+        .app-join small { display:block; font-size:11px; font-weight:500; line-height:1.35; }
 
         .app-scrim { position:fixed; inset:0; z-index:55; background:rgba(8,8,12,.5); backdrop-filter:blur(3px); opacity:0; pointer-events:none; transition:opacity .3s; }
         .app-scrim.is-open { opacity:1; pointer-events:auto; }
@@ -276,14 +277,14 @@
         .app-imp + .app-progress + .app-loader + .app-shell { padding-top:36px; }
 
         /* ── WhatsApp support button ── */
-        .app-wa { position:fixed; right:14px; bottom:calc(var(--tabbar) + 16px + env(safe-area-inset-bottom, 0px)); z-index:45; display:flex; align-items:center; height:50px; padding:0 13px;
-            border-radius:999px; background:#25d366; color:#fff; text-decoration:none; font-size:13px; font-weight:700; box-shadow:0 14px 30px -10px rgba(37,211,102,.75);
+        .app-wa { position:fixed; right:14px; bottom:calc(var(--tabbar) + 14px + env(safe-area-inset-bottom, 0px)); z-index:45; display:flex; align-items:center; height:52px; padding:0 4px;
+            border-radius:26px; background:var(--surface); color:var(--ink); text-decoration:none; font-size:13px; font-weight:700; box-shadow:0 0 0 1px var(--line), 0 12px 26px -10px rgba(15,15,20,.4);
             animation:app-wa-in .6s var(--ease) .6s backwards; transition:transform .2s var(--ease); }
         .app-wa:hover { transform:translateY(-2px); }
-        .app-wa-ico { display:grid; place-items:center; width:24px; height:24px; }
-        .app-wa-ico img { width:24px; height:24px; }
+        .app-wa:active { transform:scale(.94); }
+        .app-wa-ico { display:grid; place-items:center; width:44px; height:44px; border-radius:50%; background:#25d366; color:#fff; }
         .app-wa-label { max-width:0; overflow:hidden; white-space:nowrap; transition:max-width .35s var(--ease), margin .35s var(--ease); }
-        .app-wa:hover .app-wa-label { max-width:120px; margin-left:9px; }
+        @media (hover:hover) { .app-wa:hover .app-wa-label { max-width:150px; margin:0 14px 0 10px; } }
         @media (min-width:1024px) { .app-wa { right:26px; bottom:26px; } }
 
         /* ── community popup: shows on every page load ── */
@@ -291,27 +292,46 @@
         .app-cm.is-open { visibility:visible; }
         .app-cm-bg { position:absolute; inset:0; background:rgba(8,8,12,.55); opacity:0; transition:opacity .25s; }
         .app-cm.is-open .app-cm-bg { opacity:1; }
-        .app-cm-box { position:relative; width:100%; padding:10px 20px calc(20px + env(safe-area-inset-bottom, 0px)); border-radius:26px 26px 0 0; background:var(--surface); color:var(--ink);
-            text-align:center; transform:translateY(100%); transition:transform .34s var(--ease); }
+        .app-cm-box { position:relative; width:100%; max-height:92vh; max-height:92dvh; border-radius:28px 28px 0 0; overflow-y:auto; overscroll-behavior:contain; background:var(--surface); color:var(--ink);
+            transform:translateY(100%); transition:transform .38s var(--ease); }
         .app-cm.is-open .app-cm-box { transform:none; }
         .app-cm-box:focus { outline:none; }
-        .app-cm-grab { width:40px; height:4px; margin:0 auto 18px; border-radius:4px; background:var(--line); }
+        /* The dark top: your bars with chat bubbles in front */
+        .app-cm-top { position:relative; isolation:isolate; overflow:hidden; height:142px; background:var(--night); }
+        .app-cm-top .app-bars { right:-8px; bottom:-12px; }
+        .app-cm-x { position:absolute; z-index:2; top:12px; right:12px; display:grid; place-items:center; width:38px; height:38px; padding:0; border:0; border-radius:50%; background:#fff; color:#18181b; cursor:pointer; }
+        .app-cm-chat { position:absolute; display:flex; align-items:center; gap:6px; height:32px; padding:0 13px; border-radius:16px; background:#fff; }
+        .app-cm-chat i { display:block; height:6px; border-radius:3px; background:#e3e3e7; }
+        .app-cm-chat.is-1 { left:20px; top:24px; border-bottom-left-radius:5px; }
+        .app-cm-chat.is-2 { left:92px; top:63px; border-bottom-right-radius:5px; background:var(--blue); }
+        .app-cm-chat.is-2 i { background:rgba(255,255,255,.75); }
+        .app-cm-chat.is-3 { left:92px; top:102px; height:28px; border-bottom-left-radius:5px; }
+        .app-cm-chat.is-3 i { width:6px; background:#a3a3ad; }
+        .app-cm.is-open .app-cm-chat { animation:app-cm-pop .45s var(--ease) backwards; animation-delay:.25s; }
+        .app-cm.is-open .app-cm-chat.is-2 { animation-delay:.5s; }
+        .app-cm.is-open .app-cm-chat.is-3 { animation-delay:.75s; }
+        .app-cm.is-open .app-cm-chat.is-3 i { animation:app-cm-dot 1.1s ease-in-out infinite; animation-delay:calc(var(--n) * .16s + 1s); }
+        .app-cm-body { position:relative; padding:0 20px calc(14px + env(safe-area-inset-bottom, 0px)); }
+        .app-cm-ico { position:relative; z-index:1; display:grid; place-items:center; width:58px; height:58px; margin:-29px 0 10px; border-radius:50%; background:#25d366; color:#fff; box-shadow:0 0 0 5px var(--surface); }
+        .app-cm h2 { margin:0; font-size:18px; font-weight:800; letter-spacing:-.025em; }
+        .app-cm p { margin:3px 0 0; font-size:12.5px; line-height:1.5; color:var(--muted); }
+        .app-cm ul { display:grid; gap:9px; margin:13px 0 0; padding:0; list-style:none; }
+        .app-cm li { display:flex; align-items:center; gap:10px; font-size:12.5px; font-weight:600; line-height:1.4; }
+        .app-cm li span { display:grid; place-items:center; width:32px; height:32px; flex-shrink:0; border-radius:50%; background:var(--peach); color:var(--accent); }
+        .app-cm-go { display:flex; align-items:center; justify-content:center; gap:8px; height:48px; margin-top:16px; border-radius:999px; background:var(--blue); color:#fff; font-size:14px; font-weight:700; text-decoration:none; transition:background .2s, transform .15s; }
+        .app-cm-go:hover { background:var(--blue-2); }
+        .app-cm-go:active { transform:scale(.98); }
+        .app-cm-x:focus-visible, .app-cm-go:focus-visible, .app-cm-later:focus-visible, .app-join:focus-visible, .app-wa:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+        @keyframes app-cm-pop { from { opacity:0; transform:translateY(10px) scale(.8); } }
+        @keyframes app-cm-dot { 50% { transform:translateY(-3px); } }
         @media (min-width:640px) {
             .app-cm { align-items:center; padding:16px; }
-            .app-cm-box { max-width:380px; padding:28px 24px 22px; border-radius:26px; transform:translateY(12px) scale(.97); opacity:0; transition:transform .25s var(--ease), opacity .25s; }
+            .app-cm-box { max-width:370px; border-radius:28px; transform:translateY(12px) scale(.97); opacity:0; transition:transform .25s var(--ease), opacity .25s; }
             .app-cm.is-open .app-cm-box { opacity:1; }
-            .app-cm-grab { display:none; }
         }
-        .app-cm-x { position:absolute; top:14px; right:14px; }
-        .app-cm-ico { display:grid; place-items:center; width:64px; height:64px; margin:0 auto 14px; border-radius:999px; background:#25d366; color:#fff; box-shadow:0 0 0 8px rgba(37,211,102,.14); }
-        .app-cm-ico svg { width:30px; height:30px; }
-        .app-cm h2 { margin:0; font-size:17px; font-weight:800; letter-spacing:-.02em; }
-        .app-cm p { margin:6px auto 0; max-width:32ch; font-size:13px; line-height:1.5; color:var(--muted); }
-        .app-cm-go { display:flex; align-items:center; justify-content:center; gap:8px; height:46px; margin-top:18px; border-radius:999px; background:#25d366; color:#063a1b;
-            font-size:14px; font-weight:800; text-decoration:none; transition:filter .2s, transform .15s; }
-        .app-cm-go:hover { filter:brightness(1.05); }
-        .app-cm-go:active { transform:scale(.98); }
-        .app-cm-later { width:100%; height:44px; margin-top:8px; border:0; border-radius:999px; background:transparent; color:var(--muted); font-size:13px; font-weight:700; cursor:pointer; }
+        @media (max-height:460px) { .app-cm-top { height:64px; } .app-cm-chat { display:none; } }
+        @media (prefers-reduced-motion:reduce) { .app-cm-box, .app-cm-chat, .app-cm-chat i, .app-wa { animation:none !important; transition:none !important; } }
+        .app-cm-later { width:100%; height:44px; margin-top:4px; border:0; border-radius:999px; background:transparent; color:var(--muted); font-size:13px; font-weight:700; cursor:pointer; }
         .app-cm-later:hover { color:var(--ink); background:var(--bg); }
 
         /* ── progress bar + ripple ── */
@@ -462,6 +482,7 @@
     // Community group, shown in the sidebar and in the popup on every page load.
     $groupUrl   = 'https://chat.whatsapp.com/DcnkmZ8CcJj4IC6PdikWgG';
     $groupLabel = __('Join our community');
+    $wa = fn (int $n) => '<svg viewBox="0 0 24 24" width="' . $n . '" height="' . $n . '" style="display:block;flex-shrink:0;width:' . $n . 'px !important;height:' . $n . 'px !important;max-width:none !important" fill="currentColor" aria-hidden="true"><path d="M17.5 14.4c-.3-.1-1.8-.9-2-1-.3-.1-.5-.1-.7.1-.2.3-.8 1-.9 1.2-.2.2-.3.2-.6.1-.3-.1-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.7-2-.2-.3 0-.5.1-.6l.4-.5c.2-.2.2-.3.3-.5.1-.2 0-.4 0-.5-.1-.1-.7-1.6-.9-2.2-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.1.2 2.1 3.2 5.1 4.5 2.5 1 3 .8 3.5.8.6-.1 1.8-.7 2-1.4.2-.7.2-1.3.2-1.4-.1-.2-.3-.3-.6-.4ZM12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2c-1.5 0-3-.4-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Z"/></svg>';
 
     $balanceText = config('services.numbers.currency.symbol', '₦') . number_format((float) ($user->wallet_balance ?? 0), 2);
     $homeUrl     = Route::has('dashboard') ? route('dashboard') : url('/');
@@ -521,7 +542,11 @@
         </nav>
 
         <div class="app-help">
-            <a href="{{ $groupUrl }}" target="_blank" rel="noopener" class="app-help-green"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.5 14.4c-.3-.1-1.8-.9-2-1-.3-.1-.5-.1-.7.1-.2.3-.8 1-.9 1.2-.2.2-.3.2-.6.1-.3-.1-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.7-2-.2-.3 0-.5.1-.6l.4-.5c.2-.2.2-.3.3-.5.1-.2 0-.4 0-.5-.1-.1-.7-1.6-.9-2.2-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.1.2 2.1 3.2 5.1 4.5 2.5 1 3 .8 3.5.8.6-.1 1.8-.7 2-1.4.2-.7.2-1.3.2-1.4-.1-.2-.3-.3-.6-.4ZM12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2c-1.5 0-3-.4-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Z"/></svg> {{ $groupLabel }}</a>
+            <a href="{{ $groupUrl }}" target="_blank" rel="noopener" class="app-join">
+                <span class="app-join-ico">{!! $wa(20) !!}</span>
+                <span class="app-join-text"><b>{{ $groupLabel }}</b><small>{{ __('Updates and quick help') }}</small></span>
+                <svg viewBox="0 0 24 24" width="14" height="14" style="width:14px !important;height:14px !important;flex-shrink:0" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+            </a>
         </div>
     </aside>
 
@@ -908,15 +933,26 @@
 <div class="app-cm" id="community" role="dialog" aria-modal="true" aria-labelledby="community-title" aria-hidden="true">
     <div class="app-cm-bg" data-cm-close></div>
     <div class="app-cm-box" tabindex="-1">
-        <div class="app-cm-grab"></div>
-        <button type="button" class="app-round app-cm-x" data-cm-close aria-label="{{ __('Close') }}">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        <div class="app-cm-top" aria-hidden="true">
+            <svg class="app-bars" viewBox="0 0 120 100" style="width:156px !important;height:130px !important;max-width:none !important" aria-hidden="true"><rect x="0" y="58" width="24" height="60" rx="12"/><rect x="32" y="36" width="24" height="80" rx="12"/><rect x="64" y="10" width="24" height="110" rx="12"/><circle class="app-bars-dot" cx="108" cy="8" r="17"/></svg>
+            <div class="app-cm-chat is-1"><i style="width:46px"></i><i style="width:26px"></i></div>
+            <div class="app-cm-chat is-2"><i style="width:30px"></i><i style="width:52px"></i></div>
+            <div class="app-cm-chat is-3"><i style="--n:0"></i><i style="--n:1"></i><i style="--n:2"></i></div>
+        </div>
+        <button type="button" class="app-cm-x" data-cm-close aria-label="{{ __('Close') }}">
+            <svg viewBox="0 0 24 24" width="16" height="16" style="width:16px !important;height:16px !important" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
         </button>
-        <div class="app-cm-ico"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.5 14.4c-.3-.1-1.8-.9-2-1-.3-.1-.5-.1-.7.1-.2.3-.8 1-.9 1.2-.2.2-.3.2-.6.1-.3-.1-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.7-2-.2-.3 0-.5.1-.6l.4-.5c.2-.2.2-.3.3-.5.1-.2 0-.4 0-.5-.1-.1-.7-1.6-.9-2.2-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.1.2 2.1 3.2 5.1 4.5 2.5 1 3 .8 3.5.8.6-.1 1.8-.7 2-1.4.2-.7.2-1.3.2-1.4-.1-.2-.3-.3-.6-.4ZM12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2c-1.5 0-3-.4-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Z"/></svg></div>
-        <h2 id="community-title">{{ __('Join our community') }}</h2>
-        <p>{{ __('Get updates, new services and quick help from other members and our team.') }}</p>
-        <a href="{{ $groupUrl }}" target="_blank" rel="noopener" class="app-cm-go" data-cm-close>{{ __('Join the group') }}</a>
-        <button type="button" class="app-cm-later" data-cm-close>{{ __('Maybe later') }}</button>
+        <div class="app-cm-body">
+            <div class="app-cm-ico">{!! $wa(32) !!}</div>
+            <h2 id="community-title">{{ $groupLabel }}</h2>
+            <p>{{ __('We are on WhatsApp. It is free to join.') }}</p>
+            <ul>
+                <li><span><svg viewBox="0 0 24 24" width="16" height="16" style="width:16px !important;height:16px !important" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.500 2h-15z"/><path d="M10 21h4"/></svg></span>{{ __('Hear about updates and new services') }}</li>
+            <li><span><svg viewBox="0 0 24 24" width="16" height="16" style="width:16px !important;height:16px !important" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 0 1-11.800 7L4 20l1.200-4A8 8 0 1 1 20 12z"/></svg></span>{{ __('Get quick help from our team and members') }}</li>
+            </ul>
+            <a href="{{ $groupUrl }}" target="_blank" rel="noopener" class="app-cm-go" data-cm-close>{!! $wa(18) !!}{{ __('Join the group') }}</a>
+            <button type="button" class="app-cm-later" data-cm-close>{{ __('Maybe later') }}</button>
+        </div>
     </div>
 </div>
 <script>
@@ -949,11 +985,7 @@
 {{-- WhatsApp button: opens the community group --}}
 <a href="{{ $groupUrl }}" target="_blank" rel="noopener"
    class="app-wa" aria-label="{{ __('Join our community on WhatsApp') }}">
-    <span class="app-wa-ico">
-        <img src="https://cdn.simpleicons.org/whatsapp/ffffff" alt="" width="24" height="24"
-             onerror="this.hidden=true;this.nextElementSibling.hidden=false">
-        <svg hidden width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8.5 8.5 0 0 1-12.6 7.4L3 21l1.6-5.2A8.5 8.5 0 1 1 21 12Z"/></svg>
-    </span>
+    <span class="app-wa-ico">{!! $wa(26) !!}</span>
     <span class="app-wa-label">{{ __('Join our community') }}</span>
 </a>
 </body>
