@@ -1,365 +1,629 @@
 @extends('layouts.admin')
 
-@section('title', __('Manage accounts'))
+@section('title', __('Account stock'))
+
+@php
+    $acSym   = config('services.numbers.currency.symbol', '₦');
+    $acMoney = fn ($v) => $acSym . number_format((float) $v, fmod((float) $v, 1) ? 2 : 0);
+    $acIcon  = fn ($d) => new \Illuminate\Support\HtmlString('<svg viewBox="0 0 24 24" aria-hidden="true">' . $d . '</svg>');
+    $acPlus  = '<path d="M12 5v14M5 12h14"/>';
+    $acX     = '<path d="m6 6 12 12M18 6 6 18"/>';
+    $acFind  = '<circle cx="11" cy="11" r="6.500"/><path d="m20 20-4.200-4.200"/>';
+
+    // One query for the category list, shared by every form on the page.
+    $acCats = \Illuminate\Support\Facades\DB::table('log_categories')->where('is_active', true)->orderBy('sort')->orderBy('name')->get();
+
+    // Uses the verb the route was really registered with, so the button cannot hit a 405.
+    $acVerb = collect(Route::getRoutes()->getByName('admin.logs.destroy')?->methods() ?? [])->first(fn ($m) => ! in_array($m, ['GET', 'HEAD'], true)) ?? 'POST';
+
+    $acUrl = fn (array $c) => route('admin.logs.index', array_filter(array_merge($filters, $c), fn ($v) => $v !== '' && $v !== null));
+    $acFiltered = $filters['q'] || $filters['category'] || $filters['status'];
+
+    $acLow   = (int) $stats['low'];
+    $acEmpty = (int) $stats['empty'];
+    $acFine  = max(0, (int) $stats['products'] - $acLow - $acEmpty);
+    $acMost  = max(1, (int) collect($products instanceof \Illuminate\Contracts\Pagination\Paginator ? $products->items() : $products)->max('stock'));
+
+    $acJs = [
+        'items'  => url('/admin/accounts'),        // + /{id}/items
+        'item'   => url('/admin/accounts/item'),   // + /{id} and /{id}/destroy
+        'errors' => $errors->getBag('default')->toArray(),
+        'old'    => $errors->any() ? \Illuminate\Support\Arr::except(session()->getOldInput(), ['_token', '_method']) : [],
+        't'      => [
+            'loading' => __('Loading accounts'), 'failed' => __('The accounts did not load.'), 'retry' => __('Try again'),
+            'none' => __('No accounts here yet.'), 'add' => __('Add stock'), 'nomatch' => __('Nothing matches.'),
+            'account' => __('Account'), 'sale' => __('For sale'), 'sold' => __('Sold'), 'all' => __('All'),
+            'edit' => __('Edit'), 'close' => __('Close'), 'save' => __('Save account'), 'saving' => __('Working…'), 'remove' => __('Delete'),
+            'label' => __('Label or username'), 'link' => __('Preview link'), 'content' => __('Full account'),
+            'replace' => __('Paste the full account. Saving replaces what is stored now.'), 'now' => __('Stored now:'),
+            'askItem' => __('Delete this account?'), 'askItemText' => __('It leaves your stock and cannot be brought back.'),
+            'one' => __('account ready to add'), 'many' => __('accounts ready to add'),
+        ],
+    ];
+@endphp
 
 @section('header')
-    <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div class="ac-h">
         <div>
-            <h2 class="text-[22px] font-bold leading-tight tracking-[-0.035em] text-ink-900 dark:text-ink-50">
-                {{ __('Account stock') }}
-            </h2>
-            <p class="mt-1 text-[13px] text-ink-600 dark:text-ink-400">
-                {{ $stats['products'] }} {{ __('products') }} · {{ $stats['sold'] }} {{ __('sold to date') }}
-            </p>
+            <h2>{{ __('Account stock') }}</h2>
+            <p>{{ __('What you sell, and how much of it is left.') }}</p>
         </div>
-        <button type="button" data-toggle="new-product" class="btn-primary h-10 text-[13px]">
-            <svg width="16" height="16" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-            {{ __('New product') }}
-        </button>
+        <button type="button" class="ac-go" data-ac-open="ac-new">{{ $acIcon($acPlus) }}{{ __('New product') }}</button>
     </div>
 @endsection
 
+@push('head')
+<style>
+.ac-h{display:flex;align-items:flex-end;justify-content:space-between;gap:16px}
+.ac-h h2{margin:0;font-size:26px;font-weight:800;letter-spacing:-.04em;line-height:1.2;color:var(--ad-i)}
+.ac-h p{margin:3px 0 0;font-size:13.5px;color:var(--ad-m)}
+.ac,.ac-sheet,.ac-ask{color:var(--ad-i);font-size:13.5px;line-height:1.5}
+:is(.ac,.ac-h,.ac-sheet,.ac-ask) *{box-sizing:border-box}
+:is(.ac,.ac-sheet,.ac-ask) :is(p,h3,dl,dd){margin:0}
+.ac a{color:inherit;text-decoration:none}
+:is(.ac,.ac-h,.ac-sheet) svg{display:block;width:18px;height:18px;flex:none;max-width:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+:is(.ac,.ac-h,.ac-sheet,.ac-ask) button{font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+:is(.ac,.ac-h,.ac-sheet,.ac-ask) :is(a,button,input,select,textarea,.ac-scroll):focus-visible{outline:2px solid var(--ad-o);outline-offset:2px}
+
+/* buttons */
+.ac-go,.ac-alt{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 20px;flex:none;border:1px solid transparent;border-radius:99px;font-size:13.5px;font-weight:700;transition:background .2s,transform .2s var(--ad-ease)}
+.ac-go{background:#d24417;color:#fff}.ac-go:hover{background:#b5390f}
+.ac-alt{border-color:var(--ad-l);background:var(--ad-s);color:var(--ad-i)}.ac-alt:hover{background:var(--ad-f)}
+:is(.ac-go,.ac-alt):active{transform:scale(.97)}:is(.ac-go,.ac-alt)[disabled]{opacity:.6;cursor:default}
+.ac-warn{color:var(--ad-od)}
+.ac-round{display:grid;place-items:center;width:44px;height:44px;flex:none;padding:0;border:0;border-radius:50%;background:var(--ad-f);color:var(--ad-i)}
+.ac-round:hover{background:var(--ad-ot);color:var(--ad-od)}
+
+/* summary */
+.ac-sum{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px 48px;padding:26px 30px 24px;border-radius:26px;background:var(--ad-peach);color:var(--ad-brown)}
+.ac-sum>p{font-size:15px;font-weight:600}
+.ac-sum>p b{display:block;font-size:clamp(38px,5vw,54px);font-weight:800;letter-spacing:-.055em;line-height:1}
+.ac-sum dl{display:flex;gap:40px;align-items:flex-end}
+.ac-sum dt{font-weight:600}.ac-sum dd{font-size:22px;font-weight:800;letter-spacing:-.035em;line-height:1.25}
+.ac-health{grid-column:1/-1}
+.ac-bar{display:flex;gap:3px;height:12px}
+.ac-bar i{min-width:8px;border-radius:4px;flex:var(--v) 1 0}
+.ac-key{display:flex;flex-wrap:wrap;gap:4px 24px;margin-top:10px;font-weight:600}
+.ac-key>*{display:flex;align-items:center;gap:8px;min-height:28px}.ac-key a:hover{text-decoration:underline}
+.ac-key i{width:10px;height:10px;border-radius:3px}
+.is-fine{--c:#1d8a55}.is-low{--c:#d99a00}.is-none{--c:#d24417}
+:is(.ac-bar,.ac-key) :is(.is-fine,.is-low,.is-none){background:var(--c)}
+
+/* filters */
+.ac-tools{display:flex;gap:10px;margin:20px 0 14px}
+.ac-search{position:relative;flex:1;min-width:0}
+.ac-search svg{position:absolute;left:16px;top:13px;color:var(--ad-m);pointer-events:none}
+.ac :is(.ac-search input,.ac-pick){height:44px;border:1px solid transparent;border-radius:99px;background-color:var(--ad-f);color:var(--ad-i);font-size:14px;font-weight:500;box-shadow:none}
+.ac .ac-search input{width:100%;padding:0 16px 0 44px}
+.ac-search input::placeholder{color:var(--ad-m);opacity:1}
+.ac-pick,.ac-f select{appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888891' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-size:16px!important;background-position:right 14px center!important}
+.ac .ac-pick{max-width:190px;padding:0 38px 0 17px;font-weight:600;cursor:pointer;text-overflow:ellipsis}
+.ac-seg{display:flex;flex:none;padding:4px;border-radius:99px;background:var(--ad-f)}
+.ac-seg>*{display:flex;align-items:center;min-height:36px;padding:0 15px;border:0;border-radius:99px;background:none;color:var(--ad-m);font-size:13.5px;font-weight:600}
+.ac-seg>*:hover{color:var(--ad-i)}
+.ac-seg>:is([aria-current],[aria-pressed=true]){background:var(--ad-s);color:var(--ad-i);font-weight:700;box-shadow:0 1px 3px rgba(20,10,5,.14)}
+
+/* products */
+.ac-list{border:1px solid var(--ad-l);border-radius:22px;background:var(--ad-s);overflow:hidden}
+.ac-row{--cols:minmax(0,1fr) 104px 74px 190px 58px 122px;position:relative;display:grid;grid-template-columns:var(--cols);align-items:center;gap:18px;min-height:74px;padding:10px 16px 10px 18px;border-top:1px solid var(--ad-l);transition:background .15s}
+.ac-row:hover{background:var(--ad-f)}
+.ac-cols{min-height:42px;padding-block:0;border:0;color:var(--ad-m);font-size:12.5px;font-weight:600}.ac-cols:hover{background:none}
+.ac-num{text-align:right;font-variant-numeric:tabular-nums}
+.ac-who{display:flex;align-items:center;gap:14px;min-width:0}
+.ac-pic{display:grid;place-items:center;width:46px;height:46px;flex:none;overflow:hidden;border-radius:14px;background:var(--ad-peach);color:var(--ad-brown);font-size:14px;font-weight:800}
+.ac-pic img,.ac-photo-now img{display:block;width:100%;height:100%;max-width:none;object-fit:cover}
+.ac-who>div{min-width:0}
+.ac-name{display:block;max-width:100%;padding:0;border:0;background:none;color:inherit;font-size:14.5px;font-weight:700;letter-spacing:-.015em;line-height:1.35;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ac-name::after{content:"";position:absolute;inset:0}
+.ac-name:focus-visible{outline:0!important}.ac-row:has(.ac-name:focus-visible){outline:2px solid var(--ad-o);outline-offset:-3px;border-radius:14px}
+.ac-who small{display:block;margin-top:1px;color:var(--ad-m);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ac-who small b{color:var(--ad-od);font-weight:700}
+.ac-row.is-off :is(.ac-pic,.ac-name){opacity:.55}
+.ac-stock{display:grid;gap:6px;font-weight:700;font-variant-numeric:tabular-nums}
+.ac-stock i{display:block;height:6px;border-radius:99px;background:var(--ad-l);overflow:hidden}
+.ac-stock i::before{content:"";display:block;width:var(--w);height:100%;border-radius:99px;background:var(--c)}
+.ac-stock.is-low{color:var(--ad-warn)}.ac-stock.is-none{color:var(--ad-od)}
+.ac-row :is(form,.ac-alt){position:relative;z-index:1}.ac-row form{margin:0;display:grid;place-items:center}
+.ac-row .ac-alt{min-height:40px;padding:0 14px 0 11px;gap:6px;font-size:13px}
+.ac-price{font-weight:700}.ac-sold{color:var(--ad-m);font-weight:600}
+.ac-phone{display:none}
+
+/* on/off switch: works on a button and on a tick box */
+.ac-switch{appearance:none;-webkit-appearance:none;position:relative;display:block;width:46px!important;height:28px!important;flex:none;margin:0;padding:0;border:0!important;border-radius:99px!important;background:color-mix(in srgb,var(--ad-m) 55%,var(--ad-s))!important;box-shadow:none!important;cursor:pointer;transition:background .2s}
+.ac-switch::before{content:""!important;position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transform:none;clip-path:none;opacity:1;transition:translate .22s var(--ad-ease)}
+.ac-switch:is([aria-checked=true],:checked){background:#1d8a55!important}.ac-switch:is([aria-checked=true],:checked)::before{translate:18px 0}
+.ac-row .ac-switch::after{content:"";position:absolute;inset:-9px -7px}
+
+.ac-none{display:grid;justify-items:center;gap:6px;padding:64px 24px;border:1px dashed var(--ad-l);border-radius:22px;text-align:center;color:var(--ad-m)}
+.ac-none b{color:var(--ad-i);font-size:17px;font-weight:800;letter-spacing:-.03em}.ac-none :is(button,a){margin-top:12px}
+.ac-pages{display:flex;justify-content:center;gap:10px;margin-top:18px}
+.ac-bad{margin:0 0 16px!important;padding:13px 16px;border-radius:16px;background:var(--ad-ot);color:var(--ad-od);font-weight:600}.ac-bad p+p{margin-top:4px}
+
+/* side sheet */
+.ac-sheet{position:fixed;inset:0 0 0 auto;width:min(600px,100vw);max-width:none;height:100vh;height:100dvh;max-height:none;margin:0;padding:0;border:0;border-radius:28px 0 0 28px;background:var(--ad-s);overflow:hidden}
+.ac-sheet[open]{display:flex;flex-direction:column;animation:ac-side .3s var(--ad-ease)}
+:is(.ac-sheet,.ac-ask)::backdrop{background:rgba(20,10,6,.5)}
+@keyframes ac-side{from{transform:translateX(60px);opacity:0}}
+@keyframes ac-up{from{transform:translateY(60px);opacity:0}}
+.ac-sheet>header{display:flex;align-items:center;gap:14px;flex:none;padding:20px 20px 16px 26px}
+.ac-sheet>header>div{flex:1;min-width:0}
+.ac-sheet h3{font-size:19px;font-weight:800;letter-spacing:-.035em;line-height:1.25;overflow-wrap:anywhere}
+.ac-sheet header p{color:var(--ad-m)}
+.ac-tabs{display:flex;gap:24px;flex:none;padding:0 26px;border-bottom:1px solid var(--ad-l)}
+.ac-tabs button{min-height:46px;margin-bottom:-1px;padding:0;border:0;border-bottom:3px solid transparent;background:none;color:var(--ad-m);font-size:14px;font-weight:600}
+.ac-tabs button[aria-selected=true]{border-color:var(--ad-o);color:var(--ad-i);font-weight:700}
+.ac-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:22px 26px 0}
+.ac-scroll[hidden]{display:none}.ac-scroll>form{display:flex;flex-direction:column;min-height:100%;margin:0}
+.ac-foot{position:sticky;bottom:0;z-index:2;display:flex;gap:10px;margin:auto -26px 0;padding:14px 26px calc(16px + env(safe-area-inset-bottom));border-top:1px solid var(--ad-l);background:var(--ad-s)}
+.ac-foot .ac-go{flex:1;min-height:48px}
+.ac-scroll>form>:nth-last-child(2){margin-bottom:26px}
+
+/* form fields */
+.ac-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 16px}
+.is-wide,.ac-photo{grid-column:1/-1}
+.ac-f{display:block;min-width:0}.ac-f label{display:block}
+.ac-f>span:first-child,.ac-f>label>span:first-child{display:block;margin-bottom:7px;font-weight:700}
+.ac-f>span>i{margin-left:4px;color:var(--ad-m);font-style:normal;font-weight:500}
+.ac-f :is(input,select,textarea){display:block;width:100%;height:48px;margin:0;padding:0 15px;border:1px solid transparent;border-radius:14px;background-color:var(--ad-f);color:var(--ad-i);font-size:14.5px;font-weight:500;box-shadow:none;transition:border-color .15s,background-color .15s}
+.ac-f textarea{height:auto;min-height:104px;padding:13px 15px;line-height:1.55;resize:vertical}
+.ac-f select{padding-right:40px;text-overflow:ellipsis}
+.ac-f :is(input,select,textarea):focus{border-color:var(--ad-o);background-color:var(--ad-s);outline:0!important;box-shadow:none}
+.ac-f :is(input,textarea)::placeholder{color:var(--ad-m);opacity:1;font-weight:400}
+.ac-f small,.ac-photo small,.ac-opts small{display:block;margin-top:6px;color:var(--ad-m);font-size:12.5px;line-height:1.45}
+.ac-f small a{color:var(--ad-od);font-weight:700;text-decoration:underline}
+.ac-f [aria-invalid]{border-color:var(--ad-o)!important}
+.ac-err{display:block;margin-top:6px;color:var(--ad-od);font-size:13px;font-weight:600}
+.ac-form>.ac-err{grid-column:1/-1;margin-top:-12px}.ac-opts .ac-err{padding:0 0 10px;margin-top:0}
+.ac-money{position:relative;display:block}.ac-money i{position:absolute;left:16px;top:13px;color:var(--ad-m);font-size:14.5px;font-style:normal;font-weight:600}.ac-f .ac-money input{padding-left:36px;font-weight:700}
+.ac-photo{position:relative;display:flex;align-items:center;gap:16px;padding:12px;border:1px dashed color-mix(in srgb,var(--ad-m) 55%,transparent);border-radius:20px;cursor:pointer}
+.ac-photo:hover{background:var(--ad-f)}.ac-photo:focus-within,.ac-photo.is-over{outline:2px solid var(--ad-o);outline-offset:2px}
+.ac-photo-now{display:grid;place-items:center;width:68px;height:68px;flex:none;overflow:hidden;border-radius:14px;background:var(--ad-peach);color:var(--ad-brown)}
+.ac-photo small{margin-top:1px}.ac-photo b{font-weight:700;overflow-wrap:anywhere}
+.ac-photo input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0}
+.ac-opts{border-top:1px solid var(--ad-l)}
+.ac-opts label{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:68px;padding:10px 0;border-bottom:1px solid var(--ad-l);cursor:pointer}
+.ac-opts label:last-child{border-bottom:0}.ac-opts b{font-weight:700}.ac-opts small{margin-top:0}
+
+/* add stock */
+.ac-stack{display:grid;gap:22px}
+.ac-stack textarea{min-height:230px;font:500 13px/1.7 ui-monospace,Menlo,Consolas,monospace!important;white-space:pre;overflow-x:auto}
+.ac-ways{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0;padding:0;border:0}
+.ac-ways legend{margin-bottom:7px;padding:0;font-weight:700}
+.ac-ways label{position:relative;display:block;padding:12px 14px;border:1px solid var(--ad-l);border-radius:14px;cursor:pointer}
+.ac-ways b{display:block;font-weight:700}.ac-ways small{display:block;color:var(--ad-m);font-size:12.5px;line-height:1.4}
+.ac-ways input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.ac-ways label:has(:checked){border-color:var(--ad-o);background:var(--ad-ot)}.ac-ways label:has(:checked) small{color:inherit}.ac-ways label:has(:focus-visible){outline:2px solid var(--ad-o);outline-offset:2px}
+.ac-count{min-height:20px;margin-top:8px!important;color:var(--ad-ok);font-weight:700}
+
+/* accounts in a product */
+.ac-inbar{position:sticky;top:-22px;z-index:2;display:flex;gap:10px;margin:-22px -26px 0;padding:18px 26px 12px;background:var(--ad-s)}
+.ac-inbar .ac-search input{height:44px;border:1px solid transparent;border-radius:99px;background:var(--ad-f);color:var(--ad-i);font-size:14px;box-shadow:none}
+.ac-inbar .ac-search input{width:100%;padding:0 16px 0 44px}
+.ac-seg small{margin-left:6px;font-weight:600;font-size:12.5px;color:var(--ad-m)}
+.ac-items{padding-bottom:26px}
+.ac-it{border-bottom:1px solid var(--ad-l)}.ac-it[hidden]{display:none}
+.ac-it>div{display:flex;align-items:center;gap:12px;min-height:62px;padding:8px 0}
+.ac-it>div>span{flex:1;min-width:0}.ac-it b{display:block;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ac-it a,.ac-it span small{display:block;color:var(--ad-m);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-decoration:none}.ac-it a:hover{color:var(--ad-od);text-decoration:underline}
+.ac-tag{flex:none;padding:4px 11px;border-radius:99px;background:var(--ad-okt);color:var(--ad-ok);font-size:12.5px;font-style:normal;font-weight:700}.ac-tag.is-sold{background:var(--ad-f);color:var(--ad-m)}
+.ac-it .ac-alt{min-height:40px;padding:0 15px;font-size:13px}
+.ac-it form{display:grid;gap:16px;margin:0;padding:6px 0 20px}.ac-it form textarea{font:500 13px/1.6 ui-monospace,Menlo,Consolas,monospace!important}
+.ac-btns{display:flex;gap:10px}.ac-it .ac-btns>*{min-height:44px}.ac-btns .ac-go{flex:1}
+.ac-wait{padding:52px 0;text-align:center;color:var(--ad-m);font-weight:500}.ac-wait button{margin-top:14px}
+
+/* are you sure */
+.ac-ask{width:min(390px,calc(100vw - 32px));margin:auto;padding:26px 24px 20px;border:0;border-radius:26px;background:var(--ad-s);text-align:center}
+.ac-ask h3{font-size:19px;font-weight:800;letter-spacing:-.03em}.ac-ask p{margin:6px 0 20px;color:var(--ad-m)}
+.ac-ask>div{display:grid;gap:8px}.ac-ask button{min-height:48px}
+
+@media(max-width:1239px){.ac-row{--cols:minmax(0,1fr) 92px 150px 50px 122px;gap:14px}.ac-sold{display:none}.ac-name{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}}
+@media(max-width:1099px){.ac-tools{flex-wrap:wrap}.ac-search{flex:1 0 100%}.ac-inbar .ac-search{flex:1}.ac-pick{flex:1;min-width:0}.ac .ac-pick{max-width:none}}
+@media(max-width:767px){
+.ac-h h2{font-size:23px}.ac-h .ac-go{padding:0 17px 0 13px}
+.ac-sum{grid-template-columns:1fr;padding:22px 20px 18px;border-radius:24px}.ac-sum dl{gap:32px}.ac-sum dd{font-size:19px}
+.ac-seg{flex:1 0 100%}.ac-seg>*{flex:1;justify-content:center;padding:0 8px;min-height:38px}
+.ac-search input,.ac-inbar .ac-search input,.ac-f :is(input,select,textarea){font-size:16px!important}
+.ac-cols,.ac-price,.ac-vis{display:none!important}.ac-phone{display:inline}
+.ac-row{grid-template-columns:minmax(0,1fr) 44px;gap:10px 12px;padding:14px}
+.ac-list>.ac-cols+.ac-row{border-top:0}
+.ac-stock{grid-column:1/-1;grid-row:2;grid-template-columns:auto 1fr;align-items:center;gap:12px;font-size:13px}
+.ac-row .ac-alt{width:44px;min-height:44px;padding:0}.ac-row .ac-alt span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.ac-sheet{inset:auto 0 0;width:100%;height:93vh;height:93dvh;border-radius:26px 26px 0 0}.ac-sheet[open]{animation-name:ac-up}
+.ac-sheet>header{padding:16px 14px 12px 18px}.ac-tabs{padding:0 18px}.ac-scroll{padding:20px 18px 0}.ac-foot{margin-inline:-18px;padding-inline:18px}
+.ac-inbar{flex-direction:column;top:-20px;margin:-20px -18px 0;padding:16px 18px 10px}.ac-inbar .ac-search,.ac-inbar .ac-seg{flex:none;width:100%}
+.ac-ways{grid-template-columns:1fr}.ac-stack textarea{min-height:170px}
+}
+@media(prefers-reduced-motion:reduce){:is(.ac,.ac-sheet) *,.ac-sheet[open]{animation:none!important;transition:none!important}}
+</style>
+@endpush
+
 @section('content')
+<div class="ac">
 
-{{-- New product form (hidden until toggled) --}}
-<section id="new-product" data-cloak class="card mb-4 p-5">
-    <h3 class="text-[14px] font-bold">{{ __('New product') }}</h3>
-    <form method="POST" action="{{ route('admin.logs.store') }}" enctype="multipart/form-data" class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-        @csrf
-        @include('admin.logs._fields')
-        <div class="sm:col-span-2">
-            <button type="submit" class="btn-primary h-11 px-6 text-[13px]">{{ __('Create product') }}</button>
-        </div>
-    </form>
-</section>
-
-@if (session('status'))
-    <div class="mb-4 rounded-xl border border-emerald-600/25 bg-emerald-50 p-3.5 text-[13px] font-medium text-emerald-800 dark:border-emerald-400/25 dark:bg-emerald-400/10 dark:text-emerald-300">
-        {{ session('status') }}
-    </div>
-@endif
-
-@error('paste')
-    <div class="mb-4 rounded-xl border border-brand-600/25 bg-brand-50 p-3.5 text-[13px] font-medium text-brand-800 dark:border-brand-400/25 dark:bg-brand-500/10 dark:text-brand-300">{{ $message }}</div>
-@enderror
-
-@error('item')
-    <div class="mb-4 rounded-xl border border-brand-600/25 bg-brand-50 p-3.5 text-[13px] font-medium text-brand-800 dark:border-brand-400/25 dark:bg-brand-500/10 dark:text-brand-300">{{ $message }}</div>
-@enderror
-
-{{-- ── Headline stats ─────────────────────────────────────────── --}}
-<div class="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-5">
-    @php
-        $sym = config('services.numbers.currency.symbol', '₦');
-        $cards = [
-            ['label' => __('In stock'),  'value' => number_format($stats['in_stock']), 'tone' => 'emerald'],
-            ['label' => __('Sold'),      'value' => number_format($stats['sold']),     'tone' => 'ink'],
-            ['label' => __('Revenue'),   'value' => $sym . number_format($stats['revenue']), 'tone' => 'brand'],
-            ['label' => __('Low stock'), 'value' => number_format($stats['low']),       'tone' => $stats['low'] ? 'amber' : 'ink'],
-            ['label' => __('Empty'),     'value' => number_format($stats['empty']),     'tone' => $stats['empty'] ? 'rose' : 'ink'],
-        ];
-        $toneMap = [
-            'emerald' => 'text-emerald-600 dark:text-emerald-400',
-            'brand'   => 'text-brand-600 dark:text-brand-400',
-            'amber'   => 'text-amber-600 dark:text-amber-400',
-            'rose'    => 'text-rose-600 dark:text-rose-400',
-            'ink'     => 'text-ink-900 dark:text-ink-50',
-        ];
-    @endphp
-    @foreach ($cards as $c)
-        <div class="card p-4">
-            <p class="text-[10.5px] font-bold uppercase tracking-[0.09em] text-ink-500 dark:text-ink-400">{{ $c['label'] }}</p>
-            <p class="mt-1.5 font-mono text-[20px] font-bold tracking-[-0.02em] {{ $toneMap[$c['tone']] }}">{{ $c['value'] }}</p>
-        </div>
-    @endforeach
-</div>
-
-{{-- ── Filter bar ─────────────────────────────────────────────── --}}
-<form method="GET" class="mb-5 flex flex-col gap-2.5 lg:flex-row lg:items-center">
-    <div class="flex h-11 flex-1 items-center gap-2.5 rounded-xl border border-ink-200 bg-white px-3.5 shadow-sm shadow-ink-900/5 transition-all focus-within:border-brand-500 focus-within:ring-4 focus-within:ring-brand-500/10 dark:border-ink-800 dark:bg-ink-950">
-        <svg width="17" height="17" class="h-[17px] w-[17px] shrink-0 text-ink-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
-        <input name="q" value="{{ $filters['q'] }}" type="search" placeholder="{{ __('Search products…') }}"
-               class="min-w-0 flex-1 border-0 bg-transparent p-0 text-[13.5px] font-medium text-ink-900 placeholder:font-normal placeholder:text-ink-400 focus:ring-0 dark:text-ink-50">
-    </div>
-
-    <select name="category" class="h-11 rounded-xl border-ink-200 text-[13px] font-medium dark:border-ink-800 dark:bg-ink-950">
-        <option value="">{{ __('All categories') }}</option>
-        @foreach ($categories as $cat)
-            <option value="{{ $cat->id }}" @selected($filters['category'] == $cat->id)>{{ $cat->name }}</option>
-        @endforeach
-    </select>
-
-    <select name="status" class="h-11 rounded-xl border-ink-200 text-[13px] font-medium dark:border-ink-800 dark:bg-ink-950">
-        <option value="">{{ __('Any status') }}</option>
-        <option value="active" @selected($filters['status'] === 'active')>{{ __('Visible') }}</option>
-        <option value="hidden" @selected($filters['status'] === 'hidden')>{{ __('Hidden') }}</option>
-    </select>
-
-    <select name="sort" class="h-11 rounded-xl border-ink-200 text-[13px] font-medium dark:border-ink-800 dark:bg-ink-950">
-        <option value="stock_asc"  @selected($filters['sort'] === 'stock_asc')>{{ __('Lowest stock') }}</option>
-        <option value="stock_desc" @selected($filters['sort'] === 'stock_desc')>{{ __('Highest stock') }}</option>
-        <option value="sold_desc"  @selected($filters['sort'] === 'sold_desc')>{{ __('Best selling') }}</option>
-        <option value="price_desc" @selected($filters['sort'] === 'price_desc')>{{ __('Price: high') }}</option>
-        <option value="price_asc"  @selected($filters['sort'] === 'price_asc')>{{ __('Price: low') }}</option>
-        <option value="newest"     @selected($filters['sort'] === 'newest')>{{ __('Newest') }}</option>
-        <option value="name"       @selected($filters['sort'] === 'name')>{{ __('Name A–Z') }}</option>
-    </select>
-
-    <button type="submit" class="btn-primary h-11 px-5 text-[13px]">{{ __('Apply') }}</button>
-    @if ($filters['q'] || $filters['category'] || $filters['status'] || $filters['sort'] !== 'stock_asc')
-        <a href="{{ route('admin.logs.index') }}" class="btn-ghost h-11 px-4 text-[13px]">{{ __('Reset') }}</a>
+    @if ($errors->any())
+        <div class="ac-bad" role="alert">@foreach ($errors->all() as $acE)<p>{{ $acE }}</p>@endforeach</div>
     @endif
-</form>
 
-{{-- Product list --}}
-<div class="space-y-3">
-    @forelse ($products as $p)
-        <section class="card overflow-hidden">
-            <div class="flex flex-wrap items-center gap-3 p-4">
-                <span class="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-xl bg-ink-100 text-ink-700 dark:bg-ink-800 dark:text-ink-200">
-                    @if ($p->image)
-                        <img src="{{ route('media.show', $p->image) }}" alt="" class="h-full w-full object-cover">
-                    @elseif ($p->flag)
-                        <img src="https://flagcdn.com/w80/{{ $p->flag }}.png" alt="" class="h-full w-full object-cover">
-                    @else
-                        <span class="text-[12px] font-bold">{{ Str::substr($p->name, 0, 2) }}</span>
-                    @endif
-                </span>
-                <div class="min-w-0 flex-1">
-                    <p class="truncate text-[13.5px] font-bold tracking-[-0.01em] text-ink-900 dark:text-ink-50">{{ $p->name }}
-                        @unless ($p->is_active)<span class="ml-1 rounded bg-ink-200 px-1.5 py-0.5 text-[10px] font-bold text-ink-600 dark:bg-ink-700 dark:text-ink-300">HIDDEN</span>@endunless
-                    </p>
-                    <p class="text-[11.5px] font-medium text-ink-500 dark:text-ink-400">
-                        {{ $p->category_name ?? $p->category }} ·
-                        <span class="font-mono font-semibold text-brand-600 dark:text-brand-400">{{ config('services.numbers.currency.symbol', '₦') }}{{ number_format($p->price) }}</span>
-                        · {{ $p->sold_count }} {{ __('sold') }}
-                    </p>
+    {{-- ───────── How the stock is doing ───────── --}}
+    <section class="ac-sum" aria-label="{{ __('Stock summary') }}">
+        <p><b>{{ number_format($stats['in_stock']) }}</b>{{ __('accounts ready to sell') }}</p>
+        <dl>
+            <div><dt>{{ __('Sold') }}</dt><dd>{{ number_format($stats['sold']) }}</dd></div>
+            <div><dt>{{ __('Revenue') }}</dt><dd>{{ $acMoney($stats['revenue']) }}</dd></div>
+        </dl>
+        @if ($stats['products'] > 0)
+            <div class="ac-health">
+                <div class="ac-bar" aria-hidden="true">
+                    @if ($acFine)<i class="is-fine" style="--v:{{ $acFine }}"></i>@endif
+                    @if ($acLow)<i class="is-low" style="--v:{{ $acLow }}"></i>@endif
+                    @if ($acEmpty)<i class="is-none" style="--v:{{ $acEmpty }}"></i>@endif
                 </div>
-
-                @php
-                    // Three states: empty (unless pre-order), low, healthy.
-                    $isEmpty = $p->stock === 0 && ! $p->pre_order;
-                    $isLow   = $p->stock > 0 && $p->stock <= $lowStock;
-                    [$badgeCls, $dotCls, $badgeText] = $isEmpty
-                        ? ['bg-rose-100 text-rose-700 dark:bg-rose-400/15 dark:text-rose-300', 'bg-rose-500', __('Out of stock')]
-                        : ($isLow
-                            ? ['bg-amber-100 text-amber-700 dark:bg-amber-400/15 dark:text-amber-300', 'bg-amber-500', $p->stock . ' ' . __('left')]
-                            : ['bg-emerald-100 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300', 'bg-emerald-500', $p->stock . ' ' . __('in stock')]);
-                @endphp
-                <span class="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11.5px] font-bold {{ $badgeCls }}">
-                    <span class="h-1.5 w-1.5 rounded-full {{ $dotCls }} {{ $isLow || $isEmpty ? 'halo-live' : '' }}"></span>
-                    {{ $badgeText }}
-                </span>
-                <button type="button" data-toggle="stock-{{ $p->id }}" class="btn-ghost h-9 text-[12px]">{{ __('Add stock') }}</button>
-                <button type="button" data-items="{{ $p->id }}" data-toggle="items-{{ $p->id }}" class="btn-ghost h-9 text-[12px]">{{ __('Manage') }}</button>
-                <button type="button" data-toggle="edit-{{ $p->id }}" class="btn-ghost h-9 text-[12px]">{{ __('Edit') }}</button>
-                <form method="POST" action="{{ route('admin.logs.toggle', $p->id) }}" class="inline">
-                    @csrf
-                    <button type="submit" class="btn-ghost h-9 text-[12px] {{ $p->is_active ? '' : 'text-emerald-600 dark:text-emerald-400' }}">{{ $p->is_active ? __('Hide') : __('Show') }}</button>
-                </form>
-            </div>
-
-            {{-- Add stock --}}
-            <div id="stock-{{ $p->id }}" data-cloak class="border-t border-ink-200 bg-ink-50 p-4 dark:border-ink-800 dark:bg-ink-900">
-                <form method="POST" action="{{ route('admin.logs.stock', $p->id) }}" enctype="multipart/form-data" class="space-y-3">
-                    @csrf
-                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        <div>
-                            <label class="text-[11px] font-semibold text-ink-600 dark:text-ink-300">{{ __('Paste accounts') }}</label>
-                            <textarea name="paste" rows="5" placeholder="user:pass | https://facebook.com/username"
-                                      class="mt-1 w-full rounded-xl border-ink-300 font-mono text-[12px] dark:border-ink-700 dark:bg-ink-950"></textarea>
-                            <p class="mt-1 text-[10.5px] leading-relaxed text-ink-500 dark:text-ink-400">
-                                {{ __('Add a preview link after a pipe: ') }}<code class="font-mono">user:pass | https://facebook.com/username</code>.
-                                {{ __('Blank-line mode: put the URL on its own line in the block. CSV: second column is the URL.') }}
-                            </p>
-                        </div>
-                        <div class="flex flex-col gap-3">
-                            <div>
-                                <label class="text-[11px] font-semibold text-ink-600 dark:text-ink-300">{{ __('…or upload a file') }}</label>
-                                <input type="file" name="file" accept=".txt,.csv"
-                                       class="mt-1 w-full rounded-xl border border-ink-300 p-2 text-[12px] file:mr-2 file:rounded-md file:border-0 file:bg-ink-200 file:px-2 file:py-1 file:text-[11px] file:font-semibold dark:border-ink-700 dark:bg-ink-950 dark:file:bg-ink-800">
-                            </div>
-                            <div>
-                                <label class="text-[11px] font-semibold text-ink-600 dark:text-ink-300">{{ __('Split each account by') }}</label>
-                                <select name="delimiter" class="mt-1 w-full rounded-xl border-ink-300 text-[12px] dark:border-ink-700 dark:bg-ink-950">
-                                    <option value="line">{{ __('New line (one per line)') }}</option>
-                                    <option value="blank">{{ __('Blank line (multi-line blocks)') }}</option>
-                                    <option value="comma">{{ __('CSV row') }}</option>
-                                </select>
-                            </div>
-                        </div>
-                    </div>
-                    <button type="submit" class="btn-primary h-10 px-5 text-[12px]">{{ __('Add to stock') }}</button>
-                </form>
-            </div>
-
-            {{-- Manage individual items (lazy-loaded) --}}
-            <div id="items-{{ $p->id }}" data-cloak data-panel-for="{{ $p->id }}" class="border-t border-ink-200 bg-white p-4 dark:border-ink-800 dark:bg-ink-950">
-                <div class="mb-3 flex items-center justify-between">
-                    <p class="text-[12px] font-bold text-ink-600 dark:text-ink-300">{{ __('Stock items') }}</p>
-                    <input type="search" data-filter="{{ $p->id }}" placeholder="{{ __('Filter…') }}"
-                           class="h-8 w-40 rounded-lg border-ink-300 text-[12px] dark:border-ink-700 dark:bg-ink-900">
-                </div>
-                <div data-rows="{{ $p->id }}" class="scroll-y max-h-96 space-y-1.5 overflow-y-auto pr-1">
-                    <p class="py-6 text-center text-[12px] text-ink-500">{{ __('Loading…') }}</p>
+                <div class="ac-key">
+                    <span><i class="is-fine"></i>{{ number_format($acFine) }} {{ $acFine === 1 ? __('product with enough') : __('products with enough') }}</span>
+                    <span><i class="is-low"></i>{{ number_format($acLow) }} {{ __('running low') }}</span>
+                    <span><i class="is-none"></i>{{ number_format($acEmpty) }} {{ __('empty') }}</span>
                 </div>
             </div>
+        @endif
+    </section>
 
-            {{-- Edit --}}
-            <div id="edit-{{ $p->id }}" data-cloak class="border-t border-ink-200 bg-ink-50 p-4 dark:border-ink-800 dark:bg-ink-900">
-                <form method="POST" action="{{ route('admin.logs.update', $p->id) }}" enctype="multipart/form-data" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    @csrf
-                    @method('PUT')
-                    @include('admin.logs._fields', ['p' => $p])
-                    <div class="flex gap-2 sm:col-span-2">
-                        <button type="submit" class="btn-primary h-10 px-5 text-[12px]">{{ __('Save') }}</button>
-                        <button type="submit" formaction="{{ route('admin.logs.destroy', $p->id) }}" formmethod="POST"
-                                onclick="return confirm('Hide this product and clear unsold stock?')"
-                                class="btn-ghost h-10 px-5 text-[12px] text-brand-700 dark:text-brand-400">{{ __('Hide') }}</button>
-                    </div>
-                </form>
-            </div>
-        </section>
-    @empty
-        <div class="card px-6 py-16 text-center">
-            <p class="text-[13px] font-semibold">{{ __('No products yet') }}</p>
-            <p class="mt-1 text-[12px] text-ink-500 dark:text-ink-400">{{ __('Create one above, then load it with stock.') }}</p>
+    {{-- ───────── Find a product ───────── --}}
+    <form method="GET" action="{{ route('admin.logs.index') }}" class="ac-tools" role="search" id="ac-tools">
+        <div class="ac-search">
+            {{ $acIcon($acFind) }}
+            <input name="q" type="search" value="{{ $filters['q'] }}" placeholder="{{ __('Search products') }}" aria-label="{{ __('Search products') }}" autocapitalize="off" enterkeyhint="search">
         </div>
-    @endforelse
+        <nav class="ac-seg" aria-label="{{ __('In store or hidden') }}">
+            @foreach (['' => __('All'), 'active' => __('Visible'), 'hidden' => __('Hidden')] as $acK => $acV)
+                <a href="{{ $acUrl(['status' => $acK]) }}" @if ((string) $filters['status'] === (string) $acK) aria-current="true" @endif>{{ $acV }}</a>
+            @endforeach
+        </nav>
+        @if ($filters['status'])<input type="hidden" name="status" value="{{ $filters['status'] }}">@endif
+        <select name="category" class="ac-pick" aria-label="{{ __('Category') }}">
+            <option value="">{{ __('All categories') }}</option>
+            @foreach ($categories as $cat)
+                <option value="{{ $cat->id }}" @selected($filters['category'] == $cat->id)>{{ $cat->name }}</option>
+            @endforeach
+        </select>
+        <select name="sort" class="ac-pick" aria-label="{{ __('Sort by') }}">
+            @foreach (['stock_asc' => __('Lowest stock'), 'stock_desc' => __('Highest stock'), 'sold_desc' => __('Best selling'), 'price_desc' => __('Highest price'), 'price_asc' => __('Lowest price'), 'newest' => __('Newest'), 'name' => __('Name, A to Z')] as $acK => $acV)
+                <option value="{{ $acK }}" @selected($filters['sort'] === $acK)>{{ $acV }}</option>
+            @endforeach
+        </select>
+        <noscript><button class="ac-alt">{{ __('Apply') }}</button></noscript>
+    </form>
+
+    {{-- ───────── Products ───────── --}}
+    @if (count($products))
+        <div class="ac-list">
+            <div class="ac-row ac-cols" aria-hidden="true">
+                <span>{{ __('Product') }}</span><span class="ac-num ac-price">{{ __('Price') }}</span><span class="ac-num ac-sold">{{ __('Sold') }}</span><span>{{ __('Stock') }}</span><span>{{ __('In store') }}</span><span></span>
+            </div>
+            @foreach ($products as $p)
+                @php
+                    $acS = (int) $p->stock;
+                    [$acState, $acText] = $acS <= 0
+                        ? ($p->pre_order ? ['is-low', __('Pre-order only')] : ['is-none', __('Empty')])
+                        : ($acS <= $lowStock ? ['is-low', number_format($acS) . ' ' . __('left')] : ['is-fine', number_format($acS)]);
+                @endphp
+                <div class="ac-row {{ $p->is_active ? '' : 'is-off' }}">
+                    <div class="ac-who">
+                        <span class="ac-pic">
+                            @if ($p->image)<img src="{{ route('media.show', $p->image) }}" alt="" loading="lazy">
+                            @elseif ($p->flag)<img src="https://flagcdn.com/w80/{{ $p->flag }}.png" alt="" loading="lazy">
+                            @else{{ mb_strtoupper(mb_substr($p->name, 0, 2)) }}@endif
+                        </span>
+                        <div>
+                            <button type="button" class="ac-name" data-ac-open="ac-p{{ $p->id }}" data-ac-tab="edit" title="{{ $p->name }}">{{ $p->name }}</button>
+                            <small><span class="ac-phone"><b>{{ $acMoney($p->price) }}</b>, {{ $p->is_active ? number_format($p->sold_count) . ' ' . __('sold') : __('hidden') }}</span><span class="ac-vis">{{ $p->category_name ?? $p->category }}</span></small>
+                        </div>
+                    </div>
+                    <span class="ac-num ac-price">{{ $acMoney($p->price) }}</span>
+                    <span class="ac-num ac-sold">{{ number_format($p->sold_count) }}</span>
+                    <span class="ac-stock {{ $acState }}">{{ $acText }}<i style="--w:{{ $acS > 0 ? max(4, round($acS / $acMost * 100)) : 0 }}%"></i></span>
+                    <form method="POST" action="{{ route('admin.logs.toggle', $p->id) }}" class="ac-vis">
+                        @csrf
+                        <button type="submit" class="ac-switch" role="switch" aria-checked="{{ $p->is_active ? 'true' : 'false' }}" aria-label="{{ __('Show in store') }}: {{ $p->name }}" title="{{ $p->is_active ? __('Hide from store') : __('Show in store') }}"></button>
+                    </form>
+                    <button type="button" class="ac-alt" data-ac-open="ac-p{{ $p->id }}" data-ac-tab="stock">{{ $acIcon($acPlus) }}<span>{{ __('Add stock') }}</span></button>
+                </div>
+            @endforeach
+        </div>
+        @if ($products instanceof \Illuminate\Contracts\Pagination\Paginator && $products->hasPages())
+            @php $products->appends($filters); @endphp
+            <nav class="ac-pages" aria-label="{{ __('Pages') }}">
+                @if ($products->previousPageUrl())<a class="ac-alt" href="{{ $products->previousPageUrl() }}">{{ __('Back') }}</a>@endif
+                @if ($products->nextPageUrl())<a class="ac-alt" href="{{ $products->nextPageUrl() }}">{{ __('Next') }}</a>@endif
+            </nav>
+        @endif
+    @elseif ($acFiltered)
+        <div class="ac-none"><b>{{ __('No product matches') }}</b><span>{{ __('Try another word, or look in every category.') }}</span><a class="ac-alt" href="{{ route('admin.logs.index') }}">{{ __('Show all products') }}</a></div>
+    @else
+        <div class="ac-none"><b>{{ __('Nothing on the shelf yet') }}</b><span>{{ __('Create a product, then fill it with accounts.') }}</span><button type="button" class="ac-go" data-ac-open="ac-new">{{ $acIcon($acPlus) }}{{ __('New product') }}</button></div>
+    @endif
 </div>
+
+{{-- ───────── New product ───────── --}}
+<dialog class="ac-sheet" id="ac-new" aria-labelledby="ac-new-h">
+    <header>
+        <div><h3 id="ac-new-h">{{ __('New product') }}</h3><p>{{ __('You add its accounts after this.') }}</p></div>
+        <button type="button" class="ac-round" data-ac-close aria-label="{{ __('Close') }}">{{ $acIcon($acX) }}</button>
+    </header>
+    <div class="ac-scroll">
+        <form method="POST" action="{{ route('admin.logs.store') }}" enctype="multipart/form-data" data-ac-form="ac-new">
+            @csrf
+            @include('admin.logs._fields', ['p' => null, 'cats' => $acCats])
+            <div class="ac-foot"><button type="submit" class="ac-go">{{ __('Create product') }}</button></div>
+        </form>
+    </div>
+</dialog>
+
+{{-- ───────── One sheet for each product ───────── --}}
+@foreach ($products as $p)
+<dialog class="ac-sheet" id="ac-p{{ $p->id }}" data-id="{{ $p->id }}" aria-labelledby="ac-p{{ $p->id }}-h">
+    <header>
+        <div>
+            <h3 id="ac-p{{ $p->id }}-h">{{ $p->name }}</h3>
+            <p>{{ $acMoney($p->price) }}, {{ number_format($p->stock) }} {{ __('in stock') }}, {{ number_format($p->sold_count) }} {{ __('sold') }}</p>
+        </div>
+        <button type="button" class="ac-round" data-ac-close aria-label="{{ __('Close') }}">{{ $acIcon($acX) }}</button>
+    </header>
+    <div class="ac-tabs" role="tablist">
+        @foreach (['edit' => __('Details'), 'stock' => __('Add stock'), 'items' => __('Accounts')] as $acK => $acV)
+            <button type="button" role="tab" id="ac-t-{{ $acK }}-{{ $p->id }}" data-tab="{{ $acK }}" aria-controls="ac-{{ $acK }}-{{ $p->id }}" aria-selected="{{ $acK === 'edit' ? 'true' : 'false' }}" @if ($acK !== 'edit') tabindex="-1" @endif>{{ $acV }}</button>
+        @endforeach
+    </div>
+
+    <div class="ac-scroll" role="tabpanel" id="ac-edit-{{ $p->id }}" data-panel="edit" aria-labelledby="ac-t-edit-{{ $p->id }}">
+        <form method="POST" action="{{ route('admin.logs.update', $p->id) }}" enctype="multipart/form-data" data-ac-form="ac-p{{ $p->id }}:edit" id="ac-f{{ $p->id }}">
+            @csrf
+            @method('PUT')
+            @include('admin.logs._fields', ['p' => $p, 'cats' => $acCats])
+            <div class="ac-foot">
+                <button type="submit" class="ac-alt ac-warn" form="ac-d{{ $p->id }}">{{ __('Clear and hide') }}</button>
+                <button type="submit" class="ac-go">{{ __('Save changes') }}</button>
+            </div>
+        </form>
+    </div>
+
+    <div class="ac-scroll" role="tabpanel" id="ac-stock-{{ $p->id }}" data-panel="stock" aria-labelledby="ac-t-stock-{{ $p->id }}" hidden>
+        <form method="POST" action="{{ route('admin.logs.stock', $p->id) }}" enctype="multipart/form-data" data-ac-form="ac-p{{ $p->id }}:stock">
+            @csrf
+            <div class="ac-stack">
+                <fieldset class="ac-ways">
+                    <legend>{{ __('How are the accounts laid out?') }}</legend>
+                    <label><input type="radio" name="delimiter" value="line" checked data-hint="user:pass | https://facebook.com/username"><b>{{ __('One per line') }}</b><small>{{ __('Put the preview link after a |') }}</small></label>
+                    <label><input type="radio" name="delimiter" value="blank" data-hint="user: name&#10;pass: secret&#10;https://facebook.com/username&#10;&#10;user: next one"><b>{{ __('In blocks') }}</b><small>{{ __('Empty line between accounts, link on its own line') }}</small></label>
+                    <label><input type="radio" name="delimiter" value="comma" data-hint="user:pass,https://facebook.com/username"><b>{{ __('CSV rows') }}</b><small>{{ __('Second column is the link') }}</small></label>
+                </fieldset>
+                <div class="ac-f">
+                    <label><span>{{ __('Paste accounts') }}</span>
+                        <textarea name="paste" rows="8" placeholder="user:pass | https://facebook.com/username" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea></label>
+                    <p class="ac-count" role="status"></p>
+                </div>
+                <label class="ac-photo">
+                    <span class="ac-photo-now">{{ $acIcon('<path d="M12 15V4M8 8l4-4 4 4M5 14v5h14v-5"/>') }}</span>
+                    <span><b data-ac-filename>{{ __('Or choose a file') }}</b><small>{{ __('A .txt or .csv file, laid out the same way.') }}</small></span>
+                    <input type="file" name="file" accept=".txt,.csv" data-ac-file>
+                </label>
+            </div>
+            <div class="ac-foot"><button type="submit" class="ac-go">{{ __('Add to stock') }}</button></div>
+        </form>
+    </div>
+
+    <div class="ac-scroll" role="tabpanel" id="ac-items-{{ $p->id }}" data-panel="items" aria-labelledby="ac-t-items-{{ $p->id }}" hidden>
+        <div class="ac-inbar" hidden>
+            <div class="ac-search">{{ $acIcon($acFind) }}<input type="search" placeholder="{{ __('Search accounts') }}" aria-label="{{ __('Search accounts') }}" autocapitalize="off"></div>
+            <div class="ac-seg" role="group" aria-label="{{ __('Which accounts') }}"></div>
+        </div>
+        <div class="ac-items" aria-live="polite"></div>
+    </div>
+
+    <form method="POST" action="{{ route('admin.logs.destroy', $p->id) }}" id="ac-d{{ $p->id }}" hidden
+          data-ask="{{ __('Clear stock and hide this product?') }}" data-ask-text="{{ __('Unsold accounts are deleted and buyers stop seeing the product.') }}" data-ask-yes="{{ __('Yes, clear and hide') }}">
+        @csrf
+        @if ($acVerb !== 'POST') @method($acVerb) @endif
+    </form>
+</dialog>
+@endforeach
+
+{{-- ───────── Are you sure ───────── --}}
+<dialog class="ac-ask" id="ac-ask" aria-labelledby="ac-ask-h">
+    <h3 id="ac-ask-h"></h3><p></p>
+    <div><button type="button" class="ac-go" data-yes></button><button type="button" class="ac-alt" data-no>{{ __('Go back') }}</button></div>
+</dialog>
 @endsection
 
 @push('scripts')
+<script>window.acPage = {{ \Illuminate\Support\Js::from($acJs) }};</script>
+@verbatim
 <script>
 (function () {
-    const csrf = document.querySelector('meta[name="csrf-token"]').content;
-    const routes = {
-        items:  @json(url('/admin/accounts')),        // + /{id}/items
-        update: @json(url('/admin/accounts/item')),   // + /{id}
-        remove: @json(url('/admin/accounts/item')),   // + /{id}/destroy
-    };
+    const P = window.acPage, T = P.t, csrf = document.querySelector('meta[name="csrf-token"]').content;
+    const $ = (id) => document.getElementById(id);
+    const make = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props || {}); n.append(...kids); return n; };
 
-    // Generic panel toggles.
-    document.querySelectorAll('[data-toggle]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-            const el = document.getElementById(btn.dataset.toggle);
-            if (el) el.toggleAttribute('data-cloak');
+    // ── Filters: a new choice applies straight away
+    $('ac-tools').querySelectorAll('select').forEach((s) => s.addEventListener('change', () => $('ac-tools').requestSubmit()));
+
+    // ── Sheets and their tabs
+    function tab(sheet, name, focus) {
+        sheet.querySelectorAll('[role=tab]').forEach((t) => {
+            const on = t.dataset.tab === name;
+            t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1; if (on && focus) t.focus();
         });
-    });
-
-    // Lazy-load a product's items the first time its Manage panel opens.
-    const loaded = new Set();
-    document.querySelectorAll('[data-items]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-            const id = btn.dataset.items;
-            if (loaded.has(id)) return;
-            loaded.add(id);
-            loadItems(id);
-        });
-    });
-
-    function esc(str) {
-        const d = document.createElement('div');
-        d.textContent = str == null ? '' : str;
-        return d.innerHTML;
+        sheet.querySelectorAll('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== name; });
+        if (name === 'items') loadItems(sheet);
     }
+    function open(id, name) {
+        const sheet = $(id); if (!sheet) return null;
+        if (name) tab(sheet, name);
+        if (!sheet.open) sheet.showModal();
+        return sheet;
+    }
+    document.querySelectorAll('[data-ac-open]').forEach((b) => b.addEventListener('click', () => open(b.dataset.acOpen, b.dataset.acTab)));
+    document.querySelectorAll('.ac-sheet').forEach((sheet) => {
+        // Only a press that starts on the dark area closes it, so selecting text never does.
+        let down = false;
+        sheet.addEventListener('pointerdown', (e) => { down = e.target === sheet; });
+        sheet.addEventListener('click', (e) => { if ((e.target === sheet && down) || e.target.closest('[data-ac-close]')) sheet.close(); });
+        const tabs = [...sheet.querySelectorAll('[role=tab]')];
+        tabs.forEach((t, i) => {
+            t.addEventListener('click', () => tab(sheet, t.dataset.tab));
+            t.addEventListener('keydown', (e) => {
+                const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+                if (step) { e.preventDefault(); tab(sheet, tabs[(i + step + tabs.length) % tabs.length].dataset.tab, true); }
+            });
+        });
+    });
 
-    async function loadItems(id) {
-        const box = document.querySelector('[data-rows="' + id + '"]');
+    // ── Are you sure
+    const askBox = $('ac-ask'); let onYes = null;
+    function ask(title, text, yes, then) {
+        askBox.querySelector('h3').textContent = title; askBox.querySelector('p').textContent = text;
+        askBox.querySelector('[data-yes]').textContent = yes; onYes = then;
+        askBox.showModal(); askBox.querySelector('[data-no]').focus({ preventScroll: true });
+    }
+    askBox.addEventListener('click', (e) => {
+        if (e.target === askBox || e.target.closest('[data-no]')) askBox.close();
+        else if (e.target.closest('[data-yes]')) { askBox.close(); onYes(); }
+    });
+
+    // ── Every form: ask first if it deletes, send once, remember which one it was
+    document.addEventListener('submit', (e) => {
+        const f = e.target; if (f.method !== 'post' || !f.closest('.ac, .ac-sheet')) return;
+        if (f.dataset.sent) return e.preventDefault();
+        if (f.dataset.ask && !f.dataset.sure) {
+            e.preventDefault();
+            return ask(f.dataset.ask, f.dataset.askText, f.dataset.askYes, () => { f.dataset.sure = 1; f.requestSubmit(); });
+        }
+        f.dataset.sent = 1;
+        try { f.dataset.acForm ? sessionStorage.setItem('ac-form', f.dataset.acForm) : sessionStorage.removeItem('ac-form'); } catch (x) {}
+        const b = f.querySelector('.ac-go'); if (b) { b.dataset.was = b.textContent; b.textContent = T.saving; b.disabled = true; }
+    });
+    window.addEventListener('pageshow', (e) => {
+        if (!e.persisted) return;
+        document.querySelectorAll('form[data-sent]').forEach((f) => { delete f.dataset.sent; delete f.dataset.sure; const b = f.querySelector('[data-was]'); if (b) { b.textContent = b.dataset.was; b.disabled = false; } });
+    });
+
+    // ── Pictures and files
+    document.addEventListener('change', (e) => {
+        const i = e.target, file = i.files && i.files[0];
+        if (i.matches('[data-ac-image]') && file) {
+            const box = i.closest('label'), url = URL.createObjectURL(file);
+            box.querySelector('[data-ac-shot]').replaceChildren(make('img', { src: url, alt: '', onload: () => URL.revokeObjectURL(url) }));
+            box.querySelector('b').textContent = file.name;
+        }
+        if (i.matches('[data-ac-file]')) { const b = i.closest('label').querySelector('b'); b.dataset.was = b.dataset.was || b.textContent; b.textContent = file ? file.name : b.dataset.was; }
+    });
+    ['dragover', 'dragleave', 'drop'].forEach((n) => document.addEventListener(n, (e) => { const l = e.target.closest && e.target.closest('.ac-photo'); if (l) l.classList.toggle('is-over', n === 'dragover'); }));
+
+    // ── Add stock: count what was pasted
+    function count(form) {
+        const way = form.querySelector('[name=delimiter]:checked'), box = form.querySelector('[name=paste]'), text = box.value.trim();
+        box.placeholder = way.dataset.hint;
+        const n = text ? text.split(way.value === 'blank' ? /\n[^\S\n]*\n\s*/ : /\n/).filter((x) => x.trim()).length : 0;
+        form.querySelector('.ac-count').textContent = n ? n.toLocaleString() + ' ' + (n === 1 ? T.one : T.many) : '';
+    }
+    document.querySelectorAll('[data-ac-form$=":stock"]').forEach((f) => f.addEventListener('input', () => count(f)));
+
+    // ── Accounts inside a product: loaded the first time the tab opens
+    async function loadItems(sheet, again) {
+        if (sheet.dataset.loaded && !again) return; sheet.dataset.loaded = 1;
+        const list = sheet.querySelector('.ac-items');
+        list.replaceChildren(make('p', { className: 'ac-wait', textContent: T.loading }));
         try {
-            const res = await fetch(routes.items + '/' + id + '/items', {
-                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-            });
-            const body = await res.json();
-            renderItems(box, body.items || []);
+            const res = await fetch(P.items + '/' + sheet.dataset.id + '/items', { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
+            if (!res.ok) throw new Error(res.status);
+            showItems(sheet, (await res.json()).items || []);
         } catch (e) {
-            box.innerHTML = '<p class="py-6 text-center text-[12px] text-brand-700">Could not load items.</p>';
+            const b = make('button', { type: 'button', className: 'ac-alt', textContent: T.retry }); b.onclick = () => loadItems(sheet, true);
+            list.replaceChildren(make('div', { className: 'ac-wait' }, make('p', { textContent: T.failed }), b));
         }
     }
-
-    function renderItems(box, items) {
-        box.replaceChildren();
+    function showItems(sheet, items) {
+        const list = sheet.querySelector('.ac-items'), bar = sheet.querySelector('.ac-inbar'), seg = bar.querySelector('.ac-seg'), q = bar.querySelector('input');
         if (!items.length) {
-            box.innerHTML = '<p class="py-6 text-center text-[12px] text-ink-500">No items yet — add stock above.</p>';
-            return;
+            const b = make('button', { type: 'button', className: 'ac-go', textContent: T.add }); b.onclick = () => tab(sheet, 'stock');
+            return list.replaceChildren(make('div', { className: 'ac-wait' }, make('p', { textContent: T.none }), b));
         }
-
-        items.forEach((it) => {
-            const row = document.createElement('div');
-            row.className = 'rounded-lg border border-ink-200 dark:border-ink-800';
-            row.dataset.search = ((it.label || '') + ' ' + (it.preview || '') + ' ' + (it.excerpt || '')).toLowerCase();
-
-            // ── Summary line ──
-            const head = document.createElement('div');
-            head.className = 'flex items-center gap-2 px-3 py-2';
-
-            const status = document.createElement('span');
-            status.className = 'shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold ' +
-                (it.sold ? 'bg-ink-200 text-ink-600 dark:bg-ink-700 dark:text-ink-300'
-                         : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-300');
-            status.textContent = it.sold ? 'SOLD' : 'LIVE';
-
-            const label = document.createElement('span');
-            label.className = 'min-w-0 flex-1 truncate text-[12.5px]';
-            label.innerHTML = '<span class="font-semibold">' + esc(it.label || 'Account') + '</span>' +
-                (it.preview ? ' <span class="text-ink-600">·</span> <span class="text-[11px] text-ink-500">' + esc(it.preview.replace(/^https?:\/\//, '')) + '</span>' : '');
-
-            head.append(status, label);
-
-            if (!it.sold) {
-                const edit = document.createElement('button');
-                edit.type = 'button';
-                edit.className = 'shrink-0 rounded-md px-2 py-1 text-[11px] font-semibold text-brand-700 hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-brand-500/10';
-                edit.textContent = 'Edit';
-                const form = buildForm(it);
-                edit.addEventListener('click', () => form.toggleAttribute('data-cloak'));
-                head.append(edit);
-                row.append(head, form);
-            } else {
-                row.append(head);
-            }
-
-            box.append(row);
+        const sold = items.filter((i) => i.sold).length, none = make('p', { className: 'ac-wait', textContent: T.nomatch, hidden: true }); let kind = 'all';
+        const rows = items.map((it) => row(it, sheet));
+        function sift() {
+            const w = q.value.trim().toLowerCase(); let seen = 0;
+            rows.forEach((r) => { r.hidden = !((kind === 'all' || r.dataset.kind === kind) && r.dataset.find.includes(w)); if (!r.hidden) seen++; });
+            none.hidden = seen > 0;
+        }
+        seg.replaceChildren(...[['all', T.all, items.length], ['sale', T.sale, items.length - sold], ['sold', T.sold, sold]].map(([k, label, n]) => {
+            const b = make('button', { type: 'button' }, label, make('small', { textContent: n.toLocaleString() }));
+            b.setAttribute('aria-pressed', k === kind);
+            b.onclick = () => { kind = k; [...seg.children].forEach((x) => x.setAttribute('aria-pressed', x === b)); sift(); };
+            return b;
+        }));
+        q.oninput = sift; bar.hidden = false; list.replaceChildren(...rows, none);
+    }
+    // Everything is set as text, never as HTML, so an account with quotes or < in it is safe.
+    function row(it, sheet) {
+        const name = make('span', {}, make('b', { textContent: it.label || T.account }));
+        if (it.preview) name.append(/^https?:\/\//i.test(it.preview)
+            ? make('a', { href: it.preview, target: '_blank', rel: 'noopener noreferrer', textContent: it.preview.replace(/^https?:\/\/(www\.)?/i, '') })
+            : make('small', { textContent: it.preview }));
+        const line = make('div', {}, name, make('em', { className: 'ac-tag' + (it.sold ? ' is-sold' : ''), textContent: it.sold ? T.sold : T.sale })), r = make('div', { className: 'ac-it' }, line);
+        r.dataset.kind = it.sold ? 'sold' : 'sale';
+        r.dataset.find = [it.label, it.preview, it.excerpt].join(' ').toLowerCase();
+        if (!it.sold) {
+            let form = null; const b = make('button', { type: 'button', className: 'ac-alt', textContent: T.edit });
+            b.setAttribute('aria-expanded', 'false');
+            b.onclick = () => {
+                if (form) { form.remove(); form = null; } else { form = editForm(it, sheet); r.append(form); form.querySelector('.ac-f input').focus(); }
+                b.textContent = form ? T.close : T.edit; b.setAttribute('aria-expanded', !!form);
+            };
+            line.append(b);
+        }
+        return r;
+    }
+    const field = (label, input, ...more) => make('label', { className: 'ac-f' }, make('span', { textContent: label }), input, ...more);
+    const hidden = (name, value) => make('input', { type: 'hidden', name, value });
+    function editForm(it, sheet) {
+        const f = make('form', { method: 'post', action: P.item + '/' + it.id }, hidden('_token', csrf), hidden('_method', 'PUT'));
+        f.dataset.acForm = sheet.id + ':items';
+        const del = make('button', { type: 'button', className: 'ac-alt ac-warn', textContent: T.remove });
+        del.onclick = () => ask(T.askItem, T.askItemText, T.remove, () => {
+            const d = make('form', { method: 'post', action: P.item + '/' + it.id + '/destroy' }, hidden('_token', csrf)); d.dataset.acForm = sheet.id + ':items'; sheet.append(d); d.requestSubmit();
         });
+        f.append(
+            field(T.label, make('input', { name: 'label', type: 'text', value: it.label || '' })),
+            field(T.link, make('input', { name: 'preview_url', type: 'url', value: it.preview || '', placeholder: 'https://facebook.com/username' })),
+            field(T.content, make('textarea', { name: 'content', rows: 4, required: true, spellcheck: false, value: it.content || '' }),
+                ...(it.content ? [] : [make('small', { textContent: T.replace + (it.excerpt ? ' ' + T.now + ' ' + it.excerpt : '') })])),
+            make('div', { className: 'ac-btns' }, del, make('button', { type: 'submit', className: 'ac-go', textContent: T.save })));
+        return f;
     }
 
-    function buildForm(it) {
-        const form = document.createElement('form');
-        form.method = 'POST';
-        form.action = routes.update + '/' + it.id;
-        form.setAttribute('data-cloak', '');
-        form.className = 'space-y-2 border-t border-ink-100 p-3 dark:border-ink-800/60';
-        form.innerHTML =
-            '<input type="hidden" name="_token" value="' + csrf + '">' +
-            '<input type="hidden" name="_method" value="PUT">' +
-            '<div class="grid grid-cols-1 gap-2 sm:grid-cols-2">' +
-              '<input name="label" value="' + esc(it.label || '') + '" placeholder="Label / username" class="h-9 rounded-lg border-ink-300 text-[12px] dark:border-ink-700 dark:bg-ink-950">' +
-              '<input name="preview_url" value="' + esc(it.preview || '') + '" placeholder="https://facebook.com/username" class="h-9 rounded-lg border-ink-300 text-[12px] dark:border-ink-700 dark:bg-ink-950">' +
-            '</div>' +
-            '<textarea name="content" rows="3" required placeholder="Full account content" class="w-full rounded-lg border-ink-300 font-mono text-[12px] dark:border-ink-700 dark:bg-ink-950">' + esc(it.content || '') + '</textarea>' +
-            '<div class="flex gap-2">' +
-              '<button type="submit" class="h-9 rounded-lg bg-brand-600 px-4 text-[12px] font-semibold text-white hover:bg-brand-700">Save</button>' +
-              '<button type="submit" formaction="' + routes.remove + '/' + it.id + '/destroy" formmethod="POST" onclick="return confirm(\'Remove this account from stock?\')" class="h-9 rounded-lg border border-ink-300 px-4 text-[12px] font-semibold text-brand-700 hover:bg-brand-50 dark:border-ink-700 dark:text-brand-400">Delete</button>' +
-            '</div>';
-        // The delete button posts, not puts — strip the _method for that submit.
-        form.querySelector('[formaction]').addEventListener('click', () => {
-            form.querySelector('[name="_method"]').value = 'POST';
-        });
-        // Load the full content lazily into the textarea when the form opens
-        // (the list only carried an excerpt). We fetch on first expand.
-        return form;
-    }
-
-    // Client-side filter within a product's item list.
-    document.querySelectorAll('[data-filter]').forEach((input) => {
-        input.addEventListener('input', () => {
-            const q = input.value.trim().toLowerCase();
-            const box = document.querySelector('[data-rows="' + input.dataset.filter + '"]');
-            box.querySelectorAll('[data-search]').forEach((row) => {
-                row.style.display = !q || row.dataset.search.includes(q) ? '' : 'none';
+    // ── After a failed save: reopen that form, put back what was typed, show what to fix
+    let last = null; try { last = sessionStorage.getItem('ac-form'); sessionStorage.removeItem('ac-form'); } catch (x) {}
+    const wrong = Object.entries(P.errors || {});
+    if (last && wrong.length) {
+        const [id, name] = last.split(':'), sheet = open(id, name), form = sheet && sheet.querySelector('[data-ac-form="' + last + '"]'), rest = [];
+        if (form) Object.entries(P.old || {}).forEach(([k, v]) => {
+            if (v !== null && typeof v === 'object') return;
+            form.querySelectorAll('[name="' + CSS.escape(k) + '"]').forEach((i) => {
+                if (i.type === 'checkbox' || i.type === 'radio') i.checked = i.value === String(v);
+                else if (i.type !== 'file' && i.type !== 'hidden') i.value = v === null ? '' : v;
             });
         });
-    });
+        wrong.forEach(([k, msgs]) => {
+            const i = form && [...form.elements].find((x) => x.name === k && x.type !== 'hidden'), box = i && i.closest('.ac-f, .ac-photo, .ac-opts label, .ac-ways');
+            if (!box) return rest.push(...msgs);
+            i.setAttribute('aria-invalid', 'true'); i.setAttribute('aria-describedby', 'ac-e-' + k);
+            const m = make('span', { className: 'ac-err', id: 'ac-e-' + k, textContent: msgs.join(' ') });
+            box.matches('.ac-f') ? box.append(m) : box.after(m);
+        });
+        if (sheet && rest.length) (form || sheet.querySelector('.ac-scroll:not([hidden])')).prepend(make('div', { className: 'ac-bad' }, ...rest.map((x) => make('p', { textContent: x }))));
+        const first = form && form.querySelector('[aria-invalid]'); if (first) first.focus();
+        if (form && name === 'stock') count(form);
+    }
 })();
 </script>
+@endverbatim
 @endpush
