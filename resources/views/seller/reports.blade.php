@@ -15,7 +15,7 @@
             <ul class="sv-list">
                 @foreach ($orders as $o)
                     <li>
-                        <div class="sv-who"><b>{{ $o->product_name }}</b><small>{{ $o->quantity }} {{ __('from') }} {{ $o->shop_name }}, {{ \App\Support\SellerMoney::format((float) $o->total) }}, {{ __('order') }} {{ $o->reference }}</small>@if ($o->answer)<small>{{ __('Our answer:') }} {{ $o->answer }}</small>@endif</div>
+                        <div class="sv-who"><b>{{ $o->product_name }}</b><small>{{ $o->quantity }} {{ __('from') }} {{ $o->shop_name }}, {{ \App\Support\SellerMoney::format((float) $o->total) }}, {{ __('order') }} {{ $o->reference }}</small><small><a href="{{ route('chats.order', $o->id) }}" style="color:var(--accent);font-weight:700">{{ __('Message the seller') }}</a></small>@if ($o->answer)<small>{{ __('Our answer:') }} {{ $o->answer }}</small>@endif</div>
                         @if ($o->report)
                             <span class="sv-tag {{ ['refunded' => 'is-ok', 'closed' => ''][$o->report] ?? 'is-wait' }}">{{ ['refunded' => __('Money returned'), 'closed' => __('Closed, no refund')][$o->report] ?? __('We are checking') }}</span>
                         @else

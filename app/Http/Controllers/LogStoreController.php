@@ -389,9 +389,11 @@ class LogStoreController extends Controller
 
                 // 5. A seller's product: their share is written down now and held.
                 //    Same transaction, so a sale can never exist without it.
-                $kept = $product->seller_id ? SellerMoney::recordSale((int) $product->seller_id, $orderId, $total) : $total;
+                if ($product->seller_id) {
+                    SellerMoney::recordSale((int) $product->seller_id, $orderId, $total);
+                }
 
-                return ['ref' => $ref, 'items' => $items, 'balance' => $balanceAfter, 'kept' => $kept];
+                return ['ref' => $ref, 'items' => $items, 'balance' => $balanceAfter];
             });
         } catch (OutOfStock $e) {
             return $this->fail(
@@ -407,8 +409,11 @@ class LogStoreController extends Controller
             return $this->insufficient($total, $e->balance);
         }
 
-        // On a seller's product, referral rewards come from what the site keeps.
-        $this->recordSpend($userId, $result['kept']);
+        // A seller's sale can still be refunded, so its referral reward waits until the
+        // seller withdraws the money (see SellerController::withdraw).
+        if (! $product->seller_id) {
+            $this->recordSpend($userId, $total);
+        }
 
         return $this->ok([
             'ref'      => $result['ref'],

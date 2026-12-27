@@ -18,6 +18,12 @@
 
     @if ($errors->any() && ! $svOpen)<div class="sv-no" role="alert">@foreach ($errors->all() as $e)<p>{{ $e }}</p>@endforeach</div>@endif
 
+    @php $svNew = \App\Http\Controllers\SellerChatController::unreadFor($seller->user_id); @endphp
+    <a href="{{ route('chats.index') }}" class="sv-tip" style="display:flex;align-items:center;justify-content:space-between;gap:14px;color:var(--brown);text-decoration:none">
+        <span><b>{{ $svNew ? $svNew . ' ' . ($svNew === 1 ? __('chat has a new message') : __('chats have new messages')) : __('Messages from buyers') }}</b><br>{{ __('Keep every chat and payment here. Asking a buyer to use WhatsApp or any other app can close your shop.') }}</span>
+        <span class="sv-go">{{ __('Open') }}</span>
+    </a>
+
     {{-- ───────── Money ───────── --}}
     <section class="sv-money">
         <div>
@@ -98,7 +104,7 @@
                             default                   => ['is-wait', __('Held until') . ' ' . $svDate($s->release_at)],
                         };
                     @endphp
-                    <li><div class="sv-who"><b>{{ $s->product_name }}</b><small>{{ $s->quantity }} {{ __('sold on') }} {{ $svDate($s->created_at) }}</small></div>
+                    <li><div class="sv-who"><b>{{ $s->product_name }}</b><small>{{ $s->quantity }} {{ __('sold on') }} {{ $svDate($s->created_at) }}, <a href="{{ route('chats.order', $s->log_order_id) }}" style="color:var(--accent);font-weight:700">{{ __('message the buyer') }}</a></small></div>
                         <span class="sv-tag {{ $svTone }}">{{ $svTag }}</span>
                         <div class="sv-sum">{{ Money::format((float) $s->net) }}<small>{{ __('of') }} {{ Money::format((float) $s->gross) }}</small></div></li>
                 @endforeach
@@ -194,6 +200,7 @@
         </dialog>
     @endforeach
 </div>
+@include('chats._rule')
 @endsection
 
 @push('scripts')

@@ -27,6 +27,7 @@
     .lg-top .app-bars { right:-12px; bottom:-4px; width:108px !important; height:90px !important; max-width:none !important; }
     .lg-top-link { display:inline-block; margin-top:11px; color:#fff; font-size:12px; font-weight:700; text-underline-offset:3px; }
     .lg-by { color:var(--muted); font-size:11px; font-weight:500; }
+    .lg-ask { display:inline-block; margin-top:5px; color:var(--accent); font-size:12px; font-weight:700; text-underline-offset:3px; }
     .lg-care { margin:12px 0 0; padding:12px 14px; border-radius:14px; background:var(--peach); color:var(--brown); font-size:11.5px; line-height:1.55; }
     .lg-care a { color:inherit; font-weight:700; }
     .lg-search { display:flex; align-items:center; gap:9px; height:40px; padding:0 14px; border-radius:999px; background:var(--surface); color:var(--ink); }
@@ -363,6 +364,7 @@
             <div style="min-width:0;flex:1">
                 <h3 id="m-name"></h3>
                 <p><span id="m-price" class="lg-chip-price lg-num"></span><span id="m-stock" class="lg-pill in"></span><span id="m-seller" class="lg-by"></span></p>
+                <a id="m-ask" class="lg-ask" href="#" hidden>{{ __('Ask the seller') }}</a>
             </div>
             <button type="button" id="m-close" class="lg-close" aria-label="{{ __('Close') }}">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
@@ -421,6 +423,7 @@
         <div class="lg-sheet-head">
             <div style="min-width:0;flex:1">
                 <h3 id="pk-name"></h3>
+                <a id="pk-ask" class="lg-ask" href="#" hidden>{{ __('Ask the seller') }}</a>
                 <p class="lg-sheet-sub">{{ __('Open a profile to preview it, then tick the ones you want.') }}</p>
             </div>
             <button type="button" id="pk-close" class="lg-close" aria-label="{{ __('Close') }}">
@@ -470,7 +473,7 @@
         </div>
 
         <div class="lg-sheet-body">
-            <p id="r-care" class="lg-care" style="margin:0 0 12px" hidden><span></span> <a href="{{ Route::has('seller.reports') ? route('seller.reports') : '#' }}">{{ __('Report a problem') }}</a></p>
+            <p id="r-care" class="lg-care" style="margin:0 0 12px" hidden><span></span> <a href="{{ Route::has('seller.reports') ? route('seller.reports') : '#' }}">{{ __('Report a problem') }}</a> <span id="r-ask" hidden>{{ __('or') }} <a href="#">{{ __('message the seller') }}</a></span></p>
             <div id="r-items"></div>
             <div id="r-file" class="lg-file" hidden>
                 <b>{{ __('Your accounts are ready') }}</b>
@@ -506,6 +509,7 @@
             items:    @json(url('/services/item')),
             purchase: @json(route('logs.store')),
             download: @json(url('/services/download')),
+            chat:     @json(Route::has('chats.index') ? url('/chats/product') : null),
         },
     };
 </script>
@@ -582,6 +586,13 @@
         attempt = { same, id: Array.from(a, (x) => x.toString(16).padStart(2, '0')).join(''), again: true };
     }
     const priceOf = (p, n) => Math.round(unitOf(p, n) * n * 100) / 100;
+
+    // "Ask the seller" is shown only on products from a seller.
+    function askLink(box, link, p) {
+        const on = !!(cfg.routes.chat && p && p.seller);
+        show(box, on);
+        if (on) link.href = cfg.routes.chat + '/' + encodeURIComponent(p.slug);
+    }
 
     let toastTimer;
     function toast(msg, tone = 'ok') {
@@ -747,6 +758,7 @@
         else { st.textContent = p.stock.toLocaleString() + ' in stock'; st.className = 'lg-pill in'; }
 
         $('m-seller').textContent = p.seller ? 'Sold by ' + p.seller : '';
+        askLink($('m-ask'), $('m-ask'), p);
 
         const fs = $('m-flag');
         fs.replaceChildren();
@@ -851,7 +863,7 @@
 
         setBalance(res.body.data.balance);
         show($('modal'), false);
-        openReceipt(res.body.data, delivery);
+        openReceipt(res.body.data, delivery, current);
     });
 
     /* ── Preview picker ─────────────────────────────────────────── */
@@ -872,6 +884,7 @@
         pkProduct = product;
         pkSelected.clear();
         $('pk-name').textContent = product.name + (product.seller ? ' (sold by ' + product.seller + ')' : '');
+        askLink($('pk-ask'), $('pk-ask'), product);
         $('pk-max').textContent = product.max ? '· max ' + product.max : '';
         show($('pk-error'), false);
         refreshPicker();
@@ -902,18 +915,19 @@
 
         setBalance(res.body.data.balance);
         show($('picker'), false);
-        openReceipt(res.body.data, delivery);
+        openReceipt(res.body.data, delivery, pkProduct);
     });
 
     /* ── Receipt ────────────────────────────────────────────────── */
     let receiptItems = [];
 
-    function openReceipt(data, delivery) {
+    function openReceipt(data, delivery, product) {
         receiptItems = data.items || [];
         $('r-sub').textContent = data.quantity + ' × ' + (data.product || 'Accounts') + ' · ' + data.total.formatted;
         const list = $('r-items');
         list.replaceChildren();
         show($('r-care'), !!data.seller);
+        askLink($('r-ask'), $('r-ask').querySelector('a'), product);
         if (data.seller) $('r-care').querySelector('span').textContent = 'Sold by ' + data.seller.name + '. Check it now: you have ' + data.seller.days + (data.seller.days === 1 ? ' day' : ' days') + ' to report a problem and ask for your money back.';
 
         if (delivery === 'file') {

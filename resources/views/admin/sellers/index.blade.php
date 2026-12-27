@@ -6,7 +6,7 @@
     use App\Support\SellerMoney as Money;
 
     $seWhen = fn ($t) => \Illuminate\Support\Carbon::parse($t)->diffForHumans();
-    $seTabs = ['check' => __('To check'), 'reports' => __('Reports'), 'payouts' => __('Payouts'), 'sellers' => __('All sellers'), 'rules' => __('Rules')];
+    $seTabs = ['check' => __('To check'), 'chats' => __('Chats'), 'reports' => __('Reports'), 'payouts' => __('Payouts'), 'sellers' => __('All sellers'), 'rules' => __('Rules')];
 @endphp
 
 @section('header')
@@ -108,6 +108,24 @@
             </ul>
         @endif
 
+    {{-- ═════════ Chats ═════════ --}}
+    @elseif ($tab === 'chats')
+        @if ($chats->isEmpty())<div class="se-none"><b>{{ __('No chats yet') }}</b>{{ __('Chats between buyers and sellers show here.') }}</div>
+        @else
+            <ul class="se-list" style="margin-top:22px">
+                @foreach ($chats as $c)
+                    <li>
+                        <div class="se-top"><div><b>{{ $c->shop_name }} {{ __('and') }} {{ $c->email }}</b><small>{{ $c->last_text ?? __('No message was sent') }}</small>
+                            @if ($c->reported_at)<small style="color:var(--ad-od);font-weight:600">{{ $c->reported_by === 'seller' ? __('Reported by the seller:') : __('Reported by the buyer:') }} {{ __($why[$c->report_reason] ?? '') }}{{ $c->report_note ? '. ' . $c->report_note : '' }}</small>@endif</div>
+                            @if ($c->reported_at)<span class="se-tag is-bad">{{ __('Reported') }}</span>@endif
+                            @if ($c->tries)<span class="se-tag is-wait">{{ $c->tries }} {{ __('stopped') }}</span>@endif
+                            @if ($c->status !== 'open')<span class="se-tag">{{ __('Closed') }}</span>@endif</div>
+                        <p style="margin-top:12px"><a href="{{ route('admin.sellers.chat', $c->id) }}" style="font-weight:700;color:var(--ad-od)">{{ __('Read the chat') }}</a></p>
+                    </li>
+                @endforeach
+            </ul>
+        @endif
+
     {{-- ═════════ Reports ═════════ --}}
     @elseif ($tab === 'reports')
         @if ($reports->isEmpty())<div class="se-none"><b>{{ __('No reports') }}</b>{{ __('When a buyer has a problem with a seller, it shows here.') }}</div>
@@ -157,7 +175,7 @@
                 @foreach ($sellers as $s)
                     <li>
                         <div class="se-top"><div><b>{{ $s->shop_name }}</b><small>{{ $s->full_name }}, {{ $s->phone }}, {{ $s->email }}</small></div><span class="se-tag {{ $s->status === 'approved' ? 'is-ok' : 'is-bad' }}">{{ ['approved' => __('Selling'), 'stopped' => __('Stopped'), 'refused' => __('Refused')][$s->status] }}</span></div>
-                        <dl class="se-facts"><div><dt>{{ __('Sales') }}</dt><dd>{{ number_format($s->sales) }}</dd></div><div><dt>{{ __('Reports') }}</dt><dd>{{ number_format($s->reports) }}</dd></div><div><dt>{{ __('Being held') }}</dt><dd>{{ Money::format($s->money['waiting'] + $s->money['disputed']) }}</dd></div><div><dt>{{ __('Can withdraw') }}</dt><dd>{{ Money::format($s->money['ready']) }}</dd></div><div><dt>{{ __('Paid out') }}</dt><dd>{{ Money::format($s->money['paid']) }}</dd></div></dl>
+                        <dl class="se-facts"><div><dt>{{ __('Sales') }}</dt><dd>{{ number_format($s->sales) }}</dd></div><div><dt>{{ __('Reports') }}</dt><dd>{{ number_format($s->reports) }}</dd></div><div><dt>{{ __('Tried to move chats') }}</dt><dd>{{ number_format($s->tries) }}</dd></div><div><dt>{{ __('Being held') }}</dt><dd>{{ Money::format($s->money['waiting'] + $s->money['disputed']) }}</dd></div><div><dt>{{ __('Can withdraw') }}</dt><dd>{{ Money::format($s->money['ready']) }}</dd></div><div><dt>{{ __('Paid out') }}</dt><dd>{{ Money::format($s->money['paid']) }}</dd></div></dl>
                         @if ($s->note)<p class="se-dim" style="margin-top:8px">{{ $s->note }}</p>@endif
                         @if ($s->status !== 'refused')
                             <form method="POST" action="{{ route('admin.sellers.seller', $s->id) }}" class="se-act">@csrf

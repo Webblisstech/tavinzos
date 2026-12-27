@@ -183,6 +183,12 @@
         [data-theme-toggle]:active svg { transform:rotate(40deg); }
         [data-theme-toggle] svg { transition:transform .35s var(--ease); }
 
+        /* unread messages */
+        .app-count { display:grid; place-items:center; min-width:20px; height:20px; padding:0 6px; flex-shrink:0; border-radius:99px; background:var(--blue); color:#fff; font-size:11px; font-weight:800; line-height:1; font-variant-numeric:tabular-nums; }
+        .app-count[hidden] { display:none; }
+        .app-chats { overflow:visible; } .app-chats .app-count { position:absolute; top:-5px; right:-5px; box-shadow:0 0 0 2px var(--surface); }
+        @media (max-width:359px) { .app-top .app-brand b { display:none; } }
+
         /* phone wallet button */
         .app-round.app-wal { background:var(--mint-t); border-color:color-mix(in srgb, var(--mint) 35%, transparent); color:var(--mint); }
 
@@ -394,6 +400,9 @@
     $shop    = $canSell ? rescue(fn () => \Illuminate\Support\Facades\DB::table('sellers')->where('user_id', auth()->id())->first(['status']), false, false) : false;
     $sellName = $shop && $shop->status === 'approved' ? __('My shop') : __('Sell');
 
+    $canChat = Route::has('chats.index') && auth()->check();
+    $unread  = $canChat ? rescue(fn () => \App\Http\Controllers\SellerChatController::unreadFor((int) auth()->id()), 0, false) : 0;
+
     $navGroups = [
         __('Menu') => [
             ['label' => __('Overview'),        'route' => 'dashboard',          'icon' => 'home'],
@@ -403,6 +412,7 @@
         ],
         __('Account') => [
             ['label' => __('Orders'),          'route' => 'orders.index',       'icon' => 'box'],
+            ...($canChat ? [['label' => __('Messages'), 'route' => 'chats.index', 'icon' => 'mail', 'count' => true]] : []),
             ['label' => __('Add funds'),       'route' => 'wallet.index',       'icon' => 'wallet'],
             ['label' => __('Transactions'),    'route' => 'transactions.index', 'icon' => 'swap'],
             ['label' => __('Affiliates'),      'route' => 'affiliates.index',   'icon' => 'users'],
@@ -442,6 +452,7 @@
         'key'    => '<path d="M17.500 14.500 5.800 26.200M9.300 22.700l3.300 3.300M13 19l2.600 2.600" fill="none" stroke="#d9682e" stroke-width="3.600" stroke-linecap="round" stroke-linejoin="round"/><circle cx="21" cy="11" r="8" fill="url(#nv-amber)"/><circle cx="22.700" cy="9.300" r="2.700" fill="#fff"/>',
         'group'  => '<circle cx="21.5" cy="10.5" r="4.500" fill="#d24417"/><path d="M14 26.500c0-5.500 3-9 7.500-9s7.500 3.500 7.500 8a2 2 0 0 1-2 2H15a1 1 0 0 1-1-1z" fill="#d24417"/><circle cx="11.500" cy="10" r="5.500" fill="url(#nv-green)"/><path d="M2.500 26c0-5.500 3.700-9 9-9s9 3.500 9 9a2.200 2.200 0 0 1-2.200 2.200H4.700A2.200 2.200 0 0 1 2.500 26z" fill="url(#nv-green)" stroke="#fff" stroke-width="1.200"/>',
         'shop'   => '<path d="M6 13h20v12.500a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3z" fill="#fbd9ca"/><rect x="9" y="19" width="6" height="5" rx="1.400" fill="#fff"/><path d="M18 28.500V21a2 2 0 0 1 2-2h1a2 2 0 0 1 2 2v7.500z" fill="#b5390f"/><path d="M7.500 4h17a2 2 0 0 1 1.900 1.400L29 13H3l2.600-7.600A2 2 0 0 1 7.500 4z" fill="url(#nv-red)"/><path d="M3 13a3.250 3.250 0 0 0 6.500 0zM16 13a3.250 3.250 0 0 0 6.500 0z" fill="#c93f12"/><path d="M9.500 13a3.250 3.250 0 0 0 6.500 0zM22.500 13a3.250 3.250 0 0 0 6.500 0z" fill="#ffb989"/>',
+        'mail'   => '<path d="M4 9a4 4 0 0 1 4-4h12a4 4 0 0 1 4 4v7a4 4 0 0 1-4 4h-7l-5.200 4a.8.8 0 0 1-1.300-.6V20A4 4 0 0 1 4 16z" fill="url(#nv-violet)"/><path d="M13 15a3.500 3.500 0 0 1 3.500-3.500H25a3.500 3.500 0 0 1 3.500 3.500v6a3.500 3.500 0 0 1-3 3.460V27.500a.8.8 0 0 1-1.300.6l-4.400-3.600h-3.300A3.500 3.500 0 0 1 13 21z" fill="url(#nv-red)" stroke="#fff" stroke-width="1.200"/><path d="M17 16.500h7.500M17 20h4.500" stroke="#fff" stroke-width="1.900" stroke-linecap="round"/>',
         'flag'   => '<path d="M8 4v24" stroke="#7a3a22" stroke-width="3" stroke-linecap="round"/><path d="M9.500 5.500h15a1.500 1.500 0 0 1 1.200 2.400L22.500 12l3.200 4.100a1.500 1.500 0 0 1-1.200 2.400h-15z" fill="url(#nv-red)"/>',
         'cog'    => '<path d="M16 5v22M5 16h22M8.200 8.200l15.600 15.600M23.800 8.200 8.200 23.800" stroke="#7d5a4b" stroke-width="5" stroke-linecap="round"/><circle cx="16" cy="16" r="9" fill="url(#nv-slate)"/><circle cx="16" cy="16" r="3.800" fill="#fff"/>',
     ];
@@ -462,6 +473,7 @@
         ],
         __('Account') => [
             ['label' => __('Orders'),          'route' => 'orders.index',       'art' => 'orders', 'c' => '#e8894f'],
+            ...($canChat ? [['label' => __('Messages'), 'route' => 'chats.index', 'art' => 'mail', 'c' => '#d9562a', 'count' => true]] : []),
             ['label' => __('Add funds'),       'route' => 'wallet.index',       'art' => 'wallet', 'c' => '#22a565'],
             ['label' => __('Transactions'),    'route' => 'transactions.index', 'art' => 'swap',   'c' => '#a65a3c'],
             ['label' => __('Settings'),        'route' => 'settings.index',     'art' => 'cog',    'c' => '#8a7469'],
@@ -493,6 +505,7 @@
         'logout' => '<path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"/><path d="m15.500 16.500 4.500-4.500-4.500-4.500M20 12H9.500"/>',
         'cog'    => '<circle cx="12" cy="12" r="3.2"/><path d="M12 3v2.2M12 18.8V21M21 12h-2.2M5.2 12H3M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6M18.4 18.4l-1.6-1.6M7.2 7.2 5.6 5.6"/>',
         'shop'   => '<path d="M4 9.500 5.500 4h13L20 9.500M4 9.500a2.700 2.700 0 0 0 5.300 0 2.700 2.700 0 0 0 5.400 0 2.700 2.700 0 0 0 5.300 0M5.500 12.500V20h13v-7.500M10 20v-4.500h4V20"/>',
+        'mail'   => '<path d="M4 6.500A2.500 2.500 0 0 1 6.500 4h11A2.500 2.500 0 0 1 20 6.500v7a2.500 2.500 0 0 1-2.500 2.500H11l-4.500 4v-4A2.500 2.500 0 0 1 4 13.500zM8 8.500h8M8 12h5"/>',
         'flag'   => '<path d="M6 21V4M6 5h11.500l-2.500 4 2.500 4H6"/>',
         'menu'   => '<path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/>',
     ];
@@ -565,6 +578,7 @@
                        @if ($active) aria-current="page" @endif>
                         <span class="app-link-ico">{!! $svg($item['icon']) !!}</span>
                         <span class="app-link-text">{{ $item['label'] }}</span>
+                        @if (! empty($item['count']))<b class="app-count" data-chat-count @if (! $unread) hidden @endif>{{ $unread }}</b>@endif
                     </a>
                 @endforeach
             @endforeach
@@ -597,6 +611,10 @@
                 <svg class="app-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z"/></svg>
                 <svg class="app-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M21.5 12h-2M4.5 12h-2M18.4 5.6l-1.4 1.4M7 17l-1.4 1.4M18.4 18.4 17 17M7 7 5.6 5.6"/></svg>
             </button>
+
+            @if ($canChat)
+                <a href="{{ route('chats.index') }}" class="app-round app-chats" aria-label="{{ __('Messages') }}">{!! $svg('mail') !!}<b class="app-count" data-chat-count @if (! $unread) hidden @endif>{{ $unread }}</b></a>
+            @endif
 
             {{-- Wallet: round button on phones, balance chip on computers --}}
             <a href="{{ $walletUrl }}" class="app-round app-ripple app-wal app-mobile-only" aria-label="{{ __('Add funds') }}">{!! $svg('wallet') !!}</a>
@@ -752,6 +770,7 @@
                            @if ($active) aria-current="page" @endif>
                             <span class="app-item-ico"><svg viewBox="0 0 32 32" width="23" height="23" style="display:block;width:23px !important;height:23px !important;max-width:none !important" aria-hidden="true">{!! $art[$item['art']] !!}</svg></span>
                             <span class="app-item-text">{{ $item['label'] }}</span>
+                            @if (! empty($item['count']))<b class="app-count" data-chat-count @if (! $unread) hidden @endif>{{ $unread }}</b>@endif
                             <svg class="app-item-go" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
                         </a>
                     @endforeach
@@ -1004,14 +1023,30 @@
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && box.classList.contains('is-open')) close(); });
     // Every page load, shortly after the page appears.
     // One popup at a time: when the sell popup is due, this one waits for the next page.
-    window.addEventListener('load', function () { setTimeout(function () { if (!window.sellPopupDue) open(); }, 700); });
+    window.addEventListener('load', function () { setTimeout(function () { if (!window.sellPopupDue && !window.quietPage) open(); }, 700); });
     // Coming back with the browser's back button counts as a page load too.
-    window.addEventListener('pageshow', function (e) { if (e.persisted && !document.querySelector('#sell-popup.is-open')) setTimeout(open, 400); });
+    window.addEventListener('pageshow', function (e) { if (e.persisted && !window.quietPage && !document.querySelector('#sell-popup.is-open')) setTimeout(open, 400); });
 })();
 </script>
 
+@if ($canChat)
+<script>
+(function () {
+    // Unread messages: checked now and then, only while the page is being looked at.
+    var url = {{ \Illuminate\Support\Js::from(route('chats.unread')) }}, spots = document.querySelectorAll('[data-chat-count]');
+    window.setChatCount = function (n) { spots.forEach(function (s) { s.textContent = n > 99 ? '99+' : n; s.hidden = !n; }); };
+    function look() {
+        if (document.hidden) return;
+        fetch(url, { headers: { Accept: 'application/json' } }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) { if (d) window.setChatCount(d.count); }).catch(function () {});
+    }
+    setInterval(look, 30000);
+    document.addEventListener('visibilitychange', look);
+})();
+</script>
+@endif
+
 {{-- ═══════════ Sell popup: tells users they can sell. Never shown to people who already applied. ═══════════ --}}
-@if ($canSell && $shop === null && ! request()->routeIs('seller.*'))
+@if ($canSell && $shop === null && ! request()->routeIs('seller.*', 'chats.*'))
 @php
     $sellKeep = rescue(fn () => rtrim(rtrim(number_format(100 - (float) \App\Support\SellerMoney::rules()->fee_percent, 2), '0'), '.'), null, false);
     $sellDot  = fn (string $d) => '<span><svg viewBox="0 0 24 24" width="16" height="16" style="width:16px !important;height:16px !important" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $d . '</svg></span>';

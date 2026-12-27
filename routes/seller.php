@@ -6,12 +6,25 @@
  */
 
 use App\Http\Controllers\Admin\SellerAdminController;
+use App\Http\Controllers\SellerChatController;
 use App\Http\Controllers\SellerController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('auth')->group(function () {
     Route::get('/sell', [SellerController::class, 'index'])->name('seller.index');
     Route::get('/reports', [SellerController::class, 'reports'])->name('seller.reports');
+
+    // Chat between buyers and sellers
+    Route::get('/chats', [SellerChatController::class, 'index'])->name('chats.index');
+    Route::get('/chats/unread', [SellerChatController::class, 'unread'])->name('chats.unread');
+    Route::get('/chats/product/{slug}', [SellerChatController::class, 'product'])->middleware('throttle:20,1')->name('chats.product');
+    Route::get('/chats/order/{order}', [SellerChatController::class, 'order'])->whereNumber('order')->middleware('throttle:20,1')->name('chats.order');
+    Route::post('/chats/rules', [SellerChatController::class, 'acceptRules'])->name('chats.rules');
+    Route::get('/chats/{chat}', [SellerChatController::class, 'show'])->whereNumber('chat')->name('chats.show');
+    Route::get('/chats/{chat}/messages', [SellerChatController::class, 'messagesJson'])->whereNumber('chat')->name('chats.messages');
+    Route::post('/chats/{chat}', [SellerChatController::class, 'send'])->whereNumber('chat')->middleware('throttle:30,1')->name('chats.send');
+    Route::post('/chats/{chat}/refund', [SellerChatController::class, 'refund'])->whereNumber('chat')->middleware('throttle:10,1')->name('chats.refund');
+    Route::post('/chats/{chat}/report', [SellerChatController::class, 'report'])->whereNumber('chat')->middleware('throttle:10,1')->name('chats.report');
 
     Route::middleware('throttle:20,1')->group(function () {
         Route::post('/sell/apply', [SellerController::class, 'apply'])->name('seller.apply');
@@ -29,6 +42,8 @@ Route::middleware('auth')->group(function () {
 Route::middleware('auth:admin')->prefix('admin/sellers')->name('admin.sellers.')->group(function () {
     Route::get('/', [SellerAdminController::class, 'index'])->name('index');
     Route::get('/stock/{upload}', [SellerAdminController::class, 'viewStock'])->whereNumber('upload')->name('stock.view');
+    Route::get('/chat/{chat}', [SellerAdminController::class, 'chat'])->whereNumber('chat')->name('chat');
+    Route::post('/chat/{chat}', [SellerAdminController::class, 'chatAction'])->whereNumber('chat')->name('chat.action');
     Route::post('/rules', [SellerAdminController::class, 'rules'])->name('rules');
     Route::post('/seller/{seller}', [SellerAdminController::class, 'seller'])->whereNumber('seller')->name('seller');
     Route::post('/product/{product}', [SellerAdminController::class, 'product'])->whereNumber('product')->name('product');

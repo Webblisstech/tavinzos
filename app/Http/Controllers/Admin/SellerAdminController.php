@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\SellerChatController;
 use App\Http\Controllers\SellerController;
 use App\Support\SellerMoney;
 use Illuminate\Http\Request;
@@ -18,7 +19,7 @@ use Illuminate\Validation\Rule;
  */
 class SellerAdminController extends Controller
 {
-    private const TABS = ['check', 'reports', 'payouts', 'sellers', 'rules'];
+    private const TABS = ['check', 'chats', 'reports', 'payouts', 'sellers', 'rules'];
 
     public function index(Request $request)
     {
@@ -30,6 +31,7 @@ class SellerAdminController extends Controller
 
         $data = ['tab' => $tab, 'rules' => SellerMoney::rules(), 'reasons' => SellerController::REASONS, 'counts' => [
             'check'   => DB::table('sellers')->where('status', 'pending')->count() + $products()->count() + $waiting()->where('review_status', 'approved')->count(),
+            'chats'   => DB::table('seller_chats')->whereNotNull('reported_at')->count(),
             'reports' => DB::table('seller_reports')->where('status', 'open')->count(),
             'payouts' => DB::table('seller_withdrawals')->where('status', 'pending')->count(),
         ]];
@@ -41,6 +43,8 @@ class SellerAdminController extends Controller
                 'uploads'      => $waiting()->orderBy('seller_uploads.id')->limit(200)
                     ->get(['seller_uploads.id', 'seller_uploads.log_product_id', 'seller_uploads.quantity', 'seller_uploads.created_at', 'log_products.name', 'log_products.review_status', 'sellers.shop_name']),
             ],
+            'chats' => ['why' => SellerChatController::REPORTS, 'chats' => $this->chats()
+                ->orderByRaw('seller_chats.reported_at IS NULL')->orderByRaw('tries > 0 DESC')->orderByDesc('seller_chats.last_at')->limit(100)->get()],
             'reports' => ['reports' => DB::table('seller_reports')
                 ->join('log_orders', 'log_orders.id', '=', 'seller_reports.log_order_id')
                 ->join('sellers', 'sellers.id', '=', 'seller_reports.seller_id')
@@ -56,6 +60,8 @@ class SellerAdminController extends Controller
                     $s->money   = SellerMoney::balance($s->id);
                     $s->sales   = DB::table('seller_earnings')->where('seller_id', $s->id)->count();
                     $s->reports = DB::table('seller_reports')->where('seller_id', $s->id)->count();
+                    $s->tries   = DB::table('seller_messages')->join('seller_chats', 'seller_chats.id', '=', 'seller_messages.chat_id')
+                        ->where('seller_chats.seller_id', $s->id)->where('seller_messages.sender', 'seller')->where('seller_messages.status', 'blocked')->count();
                 })],
             default => [],
         };
@@ -151,6 +157,32 @@ class SellerAdminController extends Controller
             $data['do'] === 'paid' ? 'Marked as paid.' : 'Withdrawal refused. The money is back in the seller\'s balance.');
     }
 
+    /** One chat, with the messages that were stopped. */
+    public function chat(int $chat)
+    {
+        $row = $this->chats()->where('seller_chats.id', $chat)->first();
+        abort_unless($row, 404);
+
+        return view('admin.sellers.chat', ['chat' => $row, 'why' => SellerChatController::REPORTS,
+            'messages' => DB::table('seller_messages')->where('chat_id', $chat)->orderByDesc('id')->limit(500)->get()->reverse()]);
+    }
+
+    public function chatAction(Request $request, int $chat)
+    {
+        $data = $request->validate(['do' => ['required', Rule::in(['write', 'close', 'open', 'handled'])], 'body' => ['required_if:do,write', 'nullable', 'string', 'max:1000']]);
+        abort_unless(DB::table('seller_chats')->where('id', $chat)->exists(), 404);
+
+        if ($data['do'] === 'write') {
+            SellerChatController::write($chat, 'admin', trim($data['body']));
+
+            return back()->with('status', 'Sent to both of them.');
+        }
+
+        DB::table('seller_chats')->where('id', $chat)->update($data['do'] === 'handled' ? ['reported_at' => null] : ['status' => $data['do'] === 'close' ? 'closed' : 'open']);
+
+        return back()->with('status', ['close' => 'Chat closed. Nobody can write in it.', 'open' => 'Chat open again.', 'handled' => 'Report marked as done.'][$data['do']]);
+    }
+
     public function rules(Request $request)
     {
         $data = $request->validate([
@@ -164,6 +196,14 @@ class SellerAdminController extends Controller
     }
 
     // ────────────────────────── Internals ───────────────────────
+
+    private function chats()
+    {
+        return DB::table('seller_chats')->whereExists(fn ($q) => $q->selectRaw('1')->from('seller_messages')->whereColumn('chat_id', 'seller_chats.id'))
+            ->join('sellers', 'sellers.id', '=', 'seller_chats.seller_id')->leftJoin('users', 'users.id', '=', 'seller_chats.user_id')
+            ->select('seller_chats.*', 'sellers.shop_name', 'users.email')
+            ->selectSub(DB::table('seller_messages')->selectRaw('COUNT(*)')->whereColumn('chat_id', 'seller_chats.id')->where('status', 'blocked'), 'tries');
+    }
 
     /** Moves one waiting upload into the real stock. Null when it was already decided. */
     private function release(int $upload): ?int

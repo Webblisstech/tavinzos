@@ -3,11 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Support\BulkPrice;
+use App\Support\ContactGuard;
 use App\Support\SellerMoney;
 use App\Support\StockText;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -68,11 +70,13 @@ class SellerController extends Controller
             'agree'     => ['accepted'],
         ]);
         unset($data['agree']);
+        $this->noContacts('shop_name', $data['shop_name']);
 
         DB::table('sellers')->updateOrInsert(['user_id' => $request->user()->id], $data + [
             'status'     => 'pending',
             'note'       => null,
             'agreed_at'  => now(),
+            'chat_rules_at' => now(),            // the box they ticked includes the chat rule
             'agreed_ip'  => $request->ip(),
             'created_at' => $seller->created_at ?? now(),
             'updated_at' => now(),
@@ -180,7 +184,7 @@ class SellerController extends Controller
             throw ValidationException::withMessages(['amount' => __('Your bank details changed. To keep your money safe you can withdraw after :t.', ['t' => $until->format('j M, H:i')])]);
         }
 
-        DB::transaction(function () use ($seller, $amount) {
+        $due = DB::transaction(function () use ($seller, $amount) {
             // Locking the seller means two requests at once are counted one after the other.
             DB::table('sellers')->where('id', $seller->id)->lockForUpdate()->first();
 
@@ -201,7 +205,18 @@ class SellerController extends Controller
                 'created_at'     => now(),
                 'updated_at'     => now(),
             ]);
+
+            return SellerMoney::settle($seller->id);
         });
+
+        // Referral rewards wait until a sale is final, so a refunded order never earns one.
+        foreach ($due as $sale) {
+            try {
+                \App\Support\Referral::recordSpend((int) $sale->user_id, (float) $sale->fee);
+            } catch (\Throwable $e) {
+                Log::error('Seller sale: referral not recorded', ['earning' => $sale->id, 'error' => $e->getMessage()]);
+            }
+        }
 
         return back()->with('status', __('Withdrawal requested. We will pay it to your bank.'));
     }
@@ -315,6 +330,9 @@ class SellerController extends Controller
             'bulk'            => ['nullable', 'array'],
         ]);
 
+        $this->noContacts('name', $data['name']);
+        $this->noContacts('instructions', $data['instructions']);
+
         [$levels, $wrong] = BulkPrice::check($data['bulk'] ?? null, (float) $data['price'], (int) $data['max_per_order']);
         if ($wrong) {
             throw ValidationException::withMessages(['bulk' => $wrong]);
@@ -330,6 +348,14 @@ class SellerController extends Controller
             'previewable' => false,
             'category'    => DB::table('log_categories')->where('id', $data['log_category_id'])->value('name'),
         ];
+    }
+
+    /** Contact details cannot be hidden in a shop name or a product either. */
+    private function noContacts(string $field, string $text): void
+    {
+        if (ContactGuard::check($text, true)) {
+            throw ValidationException::withMessages([$field => __('Take out phone numbers, emails and other apps like WhatsApp. Buyers can message you here on the site.')]);
+        }
     }
 
     /** Reads the stock a seller sent and refuses anything already on the site. */

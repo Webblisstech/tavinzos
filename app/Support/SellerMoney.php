@@ -66,11 +66,14 @@ final class SellerMoney
 
     /**
      * Gives the buyer the full price back in their wallet. Call inside a transaction.
-     * It only works on a disputed sale, once: the status is the guard.
+     * The status is the guard, so one order can only ever be refunded once.
+     *
+     * The buyer gets the whole price: the seller's share leaves their balance, and the
+     * fee the site took from the sale is given back too.
      */
-    public static function refund(int $orderId): bool
+    public static function refund(int $orderId, array $from = ['disputed']): bool
     {
-        $changed = DB::table('seller_earnings')->where('log_order_id', $orderId)->where('status', 'disputed')
+        $changed = DB::table('seller_earnings')->where('log_order_id', $orderId)->whereIn('status', $from)
             ->update(['status' => 'refunded', 'updated_at' => now()]);
 
         if ($changed !== 1) {
@@ -97,6 +100,59 @@ final class SellerMoney
         DB::table('users')->where('id', $order->user_id)->update(['wallet_balance' => $after]);
 
         return true;
+    }
+
+    /** Sales a seller may still refund: held or reported, or released but not withdrawn yet. */
+    public static function refundable(int $sellerId, int $buyerId)
+    {
+        return DB::table('seller_earnings')->join('log_orders', 'log_orders.id', '=', 'seller_earnings.log_order_id')
+            ->where('seller_earnings.seller_id', $sellerId)->where('log_orders.user_id', $buyerId)
+            ->whereIn('seller_earnings.status', ['held', 'disputed'])->whereNull('seller_earnings.settled_at')
+            ->orderByDesc('log_orders.id');
+    }
+
+    /** A seller gives a buyer their money back. Returns the order, or null when it is too late. */
+    public static function refundBySeller(int $sellerId, int $buyerId, int $orderId): ?object
+    {
+        return DB::transaction(function () use ($sellerId, $buyerId, $orderId) {
+            // The same lock a withdrawal takes, so money cannot be refunded and withdrawn at once.
+            DB::table('sellers')->where('id', $sellerId)->lockForUpdate()->first();
+
+            $sale = self::refundable($sellerId, $buyerId)->where('log_orders.id', $orderId)
+                ->first(['log_orders.id', 'log_orders.reference', 'log_orders.product_name', 'seller_earnings.gross', 'seller_earnings.net', 'seller_earnings.status', 'seller_earnings.release_at']);
+            if (! $sale) {
+                return null;
+            }
+
+            $released = $sale->status === 'held' && $sale->release_at <= now()->format('Y-m-d H:i:s');
+            if ($released && self::balance($sellerId)['ready'] < (float) $sale->net) {
+                return null;
+            }
+            if (! self::refund($sale->id, ['held', 'disputed'])) {
+                return null;
+            }
+
+            DB::table('seller_reports')->where('log_order_id', $sale->id)->where('status', 'open')
+                ->update(['status' => 'refunded', 'note' => __('The seller returned your money.'), 'updated_at' => now()]);
+
+            return $sale;
+        });
+    }
+
+    /**
+     * Closes released sales when a seller withdraws: they can no longer be refunded by the
+     * seller. Returns the ones whose referral reward is due now. Call inside the withdrawal.
+     */
+    public static function settle(int $sellerId)
+    {
+        $sales = DB::table('seller_earnings')->join('log_orders', 'log_orders.id', '=', 'seller_earnings.log_order_id')
+            ->where('seller_earnings.seller_id', $sellerId)->where('seller_earnings.status', 'held')
+            ->where('seller_earnings.release_at', '<=', now())->whereNull('seller_earnings.settled_at')
+            ->get(['seller_earnings.id', 'seller_earnings.fee', 'seller_earnings.referral_done', 'log_orders.user_id']);
+
+        DB::table('seller_earnings')->whereIn('id', $sales->pluck('id'))->update(['settled_at' => now(), 'referral_done' => 1]);
+
+        return $sales->where('referral_done', 0)->values();
     }
 
     public static function format(float $amount): string

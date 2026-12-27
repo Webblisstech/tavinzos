@@ -27,7 +27,7 @@
             <label class="sv-f"><span>{{ __('Your full name') }}</span><input name="full_name" value="{{ old('full_name', $seller->full_name ?? '') }}" autocomplete="name" required><small>{{ __('As it is on your bank account.') }}</small></label>
             <label class="sv-f"><span>{{ __('Phone number') }}</span><input name="phone" type="tel" value="{{ old('phone', $seller->phone ?? '') }}" autocomplete="tel" required></label>
             <label class="sv-f w"><span>{{ __('What will you sell, and where does it come from?') }}</span><textarea name="about" rows="4" minlength="20" maxlength="1000" required>{{ old('about', $seller->about ?? '') }}</textarea></label>
-            <label class="sv-tick w"><input type="checkbox" name="agree" value="1" required><span>{{ __('I will only sell accounts I created myself and codes I own. I will never sell hacked, stolen or other people\'s logins. If I do, I lose my shop, buyers get their money back and my details may be given to the police.') }}</span></label>
+            <label class="sv-tick w"><input type="checkbox" name="agree" value="1" required><span>{{ __('I will only sell accounts I created myself and codes I own. I will never sell hacked, stolen or other people\'s logins. I will chat with buyers only on this site, never on WhatsApp or any other app. If I break this, I lose my shop, buyers get their money back and my details may be given to the police.') }}</span></label>
             <button type="submit" class="sv-go w">{{ __('Send application') }}</button>
         </form>
     @endif
