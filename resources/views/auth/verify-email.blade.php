@@ -1,20 +1,24 @@
-<x-auth.shell :heading="__('Verify your email')"
-               :subtitle="__('We\'ve sent a verification link to your inbox. Click it to activate your account.')"
-               :title="__('Verify email')"
-               :panelTitle="__('Almost there.')">
-    @if (session('status') == 'verification-link-sent')
-        <div class="mb-4 rounded-xl border border-emerald-600/25 bg-emerald-50 p-3 text-[12.5px] font-medium text-emerald-800 dark:border-emerald-400/25 dark:bg-emerald-400/10 dark:text-emerald-300">
-            {{ __('A new verification link has been sent to your email.') }}
-        </div>
+@extends('layouts.auth-card')
+
+@section('title', __('Confirm your email'))
+
+@section('content')
+    @php $sent = session('status') === 'verification-link-sent'; @endphp
+
+    <div class="au-ico {{ $sent ? 'is-ok' : '' }}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5.500" width="18" height="13.500" rx="3"/><path d="m4 8 8 5.500L20 8"/></svg></div>
+    <h1 class="au-in" style="--i:0">{{ __($sent ? 'We sent it again' : 'Check your email') }}</h1>
+    <p class="au-sub au-in" style="--i:1">{{ __('Open the link we sent you to start using your account.') }}</p>
+    @if (auth()->user()?->email)
+        <p class="au-tip au-in" style="--i:2;text-align:center" @if ($sent) role="status" @endif>{{ __('Sent to') }} <b style="overflow-wrap:anywhere">{{ auth()->user()->email }}</b><br>{{ __('Not there? Look in your spam folder.') }}</p>
     @endif
 
     <form method="POST" action="{{ route('verification.send') }}">
         @csrf
-        <button type="submit" class="h-12 w-full rounded-xl bg-brand-600 text-[14px] font-bold text-white transition hover:bg-brand-700">{{ __('Resend verification email') }}</button>
+        <div class="au-in" style="--i:3"><button type="submit" class="au-btn" data-wait="{{ $sent ? 60 : 0 }}"><i aria-hidden="true"></i><span>{{ __('Send the email again') }}</span></button></div>
     </form>
 
-    <form method="POST" action="{{ route('logout') }}" class="mt-4 text-center">
+    <form method="POST" action="{{ route('logout') }}" class="au-foot au-in" style="--i:4;margin-top:12px">
         @csrf
-        <button type="submit" class="text-[13px] font-semibold text-ink-500 transition hover:text-brand-600 dark:text-ink-400 dark:hover:text-brand-400">{{ __('Log out') }}</button>
+        <button type="submit" class="au-plain">{{ __('Log out') }}</button>
     </form>
-</x-auth.shell>
+@endsection

@@ -1,18 +1,32 @@
-<x-auth.shell :heading="__('Forgot password?')"
-               :subtitle="__('Enter your email and we\'ll send you a link to reset it.')"
-               :title="__('Reset password')"
-               :panelTitle="__('Locked out? We\'ve got you.')">
-    <form method="POST" action="{{ route('password.email') }}" class="space-y-4">
+@extends('layouts.auth-card')
+
+@section('title', __('Forgot password'))
+
+@section('content')
+    @if (session('status'))
+    <div class="au-ico is-ok" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5.500" width="18" height="13.500" rx="3"/><path d="m4 8 8 5.500L20 8"/></svg></div>
+    <h1 class="au-in" style="--i:0">{{ __('Check your email') }}</h1>
+    <p class="au-sub au-in" style="--i:1">{{ __('We sent you a link to set a new password.') }}</p>
+        <p class="au-tip au-in" style="--i:2" role="status"><b>{{ __('No email yet?') }}</b> {{ __('Wait a minute and look in your spam folder. Then you can send it again here.') }}</p>
+    @else
+    <div class="au-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15.500" r="4.500"/><path class="draw" d="m11.500 12.500 8.500-8.500M16 8l3 3"/></svg></div>
+    <h1 class="au-in" style="--i:0">{{ __('Forgot your password?') }}</h1>
+    <p class="au-sub au-in" style="--i:1">{{ __('Type your email and we will send you a link to set a new one.') }}</p>
+    @endif
+
+    <form method="POST" action="{{ route('password.email') }}">
         @csrf
-        <div>
-            <label for="email" class="text-[12.5px] font-semibold text-ink-700 dark:text-ink-200">{{ __('Email') }}</label>
-            <input id="email" name="email" type="email" value="{{ old('email') }}" required autofocus autocomplete="username" placeholder="you@example.com"
-                   class="mt-1.5 h-12 w-full rounded-xl border-ink-300 text-[14px] transition focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10 dark:border-ink-700 dark:bg-ink-900">
-            @error('email')<p class="mt-1.5 text-[11.5px] font-medium text-brand-600 dark:text-brand-400">{{ $message }}</p>@enderror
+        <div class="au-field au-in {{ $errors->has('email') ? 'has-error' : '' }}" style="--i:3">
+            <label for="email">{{ __('Email') }}</label>
+            <span class="au-box">
+                <input id="email" name="email" type="email" value="{{ old('email') }}" required autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="you@example.com"
+                       @if ($errors->has('email')) aria-invalid="true" aria-describedby="email-error" @endif>
+                <svg class="au-lead" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5.500" width="18" height="13.500" rx="3"/><path d="m4 8 8 5.500L20 8"/></svg>
+            </span>
+            @error('email')<p class="au-error" id="email-error" role="alert">{{ $message }}</p>@enderror
         </div>
-        <button type="submit" class="h-12 w-full rounded-xl bg-brand-600 text-[14px] font-bold text-white transition hover:bg-brand-700">{{ __('Email reset link') }}</button>
+        <div class="au-in" style="--i:4"><button type="submit" class="au-btn" data-wait="{{ session('status') ? 60 : 0 }}"><i aria-hidden="true"></i><span>{{ __(session('status') ? 'Send again' : 'Send me the link') }}</span></button></div>
     </form>
-    <p class="mt-6 text-center text-[13px] text-ink-500 dark:text-ink-400">
-        {{ __('Remembered it?') }} <a href="{{ route('login') }}" class="font-semibold text-brand-600 hover:underline dark:text-brand-400">{{ __('Sign in') }}</a>
-    </p>
-</x-auth.shell>
+
+    <p class="au-foot au-in" style="--i:6"><a href="{{ route('login') }}" class="au-link au-back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>{{ __('Back to sign in') }}</a></p>
+@endsection
