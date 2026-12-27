@@ -267,8 +267,8 @@
 
     <section class="nm-card">
         <div class="nm-srv">
-            <span>@if ($server['mode'] === 'global'){!! $line('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.500 2.700 3.800 5.700 3.800 9s-1.300 6.300-3.800 9c-2.500-2.700-3.800-5.700-3.800-9S9.500 5.700 12 3z"/>', 18) !!}@else<img src="https://flagcdn.com/w80/us.png" alt="" onerror="this.replaceWith('US')">@endif</span>
-            <div><b>{{ $server['name'] }}</b><small>{{ $server['mode'] === 'global' ? __('Pick any country') : __('United States numbers') }}</small></div>
+            <span>@if (str_starts_with($server['mode'], 'global')){!! $line('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.500 2.700 3.800 5.700 3.800 9s-1.300 6.300-3.800 9c-2.500-2.700-3.800-5.700-3.800-9S9.500 5.700 12 3z"/>', 18) !!}@else<img src="https://flagcdn.com/w80/us.png" alt="" onerror="this.replaceWith('US')">@endif</span>
+            <div><b>{{ $server['name'] }}</b><small>{{ str_starts_with($server['mode'], 'global') ? __('Pick any country') : __('United States numbers') }}</small></div>
             @if ($server['more'])<a href="{{ route('numbers.index') }}">{{ __('Change server') }}</a>@endif
         </div>
 
@@ -331,7 +331,7 @@
             @endif
             <ol>
                 @if ($server['more'])<li>{{ __('Choose a server. If a service is not on one, try another.') }}</li>@endif
-                @if ($server['mode'] === 'global')<li>{{ __('Choose the country.') }}</li>@endif
+                @if (str_starts_with($server['mode'], 'global'))<li>{{ __('Choose the country.') }}</li>@endif
                 <li>{{ __('Choose the app you need the code for.') }}</li>
                 <li>{{ __('Pick a price and buy the number.') }}</li>
                 <li>{{ __('Type the number in the app and ask for the code. It shows under My numbers.') }}</li>
@@ -390,7 +390,7 @@
 @push('scripts')
 @php
     $nmData = [
-        'tab' => $tab, 'mode' => $server['mode'], 'server' => $server['name'], 'pollUsa' => $pollUsa, 'pollGlobal' => $pollGlobal, 'cancelLock' => $cancelLock,
+        'tab' => $tab, 'mode' => $server['mode'], 'slug' => $server['slug'], 'server' => $server['name'], 'pollUsa' => $pollUsa, 'pollGlobal' => $pollGlobal, 'cancelLock' => $cancelLock,
         'countries' => $countries, 'usaServices' => $usaServices, 'orders' => $orders, 'history' => $history, 'logos' => $logos,
         'zero' => config('services.numbers.currency.symbol', '₦') . '0',
         'routes' => [
@@ -599,7 +599,7 @@
         setFace('country', flag(c.iso, c.name)); fill('country', c.name); flash('country');
         clearService(); loading('service');
         let res = null;
-        try { res = await api(cfg.routes.globalServices + '/' + encodeURIComponent(c.id)); } catch (e) { console.error('services', e); }
+        try { res = await api(cfg.routes.globalServices + '/' + encodeURIComponent(c.id) + '?server=' + encodeURIComponent(cfg.slug)); } catch (e) { console.error('services', e); }
         if (mine !== loads) return;   // they already chose another country
         if (!res || !res.ok) { clearService(); fill('service', 'Could not load services', null, true); return error(res ? res.body.message : 'Could not reach the server. Check your connection.'); }
         globalList = res.body.data || [];
@@ -617,7 +617,7 @@
         const mine = ++asks;
         clearPrice(); loading('price'); $('buy-label').textContent = 'Getting prices…';
         let res = null;
-        try { res = await api(cfg.routes.globalPrices, { method: 'POST', body: JSON.stringify({ country: Number(country.id), service: service.code }) }); } catch (e) { console.error('prices', e); }
+        try { res = await api(cfg.routes.globalPrices, { method: 'POST', body: JSON.stringify({ country: Number(country.id), service: service.code, server: cfg.slug }) }); } catch (e) { console.error('prices', e); }
         if (mine !== asks) return;
         if (!res || !res.ok) { clearPrice('No prices right now'); if (!keepError) error(res ? res.body.message : 'Could not reach the server. Check your connection.'); return; }
         setOptions(res.body.data || []);
@@ -943,7 +943,7 @@
     let sweeping = false;
 
     function gap(mode) {
-        const base = (mode === 'usa' ? cfg.pollUsa : mode === 'usa2' ? 5 : cfg.pollGlobal) * 1000;
+        const base = (mode === 'usa' ? cfg.pollUsa : mode === 'usa2' || mode === 'global2' ? 5 : cfg.pollGlobal) * 1000;
         return Math.max(base, waiting() * 1300);
     }
 
@@ -1048,7 +1048,7 @@
         buying = true; modal.close(); error(''); draw();
 
         const global = source === 'global';
-        const payload = global ? { mode: 'global', quote: pick.quote, service_name: service.name } : { mode: cfg.mode, code: pick.code, expect: pick.price.amount };
+        const payload = global ? { mode: cfg.mode, quote: pick.quote, service_name: service.name } : { mode: cfg.mode, code: pick.code, expect: pick.price.amount };
         let res = null;
         try { res = await api(cfg.routes.purchase, { method: 'POST', body: JSON.stringify(payload) }); } catch (e) { console.error('purchase', e); }
         buying = false;

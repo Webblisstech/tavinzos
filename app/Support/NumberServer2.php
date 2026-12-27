@@ -242,9 +242,9 @@ class NumberServer2
      * name or its long order ids, a number would be bought and then lost, so the
      * server stays closed until the table is changed (numbers-server2.sql).
      */
-    private static function tableReady(): bool
+    public static function tableReady(string $gateway = 'usa2'): bool
     {
-        if (Cache::get('numbers:usa2:table')) {
+        if (Cache::get('numbers:' . $gateway . ':table')) {
             return true;
         }
 
@@ -255,15 +255,15 @@ class NumberServer2
                 str_starts_with((string) ($types[$column] ?? ''), 'enum')                         => $word !== '' && str_contains($types[$column], "'" . $word . "'"),
                 default                                                                           => str_contains((string) ($types[$column] ?? ''), 'text'),
             };
-            $ok = $fits('gateway', 4, 'usa2') && $fits('activation_id', 36, '');
+            $ok = $fits('gateway', strlen($gateway), $gateway) && $fits('activation_id', 36, '');
         } catch (\Throwable) {
             $ok = false;
         }
 
         if ($ok) {
-            Cache::put('numbers:usa2:table', true, 86400);
+            Cache::put('numbers:' . $gateway . ':table', true, 86400);
         } else {
-            Log::warning('Numbers server 2 is closed: run numbers-server2.sql first');
+            Log::warning('A numbers server is closed: run numbers-server2.sql first', ['server' => $gateway]);
         }
 
         return $ok;

@@ -55,6 +55,7 @@ class NumberController extends Controller
         'usa-1' => ['usa', 'USA Server 1', 'United States numbers'],
         'usa-2' => ['usa2', 'USA Server 2', 'United States numbers'],
         'all'   => ['global', 'All countries', 'Numbers from other countries'],
+        'all-2' => ['global2', 'All countries 2', 'Numbers from other countries'],
     ];
 
     /**
@@ -79,7 +80,7 @@ class NumberController extends Controller
 
         return view('numbers.servers', [
             'servers' => collect($open)->map(fn ($s, $slug) => [
-                'slug' => $slug, 'name' => __($s[1]), 'about' => __($s[2]), 'global' => $s[0] === 'global',
+                'slug' => $slug, 'name' => __($s[1]), 'about' => __($s[2]), 'global' => $this->isWorld($s[0]),
             ] + $this->glance($s[0]))->values(),
             'orders'  => $this->activeOrders($request)->where('status', 'Waiting')->values()
                 ->map(fn ($o) => $o + ['server' => collect($open)->search(fn ($s) => $s[0] === $o['mode']) ?: array_key_first($open)]),
@@ -94,14 +95,27 @@ class NumberController extends Controller
     private function serverOpen(string $mode): bool
     {
         return (bool) $this->setting('numbers.' . $mode . '.enabled', true)
-            && ($mode !== 'usa2' || \App\Support\NumberServer2::ready());
+            && ($mode !== 'usa2' || \App\Support\NumberServer2::ready())
+            && ($mode !== 'global2' || \App\Support\NumberWorld2::ready());
+    }
+
+    /** Servers where the customer picks a country first. */
+    private function isWorld(string $mode): bool
+    {
+        return $mode === 'global' || $mode === 'global2';
+    }
+
+    /** Which worldwide server a page is asking for: its address word, all or all-2. */
+    private function worldAsked(Request $request): string
+    {
+        return $request->input('server') === 'all-2' ? 'global2' : 'global';
     }
 
     private function serverPage(Request $request, string $slug, array $open)
     {
         [$mode, $name] = $open[$slug];
-        $global = $mode === 'global';
-        $list   = $global ? $this->countries() : $this->catalogueOf($mode);
+        $global = $this->isWorld($mode);
+        $list   = $global ? $this->countries(mode: $mode) : $this->catalogueOf($mode);
 
         return view('numbers.index', [
             'server'        => ['slug' => $slug, 'mode' => $mode, 'name' => __($name), 'more' => count($open) > 1],
@@ -124,8 +138,8 @@ class NumberController extends Controller
     /** A few words for the choosing page. Reads only what is already saved, so that page never waits for a supplier. */
     private function glance(string $mode): array
     {
-        if ($mode === 'global') {
-            $saved = Cache::get('numbers:global:countries') ?? Cache::get('numbers:global:countries:last');
+        if ($this->isWorld($mode)) {
+            $saved = Cache::get("numbers:$mode:countries") ?? Cache::get("numbers:$mode:countries:last");
 
             return ['count' => $saved ? $this->presentCountries($saved)->count() : 0, 'from' => null];
         }
@@ -190,15 +204,22 @@ class NumberController extends Controller
             : $this->fail($response);
     }
 
-    public function globalServices(int $country): JsonResponse
+    public function globalServices(Request $request, int $country): JsonResponse
     {
-        $response = $this->call('global', 'get', '/services/' . $country);
+        $mode = $this->worldAsked($request);
+
+        if (! $this->serverOpen($mode) || ($mode === 'global2' && $this->world2Country($country) === null)) {
+            return $this->fail(['code' => 'POOL_DISABLED', 'status' => 422]);
+        }
+
+        $response = $this->call($mode, 'get', '/services/' . $country);
 
         if (! $response['ok']) {
             return $this->fail($response);
         }
 
         $services = collect($response['data']['services'] ?? [])
+            ->reject(fn ($s) => $mode === 'global2' && \App\Support\NumberOverrides::serviceBlocked($s['name'], $s['code']))
             ->map(fn ($s) => ['code' => $s['code'], 'name' => $s['name']])
             ->values();
 
@@ -220,7 +241,14 @@ class NumberController extends Controller
             return $this->fail(['code' => 'INVALID_SERVICE', 'status' => 422]);
         }
 
-        $response = $this->call('global', 'post', '/prices', [
+        $mode  = $this->worldAsked($request);
+        $place = $mode === 'global2' ? $this->world2Country((int) $input['country']) : null;
+
+        if (! $this->serverOpen($mode) || ($mode === 'global2' && $place === null)) {
+            return $this->fail(['code' => 'POOL_DISABLED', 'status' => 422]);
+        }
+
+        $response = $this->call($mode, 'post', '/prices', [
             'country' => $input['country'],
             'service' => $input['service'],
         ]);
@@ -229,12 +257,20 @@ class NumberController extends Controller
             return $this->fail($response);
         }
 
+        // Server 2 rules go by names, because its ids mean other things on the first server.
+        $name = $response['data']['name'] ?? null;
+        $for  = $mode === 'global2' ? [$name, $place] : [$input['service'], (string) $input['country']];
+
+        if ($mode === 'global2' && \App\Support\NumberOverrides::serviceBlocked($name, $input['service'])) {
+            return $this->fail(['code' => 'INVALID_SERVICE', 'status' => 422]);
+        }
+
         $tiers = collect($response['data']['tiers'] ?? [])
             ->reject(fn ($tier, $index) => \App\Support\NumberOverrides::tierBlocked(
                 (int) $input['country'], $input['service'], $tier['route'] ?? $index
             ))
             ->values()
-            ->map(function ($tier, $index) use ($request, $input) {
+            ->map(function ($tier, $index) use ($request, $input, $mode, $name, $for) {
                 $token = Str::random(24);
 
                 Cache::put($this->quoteKey($request, $token), [
@@ -242,12 +278,15 @@ class NumberController extends Controller
                     'service' => $input['service'],
                     'price'   => (float) $tier['price'],
                     'route'   => $tier['route'] ?? null,
+                    'mode'    => $mode,
+                    'name'    => $name,
+                    'for'     => $for,
                 ], config('services.numbers.cache.quote'));
 
                 return [
                     'quote'     => $token,
                     'label'     => $index === 0 ? __('Best price') : __('Option :n', ['n' => $index + 1]),
-                    'price'     => $this->money((float) $tier['price'], $input['service'], (string) $input['country'], 'global'),
+                    'price'     => $this->money((float) $tier['price'], $for[0], $for[1], $mode),
                     'available' => (int) ($tier['available'] ?? 0),
                 ];
             })
@@ -266,7 +305,7 @@ class NumberController extends Controller
      */
     public function purchase(Request $request): JsonResponse
     {
-        $request->validate(['mode' => ['required', Rule::in(['usa', 'usa2', 'global'])]]);
+        $request->validate(['mode' => ['required', Rule::in(['usa', 'usa2', 'global', 'global2'])]]);
 
         $lock = Cache::lock('numbers:buy:' . $request->user()->id, self::PURCHASE_LOCK_SECONDS);
 
@@ -291,7 +330,7 @@ class NumberController extends Controller
         }
 
         // ── 1. Price it ──────────────────────────────────────────────
-        $intent = $mode === 'global' ? $this->globalIntent($request) : $this->usaIntent($request, $mode);
+        $intent = $this->isWorld($mode) ? $this->globalIntent($request, $mode) : $this->usaIntent($request, $mode);
 
         if (isset($intent['error'])) {
             return $this->fail($intent['error']);
@@ -338,11 +377,11 @@ class NumberController extends Controller
         // ── 3. Buy it ────────────────────────────────────────────────
         $response = $this->call($mode, 'post', '/purchase', $intent['payload']);
 
-        if (! $response['ok'] && $mode === 'global' && $this->quoteWentStale($response)) {
-            $replacement = $this->requote($intent, $cost);
+        if (! $response['ok'] && $this->isWorld($mode) && $this->quoteWentStale($response)) {
+            $replacement = $this->requote($intent, $cost, $mode);
 
             if ($replacement) {
-                $response = $this->call('global', 'post', '/purchase', $replacement['payload']);
+                $response = $this->call($mode, 'post', '/purchase', $replacement['payload']);
 
                 if ($response['ok']) {
                     $cost = $replacement['cost'];
@@ -365,9 +404,9 @@ class NumberController extends Controller
         }
 
         // This server says what it really charged us.
-        if ($mode === 'usa2' && isset($response['data']['cost'])) {
+        if (in_array($mode, ['usa2', 'global2'], true) && isset($response['data']['cost'])) {
             if ($response['data']['cost'] > $cost + 0.0001) {
-                Log::warning('Numbers server 2 charged more than its list price', ['listed' => $cost, 'charged' => $response['data']['cost']]);
+                Log::warning('A numbers server charged more than its list price', ['server' => $mode, 'listed' => $cost, 'charged' => $response['data']['cost']]);
             }
             $cost = (float) $response['data']['cost'];
         }
@@ -399,11 +438,11 @@ class NumberController extends Controller
     }
 
     /** A live tier that costs no more than the original quote, or null. */
-    private function requote(array $intent, float $ceiling): ?array
+    private function requote(array $intent, float $ceiling, string $mode = 'global'): ?array
     {
         $payload = $intent['payload'];
 
-        $prices = $this->call('global', 'post', '/prices', [
+        $prices = $this->call($mode, 'post', '/prices', [
             'country' => $payload['country'],
             'service' => $payload['service'],
         ]);
@@ -465,7 +504,7 @@ class NumberController extends Controller
         ];
     }
 
-    private function globalIntent(Request $request): array
+    private function globalIntent(Request $request, string $mode = 'global'): array
     {
         $input = $request->validate([
             'quote'        => ['required', 'string', 'size:24'],
@@ -476,17 +515,18 @@ class NumberController extends Controller
         // has actually been issued.
         $quote = Cache::get($this->quoteKey($request, $input['quote']));
 
-        if (! $quote) {
+        // A price only works on the server that gave it.
+        if (! $quote || ($quote['mode'] ?? 'global') !== $mode) {
             return ['error' => $this->err('QUOTE_EXPIRED', 422)];
         }
 
         return [
             'cost'          => (float) $quote['price'],
-            'name'          => $input['service_name'] ?? null,
+            'name'          => $quote['name'] ?? $input['service_name'] ?? null,
             'code'          => $quote['service'],
             'token'         => $input['quote'],
-            'price_service' => $quote['service'],
-            'price_country' => (string) $quote['country'],
+            'price_service' => $quote['for'][0] ?? $quote['service'],
+            'price_country' => $quote['for'][1] ?? (string) $quote['country'],
             'payload'       => array_filter([
                 'country'      => $quote['country'],
                 'service'      => $quote['service'],
@@ -917,6 +957,20 @@ class NumberController extends Controller
      */
     private function call(string $gateway, string $method, string $path, array $payload = []): array
     {
+        if ($gateway === 'global2') {
+            $end = rawurldecode((string) preg_replace('~^/[a-z]+/?~', '', $path));
+
+            return match (strtok($path, '/')) {
+                'countries' => \App\Support\NumberWorld2::countries(),
+                'services'  => \App\Support\NumberWorld2::services((int) $end),
+                'prices'    => \App\Support\NumberWorld2::prices((int) $payload['country'], (string) $payload['service']),
+                'purchase'  => \App\Support\NumberWorld2::rent($payload),
+                'check'     => \App\Support\NumberWorld2::check($end),
+                'cancel'    => \App\Support\NumberWorld2::cancel($end),
+                default     => $this->err('PROVIDER_ERROR', 503),
+            };
+        }
+
         if ($gateway === 'usa2') {
             $id = rawurldecode((string) preg_replace('~^/(check|cancel)/~', '', $path));
 
@@ -1004,7 +1058,10 @@ class NumberController extends Controller
             return [];
         }
 
-        return collect($c['data']['countries'] ?? [])
+        // Hiding a country hides it on both worldwide servers.
+        $two = \App\Support\NumberWorld2::ready() ? ($this->countries(mode: 'global2')['data']['countries'] ?? []) : [];
+
+        return collect($c['data']['countries'] ?? [])->concat($two)
             ->pluck('name')->filter()->unique()->sort()->values()->all();
     }
 
@@ -1113,9 +1170,17 @@ class NumberController extends Controller
         return $response;
     }
 
-    private function countries(bool $fresh = false): array
+    /** The name of a server 2 country that is on sale, or null. */
+    private function world2Country(int $id): ?string
     {
-        $key  = 'numbers:global:countries';
+        $c = collect($this->countries(mode: 'global2')['data']['countries'] ?? [])->first(fn ($c) => (int) $c['id'] === $id);
+
+        return $c && ! \App\Support\NumberOverrides::countryBlocked($c['name']) ? $c['name'] : null;
+    }
+
+    private function countries(bool $fresh = false, string $mode = 'global'): array
+    {
+        $key  = "numbers:$mode:countries";
         $safe = $key . ':last';
 
         if ($fresh) {
@@ -1126,7 +1191,7 @@ class NumberController extends Controller
             return ['ok' => true, 'status' => 200, 'data' => $cached, 'message' => null, 'code' => null];
         }
 
-        $response = $this->call('global', 'get', '/countries');
+        $response = $this->call($mode, 'get', '/countries');
 
         if ($response['ok']) {
             Cache::put($key, $response['data'], config('services.numbers.cache.countries'));
@@ -1177,7 +1242,7 @@ class NumberController extends Controller
         return $own === null || $own === '' ? $this->setting('numbers.markup.' . $part) : $own;
     }
 
-    /** Upstream cost (USD) → retail price in the display currency. $server: usa, usa2 or global. */
+    /** Upstream cost (USD) → retail price in the display currency. $server: usa, usa2, global or global2. */
     private function sell(float $cost, ?string $service = null, ?string $country = null, string $server = 'usa'): float
     {
         $local = $cost * (float) $this->setting('numbers.currency.usd_rate');
@@ -1292,7 +1357,7 @@ class NumberController extends Controller
             ->map(fn ($c) => [
                 'id'   => $c['id'],
                 'name' => $c['name'],
-                'iso'  => self::ISO[$c['name']] ?? null,
+                'iso'  => $c['iso'] ?? self::ISO[$c['name']] ?? null,
             ])
             ->sortBy('name')
             ->values();
@@ -1353,6 +1418,7 @@ class NumberController extends Controller
                                                'seconds' => $this->secondsRemaining($response)
                                                    ?? config('services.numbers.cancel_lock'),
                                            ]),
+            'NOT_YET'                   => __('This number cannot be cancelled yet. Please try again in a minute.'),
             'CONCURRENT_ERROR'          => __('Two orders collided — nothing was charged. Try again.'),
             'IN_PROGRESS'               => __('A cancellation is already running. Please wait.'),
             'PURCHASE_IN_PROGRESS'      => __('A purchase is already being processed. Please wait a moment.'),

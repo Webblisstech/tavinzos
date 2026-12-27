@@ -47,6 +47,8 @@ class AdminSettingsController extends Controller
         'numbers.usa2.markup_value' => ['float',  'Pricing', 'USA Server 2 profit', 'e.g. 35 for 35 percent, or 500 for ₦500 on each number. Change this too when you change the type.', 'number'],
         'numbers.global.markup_mode'  => ['string', 'Pricing', 'All countries profit type', 'percent: added to the cost. flat: the same naira amount on each number.', 'select:percent,flat'],
         'numbers.global.markup_value' => ['float',  'Pricing', 'All countries profit', 'e.g. 35 for 35 percent, or 500 for ₦500 on each number. Change this too when you change the type.', 'number'],
+        'numbers.global2.markup_mode'  => ['string', 'Pricing', 'All countries 2 profit type', 'percent: added to the cost. flat: the same naira amount on each number.', 'select:percent,flat'],
+        'numbers.global2.markup_value' => ['float',  'Pricing', 'All countries 2 profit', 'e.g. 35 for 35 percent, or 500 for ₦500 on each number. Change this too when you change the type.', 'number'],
 
         // ── Wallet ────────────────────────────────────────────────────
         'wallet.min_topup'           => ['float',  'Wallet', 'Minimum top-up', 'Smallest amount a customer can add.', 'number'],
@@ -60,6 +62,9 @@ class AdminSettingsController extends Controller
         'numbers.usa2.enabled'       => ['bool',   'Numbers', 'USA Server 2', 'It shows to customers when this is on, the address and key are saved, and numbers-server2.sql has been run.', 'toggle'],
         'numbers.usa2.api_base'      => ['string', 'Numbers', 'USA Server 2 address', 'The API address from your supplier. Must start with https://', 'text'],
         'numbers.usa2.api_key'       => ['secret', 'Numbers', 'USA Server 2 key', 'The API key from your supplier. Never shown to customers.', 'secret'],
+        'numbers.global2.enabled'    => ['bool',   'Numbers', 'All countries 2', 'It shows to customers when this is on, the address and key are saved, and numbers-server2.sql has been run.', 'toggle'],
+        'numbers.global2.api_base'   => ['string', 'Numbers', 'All countries 2 address', 'The API address from your supplier. Must start with https://', 'text'],
+        'numbers.global2.api_key'    => ['secret', 'Numbers', 'All countries 2 key', 'The API key from your supplier. Never shown to customers.', 'secret'],
         'numbers.global.enabled'     => ['bool',   'Numbers', 'All countries', 'Show the All countries server to customers.', 'toggle'],
 
         // ── Payments ──────────────────────────────────────────────────
@@ -295,7 +300,7 @@ class AdminSettingsController extends Controller
 
         // A server's profit type and amount belong together. Saving one keeps the other as the page
         // showed it, so a later change of the general profit can never turn ₦500 into 500 percent.
-        foreach (['usa', 'usa2', 'global'] as $server) {
+        foreach (['usa', 'usa2', 'global', 'global2'] as $server) {
             $pair = ["numbers.$server.markup_mode", "numbers.$server.markup_value"];
             if (array_intersect($pair, array_keys($change))) {
                 foreach ($pair as $key) {
@@ -335,7 +340,7 @@ class AdminSettingsController extends Controller
 
         // The whole site reads settings through a 5-minute cache: clear it so the change is live now.
         // A new key or address for a shop should be tried at once too.
-        foreach (['settings', 'telegram:services', 'telegram:down', 'grow:services', 'grow:currency', 'grow:down', 'grow:igdown', 'play:down', 'proxies:down', 'proxies:cats', 'numbers:usa2:catalogue', 'numbers:usa2:catalogue:last', 'numbers:usa2:table'] as $name) {
+        foreach (['settings', 'telegram:services', 'telegram:down', 'grow:services', 'grow:currency', 'grow:down', 'grow:igdown', 'play:down', 'proxies:down', 'proxies:cats', 'numbers:usa2:catalogue', 'numbers:usa2:catalogue:last', 'numbers:usa2:table', 'numbers:global2:table', 'numbers:global2:countries', 'numbers:global2:countries:last'] as $name) {
             Cache::forget($name);
         }
 
@@ -409,7 +414,7 @@ class AdminSettingsController extends Controller
     private function liveValue(string $key): ?string
     {
         // A server without its own profit shows the general one, because that is what it uses.
-        if (preg_match('/^numbers\.(?:usa|usa2|global)\.markup_(mode|value)$/', $key, $m)) {
+        if (preg_match('/^numbers\.(?:usa|usa2|global|global2)\.markup_(mode|value)$/', $key, $m)) {
             $general = DB::table('settings')->where('key', 'numbers.markup.' . $m[1])->value('value');
 
             return (string) ($general ?? '') !== '' ? (string) $general : (string) config('services.numbers.markup.' . $m[1]);
@@ -426,6 +431,7 @@ class AdminSettingsController extends Controller
             'payment.swiftkash_name'  => 'SwiftKash',
             'gateway.swiftkash_api_base' => SwiftKash::BASE,
             'numbers.usa2.enabled'    => '1',
+            'numbers.global2.enabled' => '1',
             'playground.enabled'      => PlayApi::enabled() ? '1' : '0',
             'playground.markup_mode'  => PlayShop::markupMode(),
             'playground.markup_value' => (string) PlayShop::markupValue(),
