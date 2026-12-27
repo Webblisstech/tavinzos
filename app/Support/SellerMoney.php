@@ -155,6 +155,33 @@ final class SellerMoney
         return $sales->where('referral_done', 0)->values();
     }
 
+    /**
+     * What a buyer needs to know about their orders from sellers, by order reference:
+     * who sold it, the chat, how long they can report it, and what happened to it.
+     */
+    public static function forBuyer(int $userId, ?string $reference = null): array
+    {
+        return DB::table('seller_earnings')->join('log_orders', 'log_orders.id', '=', 'seller_earnings.log_order_id')
+            ->join('sellers', 'sellers.id', '=', 'seller_earnings.seller_id')->leftJoin('seller_reports', 'seller_reports.log_order_id', '=', 'log_orders.id')
+            ->where('log_orders.user_id', $userId)->when($reference, fn ($q) => $q->where('log_orders.reference', $reference))
+            ->orderByDesc('log_orders.id')->limit(500)
+            ->get(['log_orders.id', 'log_orders.reference', 'sellers.shop_name', 'seller_earnings.gross', 'seller_earnings.status', 'seller_earnings.release_at', 'seller_reports.status as report', 'seller_reports.note'])
+            ->mapWithKeys(function ($s) {
+                $until = \Illuminate\Support\Carbon::parse($s->release_at);
+                $open  = $s->status === 'held' && ! $s->report && $until->isFuture();
+
+                return [$s->reference => [
+                    'shop'   => $s->shop_name,
+                    'state'  => $s->status === 'refunded' ? 'refunded' : ($s->report === 'open' ? 'checking' : ($s->report ? 'closed' : 'ok')),
+                    'amount' => self::format((float) $s->gross),
+                    'answer' => $s->note,
+                    'until'  => $open ? $until->format('j M, H:i') : null,
+                    'chat'   => route('chats.order', $s->id),
+                    'report' => $open ? route('seller.reports', ['order' => $s->id]) : null,
+                ]];
+            })->all();
+    }
+
     public static function format(float $amount): string
     {
         $set = Cache::get('settings') ?: [];

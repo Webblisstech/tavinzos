@@ -20,7 +20,7 @@
                             <span class="sv-tag {{ ['refunded' => 'is-ok', 'closed' => ''][$o->report] ?? 'is-wait' }}">{{ ['refunded' => __('Money returned'), 'closed' => __('Closed, no refund')][$o->report] ?? __('We are checking') }}</span>
                         @else
                             <small style="color:var(--muted)">{{ __('until') }} {{ \Illuminate\Support\Carbon::parse($o->release_at)->format('j M, H:i') }}</small>
-                            <details style="flex:1 0 100%"><summary>{{ __('Something is wrong') }}</summary>
+                            <details style="flex:1 0 100%" @if ((string) request()->query('order') === (string) $o->id) open @endif><summary>{{ __('Something is wrong') }}</summary>
                                 <form method="POST" action="{{ route('seller.report', $o->id) }}" class="sv-form" style="margin-top:12px">
                                     @csrf
                                     <label class="sv-f w"><span>{{ __('What happened?') }}</span><select name="reason" required>@foreach ($reasons as $k => $r)<option value="{{ $k }}">{{ __($r) }}</option>@endforeach</select></label>
