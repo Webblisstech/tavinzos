@@ -39,6 +39,8 @@
 .ca-h{display:flex;align-items:flex-end;justify-content:space-between;gap:16px}
 .ca-h h2{margin:0;font-size:26px;font-weight:800;letter-spacing:-.04em;line-height:1.2;color:var(--ad-i)}
 .ca-h p{margin:3px 0 0;font-size:13.5px;color:var(--ad-m)}
+/* keeps the hidden screen-reader text inside the scrolling area, so the whole page never scrolls */
+.ca{position:relative}
 .ca,.ca-sheet,.ca-ask,.ca-save{color:var(--ad-i);font-size:13.5px;line-height:1.5}
 :is(.ca,.ca-h,.ca-sheet,.ca-ask) *{box-sizing:border-box}
 :is(.ca,.ca-sheet,.ca-ask) :is(p,h3,ol,form){margin:0}.ca ol{padding:0;list-style:none}
