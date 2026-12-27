@@ -77,7 +77,7 @@ class AdminSettingsController extends Controller
         'gateway.paymentpoint_secret'=> ['secret', 'Gateways', 'PaymentPoint webhook secret', 'For verifying webhook signatures.', 'secret'],
 
         // ── Numbers API ───────────────────────────────────────────────
-        'gateway.numbers_key'        => ['secret', 'Gateways', 'Numbers API key', 'Your DaisySim / numbers provider key.', 'secret'],
+        'gateway.numbers_key'        => ['secret', 'Gateways', 'Numbers API key', 'The key from your numbers provider. Never shown to customers.', 'secret'],
         'gateway.numbers_usa_base'   => ['string', 'Gateways', 'Numbers USA base URL', 'USA pool endpoint.', 'text'],
         'gateway.numbers_global_base'=> ['string', 'Gateways', 'Numbers global base URL', 'All-countries endpoint.', 'text'],
         'gateway.shopvia_key'        => ['secret', 'Gateways', 'Accounts API key', 'External account-store provider key.', 'secret'],
@@ -209,74 +209,103 @@ class AdminSettingsController extends Controller
 
     public function update(Request $request)
     {
-        $now = now();
+        $now    = DB::table('settings')->pluck('value', 'key');
+        $change = [];   // key => the new text to store
+        $wrong  = [];   // field => message
 
         foreach (self::SCHEMA as $key => [$type, $group, $label, $hint, $input]) {
-            // Toggles submit "1" only when checked, so an absent key means off.
-            $raw = $type === 'bool'
-                ? ($request->boolean($this->field($key)) ? '1' : '0')
-                : $request->input($this->field($key));
+            $field = $this->field($key);
 
-            // A blank secret means "keep the current value" — don't overwrite.
-            if ($type === 'secret' && ($raw === null || trim((string) $raw) === '')) {
+            // The page sends only what was changed. Anything else is left alone.
+            // A switch that was changed always sends a 0 or a 1.
+            if (! $request->exists($field)) {
                 continue;
             }
 
-            // An emptied text box arrives as null: save it as empty.
-            if ($input === 'textarea' && $raw === null && $request->exists($this->field($key))) {
-                $raw = '';
-            }
+            $raw = $request->input($field);
+            $raw = is_scalar($raw) ? trim((string) $raw) : '';
 
-            // Skip untouched non-bool fields that came back null (not rendered).
-            if ($type !== 'bool' && $raw === null) {
+            if ($type === 'secret') {
+                // A blank key means "keep the one that is saved".
+                if ($raw !== '') {
+                    $change[$key] = $raw;
+                }
                 continue;
             }
 
-            // Secrets are stored as plain strings.
-            $storeType = $type === 'secret' ? 'string' : $type;
-
-            $exists = DB::table('settings')->where('key', $key)->exists();
-
-            if ($exists) {
-                DB::table('settings')->where('key', $key)->update([
-                    'value'      => (string) $raw,
-                    'type'       => $storeType,
-                    'group'      => $group,
-                    'label'      => $label,
-                    'hint'       => $hint,
-                    'updated_at' => $now,
-                ]);
-            } else {
-                DB::table('settings')->insert([
-                    'key'        => $key,
-                    'value'      => (string) $raw,
-                    'type'       => $storeType,
-                    'group'      => $group,
-                    'label'      => $label,
-                    'hint'       => $hint,
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                ]);
+            if ($type === 'bool') {
+                $change[$key] = filter_var($raw, FILTER_VALIDATE_BOOL) ? '1' : '0';
+                continue;
             }
+
+            if ($type === 'int' || $type === 'float') {
+                $number = str_replace([',', ' '], '', $raw);
+                if (! preg_match($type === 'int' ? '/^\d{1,9}$/' : '/^(\d{1,12}(\.\d{1,8})?|\.\d{1,8})$/', $number) || ($key === 'numbers.currency.decimals' && (int) $number > 4)) {
+                    $wrong[$field] = $key === 'numbers.currency.decimals' ? __('Type a number from 0 to 4.') : ($type === 'int' ? __('Type a whole number, 0 or more.') : __('Type a number, 0 or more.'));
+                    continue;
+                }
+                $change[$key] = $number;
+                continue;
+            }
+
+            // A list or colour that was never chosen stays that way.
+            if ($raw === '' && ($input === 'color' || str_starts_with($input, 'select:'))) {
+                continue;
+            }
+
+            if (str_starts_with($input, 'select:') && $raw !== (string) ($now[$key] ?? '') && ! in_array($raw, explode(',', substr($input, 7)), true)) {
+                $wrong[$field] = __('Choose one from the list.');
+                continue;
+            }
+
+            if ($input === 'color' && ! preg_match('/^#[0-9a-fA-F]{6}$/', $raw)) {
+                $wrong[$field] = __('Type a colour like #D24417.');
+                continue;
+            }
+
+            if (str_ends_with($key, 'api_base') && $raw !== '' && ! preg_match('~^https://[^\s/]+~i', $raw)) {
+                $wrong[$field] = __('The address must start with https://');
+                continue;
+            }
+
+            $change[$key] = $raw;
         }
 
-        // The whole app reads settings through a 5-minute cache — clear it so
-        // the change is live immediately, not up to 5 minutes later.
-        Cache::forget('settings');
+        // One wrong box: save nothing, so the site never runs on half of a change.
+        if ($wrong !== []) {
+            $secrets = array_map(fn ($k) => $this->field($k), array_keys(array_filter(self::SCHEMA, fn ($s) => $s[0] === 'secret')));
 
-        // A new Telegram key or URL should be tried at once.
-        Cache::forget('telegram:services');
-        Cache::forget('telegram:down');
-        Cache::forget('grow:services');
-        Cache::forget('grow:currency');
-        Cache::forget('grow:down');
-        Cache::forget('grow:igdown');
-        Cache::forget('play:down');
+            return back()->withErrors($wrong)->withInput($request->except([...$secrets, '_token', '_method']));
+        }
+
+        DB::transaction(function () use ($change) {
+            $saved = DB::table('settings')->whereIn('key', array_keys($change))->get(['key', 'value', 'type'])->keyBy('key');
+            $now   = now();
+
+            foreach ($change as $key => $value) {
+                [$type, $group, $label, $hint] = self::SCHEMA[$key];
+                $type = $type === 'secret' ? 'string' : $type;   // keys are stored as plain text
+                $old  = $saved[$key] ?? null;
+
+                if ($old && (string) $old->value === $value && $old->type === $type) {
+                    continue;
+                }
+
+                $row = ['value' => $value, 'type' => $type, 'group' => $group, 'label' => $label, 'hint' => $hint, 'updated_at' => $now];
+                $old ? DB::table('settings')->where('key', $key)->update($row)
+                     : DB::table('settings')->insert($row + ['key' => $key, 'created_at' => $now]);
+            }
+        });
+
+        // The whole site reads settings through a 5-minute cache: clear it so the change is live now.
+        // A new key or address for a shop should be tried at once too.
+        foreach (['settings', 'telegram:services', 'telegram:down', 'grow:services', 'grow:currency', 'grow:down', 'grow:igdown', 'play:down', 'proxies:down', 'proxies:cats'] as $name) {
+            Cache::forget($name);
+        }
 
         return back()->with('status', __('Settings saved.'));
     }
 
-    /** Dots aren't valid in HTML name attributes cleanly; use underscores. */
     /**
      * Reveal a single secret's stored value on demand (admin-only). Keeps
      * secrets out of the page HTML by default while letting an admin view one
@@ -360,6 +389,7 @@ class AdminSettingsController extends Controller
         };
     }
 
+    /** Dots do not work in form names, so they become underscores. */
     private function field(string $key): string
     {
         return str_replace('.', '__', $key);
