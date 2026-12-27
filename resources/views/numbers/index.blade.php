@@ -29,6 +29,7 @@
                     'ref' => $v->reference, 'service' => $v->service ?: __('Number'), 'country' => $v->country, 'number' => $v->phone_number, 'code' => $v->code,
                     'paid' => config('services.numbers.currency.symbol', '₦') . number_format($price, floor($price) == $price ? 0 : 2),
                     'tone' => $tone, 'label' => $label, 'owed' => $tone === 'cancelled' && $label === __('Cancelled'),
+                    'again' => ($v->gateway ?? '') === 'global2' && $tone === 'completed' && $v->code && $when->getTimestamp() > time() - 432000,
                     'day' => $when->isToday() ? __('Today') : ($when->isYesterday() ? __('Yesterday') : $when->format('j M Y')), 'time' => $when->format('g:i A'),
                 ];
             })->all();
@@ -139,6 +140,7 @@
     .nm-cancel.is-claim { border-color:var(--blue); background:var(--blue); color:#fff; }
     .nm-onote { margin-top:6px !important; text-align:center; font-size:11.5px; line-height:1.45; color:var(--muted); }
     .nm-onote:empty { display:none; }
+    .nm h2, .nms h2, .nmd h2 { color:var(--ink) !important; }
     .nm-now { display:grid; gap:3px; margin-top:9px; padding:10px 13px; border-radius:15px; background:var(--peach); color:var(--brown); font-size:12px; line-height:1.5; }
     .nm-now b { font-size:12.5px; font-weight:800; }
     .nm-more { display:flex; align-items:center; justify-content:center; height:42px; border:1px solid var(--line); border-radius:21px; font-size:12.5px; font-weight:700; color:var(--accent); }
@@ -374,12 +376,24 @@
     <div class="nm-code" id="ru-codebox" role="status" hidden><p>{{ __('Your code') }}</p><div class="nm-line" id="ru-codeline" style="margin:4px 0 0;padding:0;background:transparent"><span class="nm-mono" id="ru-code"></span></div></div>
     <ol>
         <li><span><b>{{ __('Use it straight away.') }}</b> {{ __('It works for a short time only. Do not keep it for later.') }}</span></li>
-        <li><span><b>{{ __('Type the code as soon as it shows.') }}</b> {{ __('This number gets one code. It will not get another.') }}</span></li>
+        <li><span><b>{{ __('Type the code as soon as it shows.') }}</b> {{ $server['mode'] === 'global2' ? __('A second code may not come.') : __('This number gets one code. It will not get another.') }}</span></li>
         <li><span><b>{{ __('Set your own PIN and email in the app.') }}</b> {{ __('Do it right after you log in, so you can get back in without this number.') }}</span></li>
-        <li><span><b>{{ __('Do not log out.') }}</b> {{ __('The app may ask for a new code, and this number cannot get it.') }}</span></li>
+        <li><span><b>{{ __('Do not log out.') }}</b> {{ $server['mode'] === 'global2' ? __('The app may ask for a new code, and this number may not get it.') : __('The app may ask for a new code, and this number cannot get it.') }}</span></li>
         <li><span><b>{{ __('Do not use it for your bank or main account.') }}</b> {{ __('The number is not yours to keep.') }}</span></li>
     </ol>
     <button type="button" class="nm-go" id="ru-ok">{{ __('I understand') }}</button>
+</dialog>
+
+<dialog class="nmd" id="again" aria-labelledby="ag-title">
+    <div class="nmd-ico">{!! $line('<path d="M20 11.500A8 8 0 1 0 18 17"/><path d="M20.500 5.500v6h-6"/>', 26) !!}</div>
+    <h2 id="ag-title">{{ __('Get another code?') }}</h2>
+    <p>{{ __('First ask for a new code in the app. Then we wait for it on the same number.') }}</p>
+    <dl>
+        <div><dt>{{ __('Number') }}</dt><dd class="nm-num" id="ag-num"></dd></div>
+        <div><dt>{{ __('Total') }}</dt><dd class="nm-num" id="ag-price"></dd></div>
+    </dl>
+    <button type="button" class="nm-go" id="ag-ok"></button>
+    <button type="button" class="nmd-back" id="ag-x">{{ __('Go back') }}</button>
 </dialog>
 
 <div id="toast" class="nm-toast" role="status" aria-live="polite" hidden></div>
@@ -395,7 +409,7 @@
         'zero' => config('services.numbers.currency.symbol', '₦') . '0',
         'routes' => [
             'globalServices' => url('/numbers/services'), 'globalPrices' => route('numbers.prices'),
-            'purchase' => route('numbers.store'), 'order' => url('/numbers/order'),
+            'purchase' => route('numbers.store'), 'order' => url('/numbers/order'), 'again' => Route::has('numbers.resend'),
         ],
     ];
 @endphp
@@ -784,13 +798,16 @@
 
         const cancel = el('button', 'nm-cancel');
         cancel.type = 'button';
-        cancel.addEventListener('click', () => cancelOrder(d.ref));
+        cancel.addEventListener('click', () => (canAsk(d) ? askAgain(d, cancel) : cancelOrder(d.ref)));
 
         const note = el('p', 'nm-onote');
 
         card.append(head, numBox, codeBox, now, meta, cancel, note);
         return { card, fslot, title, status, num, codeBox, code, now, nowHead, nowText, paid, cancel, note };
     }
+
+    /* Only All countries 2 can ask the same number for one more code */
+    const canAsk = (d) => cfg.routes.again && d.mode === 'global2' && d.status === 'Completed' && !!d.code;
 
     function paint(entry) {
         const d = entry.data, nd = entry.nodes;
@@ -817,7 +834,7 @@
         nd.now.hidden = d.status !== 'Waiting' && !fresh;
         nd.nowHead.textContent = fresh ? 'Type the code and log in now' : 'Log in now, do not wait';
         nd.nowText.textContent = fresh
-            ? 'Then set your own PIN and email in the app, and do not log out. This number will not get another code.'
+            ? 'Then set your own PIN and email in the app, and do not log out. ' + (canAsk(d) ? 'A second code may not come.' : 'This number will not get another code.')
             : 'Type this number in ' + (d.service || 'the app') + ' and ask for the code. It works for a short time only.';
         if (rulesFor === d.ref) paintRules(d);
 
@@ -833,8 +850,9 @@
         }
 
         if (d.status === 'Completed') {
-            nd.cancel.disabled = true;
-            nd.cancel.textContent = 'Code received';
+            const waits = Array.from(orders.values()).some((o) => o.data.status === 'Waiting' && o.data.number === d.number);
+            nd.cancel.disabled = !canAsk(d) || waits || entry.asking;
+            nd.cancel.textContent = entry.asking ? 'Checking…' : canAsk(d) && !waits ? 'Get another code' : 'Code received';
             nd.note.textContent = '';
         } else if (d.status === 'Cancelled') {
             if (d.refunded) {
@@ -854,6 +872,33 @@
             nd.note.textContent = left > 0 ? '' : 'No code yet? Cancel for a full refund.';
         }
     }
+
+    /* One more code on the same number: first the price, then a clear yes */
+    let agreed = null;
+    async function askAgain(d, button) {
+        const entry = orders.get(d.ref); if ((entry && entry.asking) || button.disabled) return;
+        const text = button.textContent, lock = (on) => { if (entry) { entry.asking = on; paint(entry); } else { button.disabled = on; button.textContent = on ? 'Checking…' : text; } };
+        const go = async (expect) => {
+            lock(true); let res = null;
+            try { res = await api(cfg.routes.order + '/' + encodeURIComponent(d.ref) + '/resend', { method: 'POST', body: JSON.stringify(expect === undefined ? {} : { expect }) }); } catch (e) { console.error('resend', e); }
+            lock(false);
+            if (!res || !res.ok) { toast(res ? res.body.message || 'Could not ask for a new code' : 'No answer. Reload and check My numbers before you try again.', 'error'); return null; }
+            return res.body.data;
+        };
+        const offer = await go(); if (!offer || !offer.ask) return;
+        $('ag-num').textContent = d.number || '—';
+        $('ag-price').textContent = offer.free ? 'Free' : offer.price.formatted;
+        $('ag-ok').textContent = offer.free ? 'Wait for a new code' : 'Pay ' + offer.price.formatted;
+        agreed = async () => {
+            const o = await go(offer.price.amount); if (!o || !o.ref) return;
+            upsert(o); setBalance(o.balance); orders.forEach(paint); toast('Waiting for the new code');
+            $('my-numbers').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        };
+        $('again').showModal();
+    }
+    $('ag-ok').addEventListener('click', () => { const act = agreed; agreed = null; $('again').close(); if (act) act(); });
+    $('ag-x').addEventListener('click', () => $('again').close());
+    $('again').addEventListener('click', (e) => { if (e.target === $('again')) $('again').close(); });
 
     /* The rules open once, right after a number is bought. If the code comes while they are open, it shows there too. */
     function paintRules(d) {
@@ -915,6 +960,7 @@
             }
             if (h.number) { const row = el('div', 'nm-line'); row.append(el('span', 'nm-mono', h.number), copyButton(() => h.number, 'Copy number')); box.append(row); }
             const meta = el('div', 'nm-meta'); meta.append(el('span', null, h.ref), el('span', null, h.day + ', ' + h.time)); box.append(meta);
+            if (h.again && cfg.routes.again) { const b = el('button', 'nm-cancel', 'Get another code'); b.type = 'button'; b.addEventListener('click', () => askAgain(h, b)); box.append(b); }
             // Something is still to be done for this one: the Orders page has the button.
             const url = $('orders-more').getAttribute('href');
             if ((h.owed || h.tone === 'waiting') && url !== '#') { const a = el('a', 'nm-more', h.owed ? 'Check refund in Orders' : 'Open in Orders'); a.href = url; box.append(a); }

@@ -632,6 +632,10 @@ class NumberController extends Controller
         $data   = $response['data'] ?? [];
         $status = $data['status'] ?? 'Waiting';
 
+        if ($order->gateway === 'global2' && $this->oldCode($order, $data['code'] ?? null)) {
+            [$status, $data['code']] = ['Waiting', null];
+        }
+
         $this->syncStatus($order, $status, $data['code'] ?? null);
 
         return $this->ok([
@@ -643,6 +647,109 @@ class NumberController extends Controller
             'refunded'         => false,
             'refund_claimable' => $status === 'Cancelled' && empty($data['code']) && ! $order->code,
         ]);
+    }
+
+    /**
+     * One more code on a number that already got one. The first call only tells the
+     * price. The second one, with that price in "expect", asks for the code. It becomes
+     * an order of its own, so the first code stays in the history and the usual
+     * waiting, cancel and refund rules work for the new one.
+     */
+    public function resend(string $ref, Request $request): JsonResponse
+    {
+        $order  = $this->resolveRef($request, $ref);
+        $userId = $request->user()->id;
+
+        if ($order->gateway !== 'global2' || $order->status !== 'completed' || ! $order->code || $order->refunded_at) {
+            return $this->fail(['code' => 'NO_RESEND', 'status' => 422]);
+        }
+
+        // The same lock as buying: a double tap can never ask or pay twice.
+        $lock = Cache::lock('numbers:buy:' . $userId, self::PURCHASE_LOCK_SECONDS);
+        if (! $lock->get()) {
+            return $this->fail(['code' => 'PURCHASE_IN_PROGRESS', 'status' => 429]);
+        }
+
+        try {
+            return $this->doResend($order, $userId, $request);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    private function doResend(object $order, int $userId, Request $request): JsonResponse
+    {
+        $open = DB::table('verifications')->where('user_id', $userId)->where('gateway', $order->gateway)
+            ->where('phone_number', $order->phone_number)->where('status', 'waiting')->exists();
+        if ($open) {
+            return $this->fail(['code' => 'ALREADY_ASKED', 'status' => 422]);
+        }
+
+        $ceiling = (int) $this->setting('numbers.max_active_per_user', 10);
+        if ($ceiling > 0 && $this->activeCount($userId) >= $ceiling) {
+            return $this->fail(['code' => 'TOO_MANY', 'status' => 422]);
+        }
+
+        $can = \App\Support\NumberWorld2::canResend((string) $order->activation_id);
+        if (! $can['ok']) {
+            return $this->fail($can);
+        }
+
+        $cost  = $can['data']['cost'];
+        $price = $cost > 0 ? $this->sell($cost, $order->service, $order->country, $order->gateway) : 0.0;
+
+        if (! is_numeric($request->input('expect'))) {
+            return $this->ok(['ask' => true, 'free' => $price <= 0, 'price' => $this->moneyRaw($price)]);
+        }
+        if ($price > (float) $request->input('expect') + 0.01) {
+            return $this->fail(['code' => 'PRICE_CHANGED', 'status' => 422, 'price' => $this->format($price)]);
+        }
+
+        $hold    = 'HOLD' . strtoupper(Str::random(10));
+        $balance = $this->balance($request);
+
+        if ($price > 0) {
+            try {
+                $balance = $this->debit($userId, $price, $hold, $order->service);
+            } catch (InsufficientFunds $e) {
+                return response()->json([
+                    'success' => false, 'code' => 'INSUFFICIENT_FUNDS',
+                    'message' => __('This costs :price and your balance is :have.', ['price' => $this->format($price), 'have' => $this->format($e->balance)]),
+                ], 422);
+            }
+        }
+
+        $response = \App\Support\NumberWorld2::resend((string) $order->activation_id);
+
+        if (! $response['ok']) {
+            if ($price > 0) {
+                $this->reverseHold($userId, $price, $hold);
+            }
+
+            return $this->fail($response);
+        }
+
+        $real = $response['data']['cost'] ?? $cost;
+        if ($real > $cost + 0.0001) {
+            Log::warning('A new code cost more than the supplier said', ['ref' => $order->reference, 'said' => $cost, 'charged' => $real]);
+        }
+
+        $ref = $this->record($userId, $order->gateway, [
+            'activation_id' => $response['data']['activation_id'], 'phone_number' => $order->phone_number, 'country' => $order->country,
+        ], $real, $price, ['name' => $order->service, 'code' => $order->service_code], $hold);
+
+        if ($price > 0) {
+            \App\Support\Referral::recordSpend($userId, $price);
+        }
+
+        return $this->ok($this->presentOrder(DB::table('verifications')->where('reference', $ref)->first()) + ['balance' => $this->moneyRaw($balance)], 201);
+    }
+
+    /** If the supplier kept the same order for a new code, the code we already have is not the new one. */
+    private function oldCode(object $order, ?string $code): bool
+    {
+        return $code && DB::table('verifications')->where('gateway', $order->gateway)->where('activation_id', $order->activation_id)
+            ->where('id', '<', $order->id)->where('code', $code)->exists();
     }
 
     /** Mirrors the upstream status onto our row. Never touches refunded_at. */
@@ -728,6 +835,9 @@ class NumberController extends Controller
         // Code landed in the race window — customer keeps it, charge stands.
         if (($response['code'] ?? null) === 'CODE_RECEIVED') {
             $code = $response['data']['code'] ?? null;
+            if ($order->gateway === 'global2' && $this->oldCode($order, $code)) {
+                return $this->fail(['code' => 'NOT_YET', 'status' => 422]);
+            }
             $this->syncStatus($order, 'Completed', $code);
 
             return $this->codeReceived($ref, $code);
@@ -854,6 +964,11 @@ class NumberController extends Controller
 
                 if ($claimed !== 1) {
                     return null;
+                }
+
+                // A free new code has nothing to give back.
+                if ($refund <= 0) {
+                    return (float) DB::table('users')->where('id', $order->user_id)->value('wallet_balance');
                 }
 
                 return $this->walletMove(
@@ -1418,6 +1533,9 @@ class NumberController extends Controller
                                                'seconds' => $this->secondsRemaining($response)
                                                    ?? config('services.numbers.cancel_lock'),
                                            ]),
+            'NO_RESEND'                 => __('This number cannot get another code now. Please buy a new one.'),
+            'ALREADY_ASKED'             => __('This number is already waiting for a new code.'),
+            'TOO_MANY'                  => __('You have too many numbers waiting. Use or cancel one first.'),
             'NOT_YET'                   => __('This number cannot be cancelled yet. Please try again in a minute.'),
             'CONCURRENT_ERROR'          => __('Two orders collided — nothing was charged. Try again.'),
             'IN_PROGRESS'               => __('A cancellation is already running. Please wait.'),

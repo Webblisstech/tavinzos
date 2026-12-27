@@ -74,7 +74,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/services/{country}', [NumberController::class, 'globalServices'])
             ->whereNumber('country')
             ->name('services');
-
+Route::post('/order/{ref}/resend', [NumberController::class, 'resend'])->name('resend');
         Route::post('/prices', [NumberController::class, 'globalPrices'])
             ->name('prices');
 

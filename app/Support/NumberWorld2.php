@@ -283,6 +283,36 @@ class NumberWorld2
         return in_array($r['code'], ['RATE_LIMITED', 'UNAUTHENTICATED', 'TRANSPORT_ERROR'], true) ? $r : self::err('PROVIDER_ERROR', 503);
     }
 
+    /** Can this finished order get one more code, and what does that cost us? */
+    public static function canResend(string $id): array
+    {
+        $r = self::send('post', '/sms/check_resend', ['orderid' => $id]);
+
+        if ($r['ok'] && is_numeric($r['data']['resendCost'] ?? 0)) {
+            return self::good(['cost' => max(0.0, (float) ($r['data']['resendCost'] ?? 0))]);
+        }
+
+        return in_array($r['status'], [400, 404, 422], true) ? self::err('NO_RESEND', 422) : ($r['ok'] ? self::err('TRANSPORT_ERROR') : $r);
+    }
+
+    /** Asks for one more code on the same number. It is a new order for the supplier. Never repeated by itself. */
+    public static function resend(string $id): array
+    {
+        $r = self::send('post', '/sms/resend', ['orderid' => $id]);
+
+        if (! $r['ok']) {
+            return in_array($r['status'], [400, 404], true) ? self::err('NO_RESEND', 422) : $r;
+        }
+
+        Cache::forget('numbers:global2:open');
+        $new = is_scalar($r['data']['order_id'] ?? null) ? trim((string) $r['data']['order_id']) : '';
+
+        return self::good([
+            'activation_id' => $new !== '' ? $new : $id,
+            'cost'          => is_numeric($r['data']['charge'] ?? null) ? (float) $r['data']['charge'] : null,
+        ]);
+    }
+
     // ═════════════════════════ Inside ═════════════════════════
 
     private static function send(string $method, string $path, array $payload = [], ?string $once = null, int $timeout = 20): array
