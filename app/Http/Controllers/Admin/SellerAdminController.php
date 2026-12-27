@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\SellerChatController;
 use App\Http\Controllers\SellerController;
+use App\Support\ChatMedia;
 use App\Support\SellerMoney;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
@@ -165,6 +166,12 @@ class SellerAdminController extends Controller
 
         return view('admin.sellers.chat', ['chat' => $row, 'why' => SellerChatController::REPORTS,
             'messages' => DB::table('seller_messages')->where('chat_id', $chat)->orderByDesc('id')->limit(500)->get()->reverse()]);
+    }
+
+    /** A photo or voice note, for checking a chat. */
+    public function chatFile(int $chat, int $message)
+    {
+        return ChatMedia::send(DB::table('seller_messages')->where('chat_id', $chat)->where('id', $message)->value('file'));
     }
 
     public function chatAction(Request $request, int $chat)

@@ -18,6 +18,7 @@
 .sc-m{max-width:78%;padding:10px 14px;border-radius:16px;background:var(--ad-f);white-space:pre-wrap;overflow-wrap:anywhere}.sc-m small{display:block;color:var(--ad-m);font-size:12.5px;white-space:normal}
 .sc-m.is-seller{align-self:flex-end;background:var(--ad-peach);color:var(--ad-brown)}.sc-m.is-seller small{color:inherit}.sc-m:is(.is-admin,.is-system){align-self:center;background:var(--ad-okt)}
 .sc-m.is-blocked{border:1px dashed var(--ad-o);background:var(--ad-ot);color:var(--ad-od)}.sc-m.is-blocked small{color:inherit;font-weight:700}
+.sc-m img{display:block;max-width:min(100%,280px);max-height:320px;margin-top:6px;border-radius:12px}.sc-m audio{display:block;width:280px;max-width:100%;height:40px;margin-top:6px}
 .sc-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.sc-row form:first-child{display:flex;gap:8px;flex:1 1 320px}.sc .sc-row input[name=body]{flex:1;min-width:0;height:44px;padding:0 16px;border:1px solid transparent;border-radius:99px;background:var(--ad-f);color:var(--ad-i);font-size:16px;box-shadow:none}
 .sc button.is-go{border-color:transparent;background:#d24417;color:#fff}
 </style>
@@ -29,7 +30,7 @@
     @if ($chat->reported_at)<p class="sc-say">{{ $chat->reported_by === 'seller' ? __('Reported by the seller:') : __('Reported by the buyer:') }} {{ __($why[$chat->report_reason] ?? '') }}{{ $chat->report_note ? '. ' . $chat->report_note : '' }}</p>@endif
     <div class="sc-log" id="sc-log" tabindex="0">
         @foreach ($messages as $m)
-            <div class="sc-m is-{{ $m->sender }} {{ $m->status === 'blocked' ? 'is-blocked' : '' }}"><small>{{ ['seller' => $chat->shop_name, 'buyer' => __('Buyer'), 'admin' => __('Our team'), 'system' => __('Site')][$m->sender] }}, {{ \Illuminate\Support\Carbon::parse($m->created_at)->format('j M, H:i') }}{{ $m->status === 'blocked' ? '. ' . __('Stopped, not sent:') . ' ' . ($scWhy[$m->reason] ?? '') : '' }}</small>{{ $m->body }}</div>
+            <div class="sc-m is-{{ $m->sender }} {{ $m->status === 'blocked' ? 'is-blocked' : '' }}"><small>{{ ['seller' => $chat->shop_name, 'buyer' => __('Buyer'), 'admin' => __('Our team'), 'system' => __('Site')][$m->sender] }}, {{ \Illuminate\Support\Carbon::parse($m->created_at)->format('j M, H:i') }}{{ $m->status === 'blocked' ? '. ' . __('Stopped, not sent:') . ' ' . ($scWhy[$m->reason] ?? '') : '' }}</small>{{ $m->body }}@if ($m->file)<div style="white-space:normal">@php $scUrl = route('admin.sellers.chat.file', ['chat' => $chat->id, 'message' => $m->id]); @endphp @if ($m->type === 'photo')<a href="{{ $scUrl }}" target="_blank" rel="noopener"><img src="{{ $scUrl }}" alt="{{ __('Photo') }}" loading="lazy"></a>@else<audio controls preload="none" src="{{ $scUrl }}"></audio>@endif</div>@endif</div>
         @endforeach
     </div>
     <div class="sc-row">

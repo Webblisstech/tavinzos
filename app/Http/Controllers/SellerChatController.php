@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\ChatMedia;
 use App\Support\ContactGuard;
 use App\Support\SellerMoney;
 use Illuminate\Http\JsonResponse;
@@ -22,6 +23,8 @@ use Illuminate\Validation\Rule;
 class SellerChatController extends Controller
 {
     private const PAGE = 60;
+    private const FILES_PER_DAY = 100;     // from one person in one chat
+    private const VOICE_SECONDS = 120;
 
     public const REPORTS = [
         'outside' => 'Asked me to chat or pay somewhere else',
@@ -87,13 +90,13 @@ class SellerChatController extends Controller
         }
         $this->seen($row);
 
-        return response()->json(['messages' => $this->messages($row->id, after: (int) ($data['after'] ?? 0)), 'seen' => $this->otherSeen($row), 'open' => $row->status === 'open']);
+        return response()->json(['messages' => $this->messages($row->id, after: (int) ($data['after'] ?? 0)), 'seen' => $this->otherSeen($row), 'typing' => $this->otherTyping($row), 'open' => $row->status === 'open']);
     }
 
     public function send(Request $request, int $chat): JsonResponse
     {
         $row  = $this->find($request, $chat);
-        $data = $request->validate(['body' => ['required', 'string', 'max:1000'], 'nonce' => ['required', 'string', 'regex:/^[a-z0-9]{12,40}$/']]);
+        $data = $request->validate(['body' => ['required', 'string', 'max:1000'], 'nonce' => ['required', 'string', 'regex:/^[a-z0-9]{12,40}$/'], 'reply_to' => ['nullable', 'integer']]);
         $body = trim($data['body']);
 
         if ($why = $this->cannotWrite($row)) {
@@ -111,7 +114,77 @@ class SellerChatController extends Controller
             return response()->json(['message' => ContactGuard::explain($reason), 'blocked' => true], 422);
         }
 
-        return response()->json(['message_sent' => $this->present(self::write($row->id, $row->side, $body, $data['nonce']))], 201);
+        return response()->json(['message_sent' => $this->present(self::write($row->id, $row->side, $body, $data['nonce'], ['reply_to' => $this->replyTo($row, $data['reply_to'] ?? null)]))], 201);
+    }
+
+    /** A photo, with or without words, or a voice note. */
+    public function media(Request $request, int $chat): JsonResponse
+    {
+        $row  = $this->find($request, $chat);
+        $data = $request->validate([
+            'type'     => ['required', Rule::in(['photo', 'voice'])],
+            'file'     => $request->input('type') === 'voice' ? ['required', 'file', 'max:4096'] : ['required', 'file', 'mimes:jpg,jpeg,png,webp', 'max:8192'],
+            'body'     => ['nullable', 'string', 'max:1000'],
+            'nonce'    => ['required', 'string', 'regex:/^[a-z0-9]{12,40}$/'],
+            'reply_to' => ['nullable', 'integer'],
+            'seconds'  => ['required_if:type,voice', 'nullable', 'integer', 'min:1', 'max:' . self::VOICE_SECONDS],
+            'wave'     => ['nullable', 'string', 'regex:/^[0-9]{1,48}$/'],
+        ]);
+        $body = trim((string) ($data['body'] ?? ''));
+
+        if ($why = $this->cannotWrite($row)) {
+            return response()->json(['message' => $why], 403);
+        }
+        if ($old = DB::table('seller_messages')->where('chat_id', $row->id)->where('nonce', $data['nonce'])->first()) {
+            return response()->json(['message_sent' => $this->present($old)]);
+        }
+        if ($body !== '' && $reason = ContactGuard::check($body) ?? $this->numberInPieces($row, $body)) {
+            DB::table('seller_messages')->insert(['chat_id' => $row->id, 'sender' => $row->side, 'body' => $body, 'status' => 'blocked', 'reason' => $reason, 'created_at' => now()]);
+
+            return response()->json(['message' => ContactGuard::explain($reason), 'blocked' => true], 422);
+        }
+        if (DB::table('seller_messages')->where('chat_id', $row->id)->where('sender', $row->side)->whereNotNull('file')->where('created_at', '>=', now()->subDay())->count() >= self::FILES_PER_DAY) {
+            return response()->json(['message' => __('You sent a lot of files today. Try again tomorrow.')], 429);
+        }
+
+        if ($data['type'] === 'photo') {
+            $photo = ChatMedia::photo($request->file('file'), $row->id);
+            $file  = $photo['file'] ?? null;
+            $meta  = $photo ? ['w' => $photo['w'], 'h' => $photo['h']] : [];
+        } else {
+            $file = ChatMedia::voice($request->file('file'), $row->id);
+            $meta = ['s' => (int) $data['seconds'], 'wave' => $data['wave'] ?? ''];
+        }
+        if (! $file) {
+            return response()->json(['message' => $data['type'] === 'photo' ? __('This picture could not be opened. Try another one.') : __('This recording could not be used. Record it again.')], 422);
+        }
+
+        try {
+            $sent = self::write($row->id, $row->side, $body, $data['nonce'], ['type' => $data['type'], 'file' => $file, 'meta' => json_encode($meta), 'reply_to' => $this->replyTo($row, $data['reply_to'] ?? null)]);
+        } catch (\Throwable $e) {
+            ChatMedia::drop($file);          // nothing points to it, so do not keep it
+            throw $e;
+        }
+
+        return response()->json(['message_sent' => $this->present($sent)], 201);
+    }
+
+    /** Opens a photo or voice note: only for the two people in the chat. */
+    public function file(Request $request, int $chat, int $message)
+    {
+        $row = $this->find($request, $chat);
+
+        return ChatMedia::send(DB::table('seller_messages')->where('chat_id', $row->id)->where('id', $message)->where('status', 'sent')->value('file'));
+    }
+
+    public function typing(Request $request, int $chat): JsonResponse
+    {
+        $row = $this->find($request, $chat);
+        if (! $this->cannotWrite($row)) {
+            DB::table('seller_chats')->where('id', $row->id)->update([$row->side . '_typing_at' => now()]);
+        }
+
+        return response()->json(['ok' => true]);
     }
 
     public function report(Request $request, int $chat)
@@ -163,16 +236,17 @@ class SellerChatController extends Controller
     }
 
     /** Saves a message and moves the chat to the top. Also used by the admin. */
-    public static function write(int $chatId, string $sender, string $body, ?string $nonce = null): object
+    public static function write(int $chatId, string $sender, string $body, ?string $nonce = null, array $more = []): object
     {
-        return DB::transaction(function () use ($chatId, $sender, $body, $nonce) {
+        return DB::transaction(function () use ($chatId, $sender, $body, $nonce, $more) {
             // Locked so that messages in one chat get their numbers in order.
             DB::table('seller_chats')->where('id', $chatId)->lockForUpdate()->first();
-            $id = DB::table('seller_messages')->insertGetId(['chat_id' => $chatId, 'sender' => $sender, 'body' => $body, 'nonce' => $nonce, 'created_at' => now()]);
+            $id = DB::table('seller_messages')->insertGetId(['chat_id' => $chatId, 'sender' => $sender, 'body' => $body, 'nonce' => $nonce, 'created_at' => now()] + $more);
+            $short = $body !== '' ? $body : (['photo' => __('Photo'), 'voice' => __('Voice note')][$more['type'] ?? ''] ?? '');
 
             DB::table('seller_chats')->where('id', $chatId)->update([
-                'last_message_id' => $id, 'last_text' => Str::limit(preg_replace('/\s+/u', ' ', $body), 150), 'last_sender' => $sender, 'last_at' => now(),
-            ] + match ($sender) { 'admin' => [], 'system' => ['seller_seen_id' => $id], default => [$sender . '_seen_id' => $id] });
+                'last_message_id' => $id, 'last_text' => Str::limit(preg_replace('/\s+/u', ' ', $short), 150), 'last_sender' => $sender, 'last_at' => now(),
+            ] + match ($sender) { 'admin' => [], 'system' => ['seller_seen_id' => $id], default => [$sender . '_seen_id' => $id, $sender . '_typing_at' => null] });
 
             return DB::table('seller_messages')->where('id', $id)->first();
         });
@@ -213,7 +287,7 @@ class SellerChatController extends Controller
     {
         return DB::table('seller_chats')->join('sellers', 'sellers.id', '=', 'seller_chats.seller_id')
             ->leftJoin('users', 'users.id', '=', 'seller_chats.user_id')->leftJoin('log_products', 'log_products.id', '=', 'seller_chats.log_product_id')
-            ->select('seller_chats.*', 'sellers.user_id as owner', 'sellers.shop_name', 'sellers.status as seller_status', 'sellers.chat_rules_at', 'users.name as buyer_name', 'log_products.name as product_name');
+            ->select('seller_chats.*', 'sellers.user_id as owner', 'sellers.shop_name', 'sellers.status as seller_status', 'sellers.chat_rules_at', 'users.name as buyer_name', 'log_products.name as product_name', 'log_products.price as product_price');
     }
 
     private function side(object $c, int $me): object
@@ -247,6 +321,19 @@ class SellerChatController extends Controller
         return (int) ($row->side === 'buyer' ? $row->seller_seen_id : $row->buyer_seen_id);
     }
 
+    private function otherTyping(object $row): bool
+    {
+        $at = $row->side === 'buyer' ? $row->seller_typing_at : $row->buyer_typing_at;
+
+        return $at && Carbon::parse($at)->gt(now()->subSeconds(7));
+    }
+
+    /** Only a message of this same chat can be answered. */
+    private function replyTo(object $row, ?int $id): ?int
+    {
+        return $id && DB::table('seller_messages')->where('chat_id', $row->id)->where('id', $id)->where('status', 'sent')->exists() ? $id : null;
+    }
+
     /** A phone number sent as two or three short messages: 0803 then 555 then 1234. */
     private function numberInPieces(object $row, string $body): ?string
     {
@@ -264,17 +351,25 @@ class SellerChatController extends Controller
     {
         $q = DB::table('seller_messages')->where('chat_id', $chatId)->where('status', 'sent');
 
-        return ($after !== null
+        $rows = $after !== null
             ? $q->where('id', '>', $after)->orderBy('id')->limit(200)->get()
-            : $q->when($before, fn ($q) => $q->where('id', '<', $before))->orderByDesc('id')->limit(self::PAGE)->get()->reverse())
-            ->map(fn ($m) => $this->present($m))->values()->all();
+            : $q->when($before, fn ($q) => $q->where('id', '<', $before))->orderByDesc('id')->limit(self::PAGE)->get()->reverse();
+        $answered = DB::table('seller_messages')->whereIn('id', $rows->pluck('reply_to')->filter()->unique())->get()->keyBy('id');
+
+        return $rows->map(fn ($m) => $this->present($m, $answered))->values()->all();
     }
 
-    private function present(object $m): array
+    private function present(object $m, $answered = null): array
     {
-        $at = Carbon::parse($m->created_at);
+        $at   = Carbon::parse($m->created_at);
+        $meta = json_decode($m->meta ?? '', true) ?: [];
+        $to   = $m->reply_to ? ($answered[$m->reply_to] ?? DB::table('seller_messages')->where('id', $m->reply_to)->first()) : null;
 
-        return ['id' => (int) $m->id, 'from' => $m->sender, 'body' => $m->body, 'time' => $at->format('H:i'),
-            'day' => $at->isToday() ? __('Today') : ($at->isYesterday() ? __('Yesterday') : $at->format('j M Y'))];
+        return ['id' => (int) $m->id, 'from' => $m->sender, 'type' => $m->type, 'body' => $m->body, 'time' => $at->format('H:i'),
+            'day'   => $at->isToday() ? __('Today') : ($at->isYesterday() ? __('Yesterday') : $at->format('j M Y')),
+            'url'   => $m->file ? route('chats.file', ['chat' => $m->chat_id, 'message' => $m->id]) : null,
+            'w'     => $meta['w'] ?? null, 'h' => $meta['h'] ?? null, 's' => $meta['s'] ?? null, 'wave' => $meta['wave'] ?? null,
+            'nonce' => $m->nonce,
+            'reply' => $to ? ['id' => (int) $to->id, 'from' => $to->sender, 'type' => $to->type, 'body' => Str::limit($to->body, 90)] : null];
     }
 }

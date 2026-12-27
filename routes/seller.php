@@ -26,6 +26,9 @@ Route::middleware('auth')->group(function () {
     Route::post('/chats/rules', [SellerChatController::class, 'acceptRules'])->name('chats.rules');
     Route::get('/chats/{chat}', [SellerChatController::class, 'show'])->whereNumber('chat')->name('chats.show');
     Route::get('/chats/{chat}/messages', [SellerChatController::class, 'messagesJson'])->whereNumber('chat')->name('chats.messages');
+    Route::post('/chats/{chat}/media', [SellerChatController::class, 'media'])->whereNumber('chat')->middleware('throttle:20,1')->name('chats.media');
+    Route::post('/chats/{chat}/typing', [SellerChatController::class, 'typing'])->whereNumber('chat')->middleware('throttle:30,1')->name('chats.typing');
+    Route::get('/chats/{chat}/file/{message}', [SellerChatController::class, 'file'])->whereNumber(['chat', 'message'])->name('chats.file');
     Route::post('/chats/{chat}', [SellerChatController::class, 'send'])->whereNumber('chat')->middleware('throttle:30,1')->name('chats.send');
     Route::post('/chats/{chat}/refund', [SellerChatController::class, 'refund'])->whereNumber('chat')->middleware('throttle:10,1')->name('chats.refund');
     Route::post('/chats/{chat}/report', [SellerChatController::class, 'report'])->whereNumber('chat')->middleware('throttle:10,1')->name('chats.report');
@@ -47,6 +50,7 @@ Route::middleware('auth:admin')->prefix('admin/sellers')->name('admin.sellers.')
     Route::get('/', [SellerAdminController::class, 'index'])->name('index');
     Route::get('/stock/{upload}', [SellerAdminController::class, 'viewStock'])->whereNumber('upload')->name('stock.view');
     Route::get('/chat/{chat}', [SellerAdminController::class, 'chat'])->whereNumber('chat')->name('chat');
+    Route::get('/chat/{chat}/file/{message}', [SellerAdminController::class, 'chatFile'])->whereNumber(['chat', 'message'])->name('chat.file');
     Route::post('/chat/{chat}', [SellerAdminController::class, 'chatAction'])->whereNumber('chat')->name('chat.action');
     Route::post('/rules', [SellerAdminController::class, 'rules'])->name('rules');
     Route::post('/seller/{seller}', [SellerAdminController::class, 'seller'])->whereNumber('seller')->name('seller');
