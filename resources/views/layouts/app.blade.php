@@ -286,6 +286,9 @@
         .app-wa-label { max-width:0; overflow:hidden; white-space:nowrap; transition:max-width .35s var(--ease), margin .35s var(--ease); }
         @media (hover:hover) { .app-wa:hover .app-wa-label { max-width:150px; margin:0 14px 0 10px; } }
         @media (min-width:1024px) { .app-wa { right:26px; bottom:26px; } }
+        /* The live chat button sits just above the bottom bar, and WhatsApp goes on top of it */
+        .has-chat .app-wa { right:18px; bottom:calc(var(--tabbar) + 82px + env(safe-area-inset-bottom, 0px)); }
+        @media (min-width:1024px) { .has-chat .app-wa { right:26px; bottom:94px; } }
 
         /* ── community popup: shows on every page load ── */
         .app-cm { position:fixed; inset:0; z-index:95; display:flex; align-items:flex-end; justify-content:center; visibility:hidden; }
@@ -988,6 +991,36 @@
     <span class="app-wa-ico">{!! $wa(26) !!}</span>
     <span class="app-wa-label">{{ __('Join our community') }}</span>
 </a>
+
+{{-- Live chat, moved up so it does not cover "More" in the bottom bar --}}
+<script>
+(function () {
+    var css = '@media (max-width:1023px) {'
+        + '.launch { right:14px !important; bottom:calc(var(--tabbar, 78px) + 12px + env(safe-area-inset-bottom, 0px)) !important; }'
+        + '.flyout { bottom:calc(var(--tabbar, 78px) + 84px + env(safe-area-inset-bottom, 0px)) !important; }'
+        + '}'
+        + '@media (min-width:521px) and (max-width:1023px) {'
+        + '.panel { bottom:calc(var(--tabbar, 78px) + 84px + env(safe-area-inset-bottom, 0px)) !important; height:min(680px, calc(100vh - var(--tabbar, 78px) - 104px)) !important; }'
+        + '}';
+    function place(host) {
+        var root = host.shadowRoot || host;
+        function ready() {
+            var button = root.querySelector('.launch'), panel = root.querySelector('.panel');
+            if (!button) return false;
+            var style = document.createElement('style'); style.textContent = css; root.appendChild(style);
+            document.documentElement.classList.add('has-chat');
+            // Closed: under the menu and pop-ups. Open: on top of everything.
+            function layer() { host.style.zIndex = panel && panel.classList.contains('open') ? '2147483000' : '54'; }
+            layer();
+            if (panel) new MutationObserver(layer).observe(panel, { attributes: true, attributeFilter: ['class'] });
+            return true;
+        }
+        if (!ready()) { var wait = new MutationObserver(function () { if (ready()) wait.disconnect(); }); wait.observe(root, { childList: true, subtree: true }); }
+    }
+    function find() { var host = document.getElementById('aistaff-chat-widget'); if (host) place(host); return !!host; }
+    if (!find()) { var look = new MutationObserver(function () { if (find()) look.disconnect(); }); look.observe(document.body, { childList: true }); }
+})();
+</script>
 <script src="https://blissbot.net/widget.js" data-key="wk_xfpvldtu8sic06qwpxlgtxkj4ad1" async></script>
 </body>
 </html>
