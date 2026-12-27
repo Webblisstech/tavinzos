@@ -32,6 +32,10 @@
     $picks ??= rescue(fn () => \Illuminate\Support\Facades\DB::table('log_products as p')
         ->leftJoin('log_categories as c', 'c.id', '=', 'p.log_category_id')
         ->where('p.is_active', true)->where('p.price', '>', 0)
+        // Sellers' products only when they may be sold: approved, not paused, from an active seller.
+        ->when(Route::has('seller.index'), fn ($q) => $q->leftJoin('sellers as v', 'v.id', '=', 'p.seller_id')
+            ->where(fn ($q) => $q->whereNull('p.seller_id')
+                ->orWhere(fn ($q) => $q->where('p.review_status', 'approved')->where('p.seller_paused', false)->where('v.status', 'approved'))))
         ->where(fn ($q) => $q->whereNull('p.log_category_id')->orWhere('c.is_active', true))
         ->whereExists(fn ($q) => $q->selectRaw('1')->from('log_items as i')->whereColumn('i.log_product_id', 'p.id')->where('i.status', 'available'))
         ->select('p.name', 'p.price', 'p.image', 'p.category', 'c.name as cat_name', 'c.icon as cat_icon')
@@ -52,6 +56,7 @@
         'plane'  => '<path d="M29 4 3.200 13.600a.7.7 0 0 0 0 1.300l7.600 2.900z" fill="#f7b79a"/><path d="M29 4 10.800 17.800l1.700 8.700z" fill="#8f2d0b"/><path d="M29 4 12.500 26.500l4.700-5z" fill="#e2693c"/><path d="M29 4 15 19.700l8.300 6.500a.8.8 0 0 0 1.300-.5z" fill="url(#dz-blue)"/>',
         'key'    => '<path d="M17.500 14.500 5.800 26.200M9.300 22.700l3.300 3.300M13 19l2.600 2.600" fill="none" stroke="#d9682e" stroke-width="3.600" stroke-linecap="round" stroke-linejoin="round"/><circle cx="21" cy="11" r="8" fill="url(#dz-amber)"/><circle cx="22.700" cy="9.300" r="2.700" fill="#fff"/>',
         'gift'   => '<rect x="5.500" y="14" width="21" height="14.500" rx="3.500" fill="url(#dz-red)"/><rect x="3.500" y="9.500" width="25" height="7" rx="2.500" fill="#f49b76"/><path d="M13.700 9.500h4.600v19h-4.600z" fill="url(#dz-amber)"/><path d="M16 9.500c-1.500-4-4-6-6.300-5.200-2.400 1-1.700 5.200 6.300 5.200zM16 9.500c1.500-4 4-6 6.300-5.200 2.400 1 1.700 5.200-6.300 5.200z" fill="none" stroke="#e8894f" stroke-width="2.200" stroke-linejoin="round"/>',
+        'shop'   => '<path d="M6 13h20v12.500a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3z" fill="#fbd9ca"/><rect x="9" y="19" width="6" height="5" rx="1.400" fill="#fff"/><path d="M18 28.500V21a2 2 0 0 1 2-2h1a2 2 0 0 1 2 2v7.500z" fill="#b5390f"/><path d="M7.500 4h17a2 2 0 0 1 1.900 1.400L29 13H3l2.600-7.600A2 2 0 0 1 7.500 4z" fill="url(#dz-red)"/><path d="M3 13a3.250 3.250 0 0 0 6.500 0zM16 13a3.250 3.250 0 0 0 6.500 0z" fill="#c93f12"/><path d="M9.500 13a3.250 3.250 0 0 0 6.500 0zM22.500 13a3.250 3.250 0 0 0 6.500 0z" fill="#ffb989"/>',
         'more'   => '<rect x="4" y="4" width="11" height="11" rx="3.8" fill="url(#dz-red)"/><rect x="17" y="4" width="11" height="11" rx="3.8" fill="url(#dz-blue)"/><rect x="4" y="17" width="11" height="11" rx="3.8" fill="url(#dz-amber)"/><rect x="17" y="17" width="11" height="11" rx="5.5" fill="url(#dz-green)"/>',
     ];
 
@@ -70,6 +75,18 @@
         ['label' => __('Tracking'),       'route' => 'tracking.index',    'art' => 'track',  'c' => '#c07f40'],
         ['label' => __('More'),         'route' => null,                 'art' => 'more',   'c' => '#8a7469'],
     ];
+
+    // Selling: "Sell", or "My shop" once approved. It takes the place of one "Soon" page,
+    // so the rows stay full. That page is still in the More menu.
+    $canSell = Route::has('seller.index');
+    $shop    = $canSell ? rescue(fn () => \Illuminate\Support\Facades\DB::table('sellers')->where('user_id', auth()->id())->first(['status']), null, false) : null;
+    $hasShop = $shop && $shop->status === 'approved';
+    if ($canSell) {
+        $soon = collect($shortcuts)->search(fn ($a) => $a['route'] && ! Route::has($a['route']));
+        if ($soon !== false) array_splice($shortcuts, $soon, 1);
+        array_splice($shortcuts, 2, 0, [['label' => $hasShop ? __('My shop') : __('Sell'), 'route' => 'seller.index', 'art' => 'shop', 'c' => '#c93f12']]);
+    }
+    $sellKeep = $canSell ? rescue(fn () => rtrim(rtrim(number_format(100 - (float) \App\Support\SellerMoney::rules()->fee_percent, 2), '0'), '.'), null, false) : null;
 
     $stats = [
         ['label' => __('Average order'), 'value' => $average['formatted'], 'sub' => $orders . ' ' . trans_choice('order|orders', $orders)],
@@ -312,7 +329,7 @@
         </div>
     </section>
 
-    @if ($canAnimate || $canProxy)
+    @if ($canAnimate || $canProxy || $canSell)
         <section class="dash-promo" style="--o:1">
             @if ($canAnimate)
             <a href="{{ route('playground.index', ['tool' => 'video']) }}" class="dash-vid">
@@ -326,6 +343,13 @@
                 <span class="dash-vid-ico is-still"><svg viewBox="0 0 24 24" width="22" height="22" style="display:block;width:22px !important;height:22px !important;max-width:none !important" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $rowIcons['server'] !!}</svg></span>
                 <span class="dash-vid-text"><b>{{ __('Proxies') }}</b><small>{{ __('Ready to use as soon as you pay') }}</small></span>
                 <span class="dash-vid-go">{{ __('Open') }}</span>
+            </a>
+            @endif
+            @if ($canSell)
+            <a href="{{ route('seller.index') }}" class="dash-vid">
+                <span class="dash-vid-ico is-still"><svg viewBox="0 0 24 24" width="22" height="22" style="display:block;width:22px !important;height:22px !important;max-width:none !important" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.500 5.500 4h13L20 9.500M4 9.500a2.700 2.700 0 0 0 5.300 0 2.700 2.700 0 0 0 5.400 0 2.700 2.700 0 0 0 5.300 0M5.500 12.500V20h13v-7.500M10 20v-4.500h4V20"/></svg></span>
+                <span class="dash-vid-text"><b>{{ $hasShop ? __('My shop') : __('Sell your own') }}</b><small>{{ $hasShop ? __('Your products, sales and money') : ($sellKeep !== null ? __('You keep :n% of every sale', ['n' => $sellKeep]) : __('Open your own shop')) }}</small></span>
+                <span class="dash-vid-go">{{ $hasShop ? __('Open') : __('Start') }}</span>
             </a>
             @endif
         </section>

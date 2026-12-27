@@ -335,7 +335,7 @@
                         </span>
                         <div>
                             <button type="button" class="ac-name" data-ac-open="ac-p{{ $p->id }}" data-ac-tab="edit" title="{{ $p->name }}">{{ $p->name }}</button>
-                            <small><span class="ac-phone"><b>{{ $acMoney($p->price) }}</b>, {{ $p->is_active ? number_format($p->sold_count) . ' ' . __('sold') : __('hidden') }}</span><span class="ac-vis">{{ $p->category_name ?? $p->category }}@if ($acB = \App\Support\BulkPrice::levels($p->bulk_prices ?? null)), {{ __('bulk price from') }} {{ $acB[0]['min'] }}@endif</span></small>
+                            <small><span class="ac-phone"><b>{{ $acMoney($p->price) }}</b>, {{ $p->is_active ? number_format($p->sold_count) . ' ' . __('sold') : __('hidden') }}</span><span class="ac-vis">{{ $p->category_name ?? $p->category }}@if ($p->seller_name ?? null), {{ __('sold by') }} {{ $p->seller_name }}@endif @if ($acB = \App\Support\BulkPrice::levels($p->bulk_prices ?? null)), {{ __('bulk price from') }} {{ $acB[0]['min'] }}@endif</span></small>
                         </div>
                     </div>
                     <span class="ac-num ac-price">{{ $acMoney($p->price) }}</span>

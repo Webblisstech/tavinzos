@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Exceptions\InsufficientFunds;
 use App\Support\BulkPrice;
+use App\Support\SellerMoney;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -62,7 +63,10 @@ class LogStoreController extends Controller
                 $q->whereNull('log_categories.id')
                   ->orWhere('log_categories.is_active', true);
             })
+            ->leftJoin('sellers', 'sellers.id', '=', 'log_products.seller_id')
+            ->where(fn ($q) => $this->allowedSeller($q))
             ->select('log_products.*')
+            ->selectRaw('sellers.shop_name AS seller_name')
             ->selectSub($stock, 'stock')
             ->selectRaw('COALESCE(log_products.previewable, 0) AS previewable')
             ->selectRaw('EXISTS (SELECT 1 FROM log_items WHERE log_items.log_product_id = log_products.id AND log_items.status = ? AND log_items.preview_url IS NOT NULL) AS has_previews', ['available'])
@@ -282,6 +286,10 @@ class LogStoreController extends Controller
             return $this->fail(__('That product is no longer available.'), 404);
         }
 
+        if ($product->seller_id && (int) $product->seller_user_id === $userId) {
+            return $this->fail(__('This is your own product, so you cannot buy it.'), 422, 'OWN_PRODUCT');
+        }
+
         $max    = max(0, (int) $product->max_per_order);
         $chosen = array_values(array_unique($data['tokens'] ?? []));
 
@@ -379,7 +387,11 @@ class LogStoreController extends Controller
                     throw new OutOfStock($this->stockOf($product->id));
                 }
 
-                return ['ref' => $ref, 'items' => $items, 'balance' => $balanceAfter];
+                // 5. A seller's product: their share is written down now and held.
+                //    Same transaction, so a sale can never exist without it.
+                $kept = $product->seller_id ? SellerMoney::recordSale((int) $product->seller_id, $orderId, $total) : $total;
+
+                return ['ref' => $ref, 'items' => $items, 'balance' => $balanceAfter, 'kept' => $kept];
             });
         } catch (OutOfStock $e) {
             return $this->fail(
@@ -395,7 +407,8 @@ class LogStoreController extends Controller
             return $this->insufficient($total, $e->balance);
         }
 
-        $this->recordSpend($userId, $total);
+        // On a seller's product, referral rewards come from what the site keeps.
+        $this->recordSpend($userId, $result['kept']);
 
         return $this->ok([
             'ref'      => $result['ref'],
@@ -404,6 +417,7 @@ class LogStoreController extends Controller
             'total'    => $this->money($total),
             'balance'  => $this->money($result['balance']),
             'items'    => $result['items']->pluck('content')->all(),
+            'seller'   => $product->seller_id ? ['name' => $product->seller_name, 'days' => (int) SellerMoney::rules()->hold_days] : null,
         ], 201);
     }
 
@@ -481,9 +495,22 @@ class LogStoreController extends Controller
                 $q->whereNull('log_categories.id')
                   ->orWhere('log_categories.is_active', true);
             })
+            ->leftJoin('sellers', 'sellers.id', '=', 'log_products.seller_id')
+            ->where(fn ($q) => $this->allowedSeller($q))
             ->select('log_products.*')
             ->selectRaw('log_categories.icon AS cat_icon')
+            ->selectRaw('sellers.shop_name AS seller_name')
+            ->selectRaw('sellers.user_id AS seller_user_id')
             ->first();
+    }
+
+    /** Your own products, or a seller's: approved, not paused, from a seller in good standing. */
+    private function allowedSeller($q): void
+    {
+        $q->whereNull('log_products.seller_id')
+          ->orWhere(fn ($q) => $q->where('log_products.review_status', 'approved')
+              ->where('log_products.seller_paused', false)
+              ->where('sellers.status', 'approved'));
     }
 
     // ═══════════════════════ Presenters ══════════════════════
@@ -495,6 +522,7 @@ class LogStoreController extends Controller
         return [
             'slug'         => $p->slug,
             'name'         => $p->name,
+            'seller'       => $p->seller_name ?? null,
             'category'     => $p->category,
             'category_id'  => $p->log_category_id ?? 0,
             'icon'         => $p->cat_icon ?? null,

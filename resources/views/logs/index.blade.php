@@ -25,6 +25,10 @@
     .lg-top { position:relative; isolation:isolate; overflow:hidden; padding:15px 14px 14px; border-radius:18px; background:var(--night); color:#fff; }
     .lg-top h2 { max-width:290px; margin:0 0 12px; padding-right:40px; color:#fff; font-size:15px; font-weight:800; line-height:1.3; letter-spacing:-.025em; text-wrap:balance; }
     .lg-top .app-bars { right:-12px; bottom:-4px; width:108px !important; height:90px !important; max-width:none !important; }
+    .lg-top-link { display:inline-block; margin-top:11px; color:#fff; font-size:12px; font-weight:700; text-underline-offset:3px; }
+    .lg-by { color:var(--muted); font-size:11px; font-weight:500; }
+    .lg-care { margin:12px 0 0; padding:12px 14px; border-radius:14px; background:var(--peach); color:var(--brown); font-size:11.5px; line-height:1.55; }
+    .lg-care a { color:inherit; font-weight:700; }
     .lg-search { display:flex; align-items:center; gap:9px; height:40px; padding:0 14px; border-radius:999px; background:var(--surface); color:var(--ink); }
     .dark .lg-search { background:var(--page); box-shadow:0 0 0 1px var(--line); }
     .lg .lg-search:focus-within { box-shadow:0 0 0 2px var(--blue); }
@@ -266,6 +270,7 @@
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
                 <input id="product-search" type="search" autocomplete="off" aria-label="{{ __('Search products') }}" placeholder="{{ __('Search :n products…', ['n' => number_format($productCount)]) }}">
             </div>
+            @if (Route::has('seller.index'))<a href="{{ route('seller.index') }}" class="lg-top-link">{{ __('Sell your own') }}</a>@endif
         </div>
 
         {{-- Category filter --}}
@@ -357,7 +362,7 @@
             <span id="m-flag" class="lg-sheet-ico"></span>
             <div style="min-width:0;flex:1">
                 <h3 id="m-name"></h3>
-                <p><span id="m-price" class="lg-chip-price lg-num"></span><span id="m-stock" class="lg-pill in"></span></p>
+                <p><span id="m-price" class="lg-chip-price lg-num"></span><span id="m-stock" class="lg-pill in"></span><span id="m-seller" class="lg-by"></span></p>
             </div>
             <button type="button" id="m-close" class="lg-close" aria-label="{{ __('Close') }}">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
@@ -465,6 +470,7 @@
         </div>
 
         <div class="lg-sheet-body">
+            <p id="r-care" class="lg-care" style="margin:0 0 12px" hidden><span></span> <a href="{{ Route::has('seller.reports') ? route('seller.reports') : '#' }}">{{ __('Report a problem') }}</a></p>
             <div id="r-items"></div>
             <div id="r-file" class="lg-file" hidden>
                 <b>{{ __('Your accounts are ready') }}</b>
@@ -740,6 +746,8 @@
         if (p.pre_order && p.stock === 0) { st.textContent = 'Pre-order'; st.className = 'lg-pill pre'; }
         else { st.textContent = p.stock.toLocaleString() + ' in stock'; st.className = 'lg-pill in'; }
 
+        $('m-seller').textContent = p.seller ? 'Sold by ' + p.seller : '';
+
         const fs = $('m-flag');
         fs.replaceChildren();
         if (p.image || p.flag) {
@@ -863,7 +871,7 @@
     function openPicker(product) {
         pkProduct = product;
         pkSelected.clear();
-        $('pk-name').textContent = product.name;
+        $('pk-name').textContent = product.name + (product.seller ? ' (sold by ' + product.seller + ')' : '');
         $('pk-max').textContent = product.max ? '· max ' + product.max : '';
         show($('pk-error'), false);
         refreshPicker();
@@ -905,6 +913,8 @@
         $('r-sub').textContent = data.quantity + ' × ' + (data.product || 'Accounts') + ' · ' + data.total.formatted;
         const list = $('r-items');
         list.replaceChildren();
+        show($('r-care'), !!data.seller);
+        if (data.seller) $('r-care').querySelector('span').textContent = 'Sold by ' + data.seller.name + '. Check it now: you have ' + data.seller.days + (data.seller.days === 1 ? ' day' : ' days') + ' to report a problem and ask for your money back.';
 
         if (delivery === 'file') {
             show(list, false);

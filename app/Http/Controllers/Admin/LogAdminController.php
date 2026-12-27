@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Support\BulkPrice;
+use App\Support\StockText;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -53,7 +54,11 @@ class LogAdminController extends Controller
 
         $query = DB::table('log_products')
             ->leftJoin('log_categories', 'log_categories.id', '=', 'log_products.log_category_id')
+            ->leftJoin('sellers', 'sellers.id', '=', 'log_products.seller_id')
+            // Sellers' products appear here once they are approved; until then they are under Sellers.
+            ->where('log_products.review_status', 'approved')
             ->select('log_products.*')
+            ->selectRaw('sellers.shop_name AS seller_name')
             ->selectSub($available, 'stock')
             ->selectSub($soldSub, 'sold_count')
             ->selectRaw('log_categories.name AS category_name')
@@ -89,14 +94,17 @@ class LogAdminController extends Controller
 
         // ── Headline stats across the whole catalogue ────────────────
         // Counted without the filters, so a search does not change them.
-        $shelf = DB::table('log_products')->select('pre_order')->selectSub(clone $available, 'stock')->get();
+        $shelf = DB::table('log_products')->where('review_status', 'approved')->select('pre_order')->selectSub(clone $available, 'stock')->get();
 
         $stats = [
-            'products'  => DB::table('log_products')->count(),
+            'products'  => $shelf->count(),
             'active'    => DB::table('log_products')->where('is_active', true)->count(),
             'in_stock'  => DB::table('log_items')->where('status', 'available')->count(),
             'sold'      => DB::table('log_items')->where('status', 'sold')->count(),
-            'revenue'   => (float) DB::table('log_orders')->where('status', 'delivered')->sum('total'),
+            // What the site keeps: sellers' shares and refunded orders are taken off.
+            'revenue'   => (float) DB::table('log_orders')->where('status', 'delivered')->sum('total')
+                - (float) DB::table('seller_earnings')->where('status', '!=', 'refunded')->sum('net')
+                - (float) DB::table('seller_earnings')->where('status', 'refunded')->sum('gross'),
             // Products at or below the low-stock line but not empty.
             'low'       => $shelf->filter(fn ($p) => $p->stock > 0 && $p->stock <= self::LOW_STOCK)->count(),
             'empty'     => $shelf->filter(fn ($p) => (int) $p->stock === 0 && ! $p->pre_order)->count(),
@@ -176,7 +184,7 @@ class LogAdminController extends Controller
             $raw = $request->file('file')->get() . "\n" . $raw;
         }
 
-        $items = $this->split($raw, $request->input('delimiter'));
+        $items = StockText::split($raw, $request->input('delimiter'));
 
         if (empty($items)) {
             return back()->withErrors(['paste' => 'Nothing to import — the input was empty.']);
@@ -334,96 +342,6 @@ class LogAdminController extends Controller
         $data['category'] = DB::table('log_categories')->where('id', $data['log_category_id'])->value('name');
 
         return $data;
-    }
-
-    /**
-     * One entry per account, each with optional preview URL and label.
-     *
-     *   line  — each line is an account. A preview URL may be appended after
-     *           a pipe:  user:pass | https://facebook.com/user
-     *   blank — accounts separated by a blank line. A line inside the block
-     *           starting http(s) is taken as that account's preview URL.
-     *   comma — CSV rows: content, preview_url (2nd column optional).
-     *
-     * @return array<int, array{content: string, preview_url: ?string, label: ?string}>
-     */
-    private function split(string $raw, string $delimiter): array
-    {
-        $raw = str_replace(["\r\n", "\r"], "\n", trim($raw));
-
-        if ($raw === '') {
-            return [];
-        }
-
-        $out = [];
-
-        if ($delimiter === 'comma') {
-            foreach (preg_split('/\n+/', $raw) as $line) {
-                $cols = str_getcsv($line);
-                $content = trim($cols[0] ?? '');
-                if ($content === '') {
-                    continue;
-                }
-                $url = isset($cols[1]) ? trim($cols[1]) : null;
-                $out[] = $this->makeItem($content, $url);
-            }
-            return $out;
-        }
-
-        if ($delimiter === 'blank') {
-            foreach (preg_split('/\n\s*\n/', $raw) as $block) {
-                $block = trim($block);
-                if ($block === '') {
-                    continue;
-                }
-                // Pull a URL line out of the block, keep the rest as content.
-                $url = null;
-                $lines = [];
-                foreach (explode("\n", $block) as $ln) {
-                    if ($url === null && preg_match('~^https?://\S+$~i', trim($ln))) {
-                        $url = trim($ln);
-                    } else {
-                        $lines[] = $ln;
-                    }
-                }
-                $out[] = $this->makeItem(trim(implode("\n", $lines)), $url);
-            }
-            return $out;
-        }
-
-        // line mode: content | url   (the pipe and url are optional)
-        foreach (explode("\n", $raw) as $line) {
-            $line = trim($line);
-            if ($line === '') {
-                continue;
-            }
-            $url = null;
-            if (str_contains($line, '|')) {
-                [$content, $maybeUrl] = array_map('trim', explode('|', $line, 2));
-                if (preg_match('~^https?://~i', $maybeUrl)) {
-                    $url = $maybeUrl;
-                    $line = $content;
-                }
-            }
-            $out[] = $this->makeItem($line, $url);
-        }
-
-        return $out;
-    }
-
-    /** Normalises one parsed account and derives a human label from the URL. */
-    private function makeItem(string $content, ?string $url): array
-    {
-        $url = $url ?: null;
-
-        // Label = the last path segment of the URL (the username), if any.
-        $label = null;
-        if ($url) {
-            $path = trim(parse_url($url, PHP_URL_PATH) ?? '', '/');
-            $label = $path !== '' ? \Illuminate\Support\Str::afterLast($path, '/') : parse_url($url, PHP_URL_HOST);
-        }
-
-        return ['content' => $content, 'preview_url' => $url, 'label' => $label];
     }
 
     /** Country name → ISO 3166-1 alpha-2, for the flag. Null if unknown. */

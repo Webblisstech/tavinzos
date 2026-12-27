@@ -332,6 +332,16 @@
             .app-cm-box { max-width:370px; border-radius:28px; transform:translateY(12px) scale(.97); opacity:0; transition:transform .25s var(--ease), opacity .25s; }
             .app-cm.is-open .app-cm-box { opacity:1; }
         }
+        /* Sell popup: the same box, with products being sold on top */
+        .app-sp-item { position:absolute; display:flex; align-items:center; gap:9px; width:196px; height:40px; padding:0 8px; border-radius:14px; background:#fff; color:#177245; font-size:11px; font-weight:800; }
+        .app-sp-item i { display:block; height:6px; border-radius:3px; background:#e3e3e7; }
+        .app-sp-item i:first-child { width:24px; height:24px; border-radius:8px; background:#f5d5c7; }
+        .app-sp-item span { margin-left:auto; padding:2px 9px; border-radius:99px; background:#e4f4eb; }
+        .app-sp-item.is-1 { left:20px; top:20px; } .app-sp-item.is-2 { left:44px; top:68px; }
+        .app-cm.is-open .app-sp-item { animation:app-cm-pop .45s var(--ease) .25s backwards; } .app-cm.is-open .app-sp-item.is-2 { animation-delay:.5s; }
+        .app-cm .app-sp-ico { background:var(--blue); }
+        @media (max-height:460px) { .app-sp-item { display:none; } }
+        @media (prefers-reduced-motion:reduce) { .app-cm .app-sp-item { animation:none !important; } }
         @media (max-height:460px) { .app-cm-top { height:64px; } .app-cm-chat { display:none; } }
         @media (prefers-reduced-motion:reduce) { .app-cm-box, .app-cm-chat, .app-cm-chat i, .app-wa { animation:none !important; transition:none !important; } }
         .app-cm-later { width:100%; height:44px; margin-top:4px; border:0; border-radius:999px; background:transparent; color:var(--muted); font-size:13px; font-weight:700; cursor:pointer; }
@@ -379,11 +389,17 @@
 <body class="app-body font-sans antialiased">
 
 @php
+    // Selling. $shop is this user's seller row, or null when they have not applied yet.
+    $canSell = Route::has('seller.index') && auth()->check();
+    $shop    = $canSell ? rescue(fn () => \Illuminate\Support\Facades\DB::table('sellers')->where('user_id', auth()->id())->first(['status']), false, false) : false;
+    $sellName = $shop && $shop->status === 'approved' ? __('My shop') : __('Sell');
+
     $navGroups = [
         __('Menu') => [
             ['label' => __('Overview'),        'route' => 'dashboard',          'icon' => 'home'],
             ['label' => __('Virtual numbers'), 'route' => 'numbers.index',      'icon' => 'hash'],
             ['label' => __('Logs store'),      'route' => 'logs.index',         'icon' => 'bag'],
+            ...($canSell ? [['label' => $sellName, 'route' => 'seller.index', 'icon' => 'shop']] : []),
         ],
         __('Account') => [
             ['label' => __('Orders'),          'route' => 'orders.index',       'icon' => 'box'],
@@ -394,6 +410,7 @@
         ],
         __('Help') => [
             ['label' => __('Support'),         'route' => 'support.index',      'icon' => 'chat'],
+            ...($canSell ? [['label' => __('Report a problem'), 'route' => 'seller.reports', 'icon' => 'flag']] : []),
         ],
     ];
 
@@ -424,6 +441,8 @@
         'plane'  => '<path d="M29 4 3.200 13.600a.7.7 0 0 0 0 1.300l7.600 2.900z" fill="#f7b79a"/><path d="M29 4 10.800 17.800l1.700 8.700z" fill="#8f2d0b"/><path d="M29 4 12.500 26.500l4.700-5z" fill="#e2693c"/><path d="M29 4 15 19.700l8.300 6.500a.8.8 0 0 0 1.300-.5z" fill="url(#nv-blue)"/>',
         'key'    => '<path d="M17.500 14.500 5.800 26.200M9.300 22.700l3.300 3.300M13 19l2.600 2.600" fill="none" stroke="#d9682e" stroke-width="3.600" stroke-linecap="round" stroke-linejoin="round"/><circle cx="21" cy="11" r="8" fill="url(#nv-amber)"/><circle cx="22.700" cy="9.300" r="2.700" fill="#fff"/>',
         'group'  => '<circle cx="21.5" cy="10.5" r="4.500" fill="#d24417"/><path d="M14 26.500c0-5.500 3-9 7.500-9s7.500 3.500 7.500 8a2 2 0 0 1-2 2H15a1 1 0 0 1-1-1z" fill="#d24417"/><circle cx="11.500" cy="10" r="5.500" fill="url(#nv-green)"/><path d="M2.500 26c0-5.500 3.700-9 9-9s9 3.500 9 9a2.200 2.200 0 0 1-2.200 2.200H4.700A2.200 2.200 0 0 1 2.500 26z" fill="url(#nv-green)" stroke="#fff" stroke-width="1.200"/>',
+        'shop'   => '<path d="M6 13h20v12.500a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3z" fill="#fbd9ca"/><rect x="9" y="19" width="6" height="5" rx="1.400" fill="#fff"/><path d="M18 28.500V21a2 2 0 0 1 2-2h1a2 2 0 0 1 2 2v7.500z" fill="#b5390f"/><path d="M7.500 4h17a2 2 0 0 1 1.900 1.400L29 13H3l2.600-7.600A2 2 0 0 1 7.500 4z" fill="url(#nv-red)"/><path d="M3 13a3.250 3.250 0 0 0 6.500 0zM16 13a3.250 3.250 0 0 0 6.500 0z" fill="#c93f12"/><path d="M9.500 13a3.250 3.250 0 0 0 6.500 0zM22.500 13a3.250 3.250 0 0 0 6.500 0z" fill="#ffb989"/>',
+        'flag'   => '<path d="M8 4v24" stroke="#7a3a22" stroke-width="3" stroke-linecap="round"/><path d="M9.500 5.500h15a1.500 1.500 0 0 1 1.200 2.400L22.500 12l3.200 4.100a1.500 1.500 0 0 1-1.200 2.400h-15z" fill="url(#nv-red)"/>',
         'cog'    => '<path d="M16 5v22M5 16h22M8.200 8.200l15.600 15.600M23.800 8.200 8.200 23.800" stroke="#7d5a4b" stroke-width="5" stroke-linecap="round"/><circle cx="16" cy="16" r="9" fill="url(#nv-slate)"/><circle cx="16" cy="16" r="3.800" fill="#fff"/>',
     ];
 
@@ -432,6 +451,7 @@
         __('Services') => [
             ['label' => __('Numbers'),         'route' => 'numbers.index',      'art' => 'phone',  'c' => '#d9562a'],
             ['label' => __('Logs store'),      'route' => 'logs.index',         'art' => 'bag',    'c' => '#8a4a31'],
+            ...($canSell ? [['label' => $sellName, 'route' => 'seller.index', 'art' => 'shop', 'c' => '#c93f12']] : []),
             ['label' => __('Proxies'),        'route' => 'proxies.index',     'art' => 'net',    'c' => '#8a4a31'],
             // These show "Soon" until a route with that name exists, then become links by themselves.
             ['label' => __('Telegram'),       'route' => 'telegram.index',    'art' => 'plane',  'c' => '#d9562a'],
@@ -449,12 +469,16 @@
         __('Earn & help') => [
             ['label' => __('Refer & earn'),    'route' => 'affiliates.index',   'art' => 'gift',   'c' => '#c93f12'],
             ['label' => __('Support'),         'route' => 'support.index',      'art' => 'chat',   'c' => '#d9562a'],
+            ...($canSell ? [['label' => __('Report a problem'), 'route' => 'seller.reports', 'art' => 'flag', 'c' => '#c93f12']] : []),
             ['label' => __('Our community'),   'url'   => 'group',              'art' => 'group',  'c' => '#22a565'],
         ],
     ];
 
     // orders.index -> orders.*, so detail pages keep their tab highlighted.
-    $isOn = fn (string $route) => request()->routeIs($route, Str::beforeLast($route, '.index') . '.*');
+    // Sell and Report a problem share the name "seller", so Sell only lights up on its own page.
+    $isOn = fn (string $route) => $route === 'seller.index'
+        ? request()->routeIs('seller.index')
+        : request()->routeIs($route, Str::beforeLast($route, '.index') . '.*');
 
     $icons = [
         'home'   => '<path d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5H15v-5.5a3 3 0 0 0-6 0v5.5H5.5A1.5 1.5 0 0 1 4 19z"/>',
@@ -468,6 +492,8 @@
         'user'   => '<circle cx="12" cy="8" r="4"/><path d="M4.500 20.500a7.500 7.500 0 0 1 15 0"/>',
         'logout' => '<path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"/><path d="m15.500 16.500 4.500-4.500-4.500-4.500M20 12H9.500"/>',
         'cog'    => '<circle cx="12" cy="12" r="3.2"/><path d="M12 3v2.2M12 18.8V21M21 12h-2.2M5.2 12H3M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6M18.4 18.4l-1.6-1.6M7.2 7.2 5.6 5.6"/>',
+        'shop'   => '<path d="M4 9.500 5.500 4h13L20 9.500M4 9.500a2.700 2.700 0 0 0 5.300 0 2.700 2.700 0 0 0 5.400 0 2.700 2.700 0 0 0 5.300 0M5.500 12.500V20h13v-7.500M10 20v-4.500h4V20"/>',
+        'flag'   => '<path d="M6 21V4M6 5h11.500l-2.500 4 2.500 4H6"/>',
         'menu'   => '<path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/>',
     ];
 
@@ -977,11 +1003,70 @@
     box.querySelectorAll('[data-cm-close]').forEach(function (el) { el.addEventListener('click', close); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && box.classList.contains('is-open')) close(); });
     // Every page load, shortly after the page appears.
-    window.addEventListener('load', function () { setTimeout(open, 700); });
+    // One popup at a time: when the sell popup is due, this one waits for the next page.
+    window.addEventListener('load', function () { setTimeout(function () { if (!window.sellPopupDue) open(); }, 700); });
     // Coming back with the browser's back button counts as a page load too.
-    window.addEventListener('pageshow', function (e) { if (e.persisted) setTimeout(open, 400); });
+    window.addEventListener('pageshow', function (e) { if (e.persisted && !document.querySelector('#sell-popup.is-open')) setTimeout(open, 400); });
 })();
 </script>
+
+{{-- ═══════════ Sell popup: tells users they can sell. Never shown to people who already applied. ═══════════ --}}
+@if ($canSell && $shop === null && ! request()->routeIs('seller.*'))
+@php
+    $sellKeep = rescue(fn () => rtrim(rtrim(number_format(100 - (float) \App\Support\SellerMoney::rules()->fee_percent, 2), '0'), '.'), null, false);
+    $sellDot  = fn (string $d) => '<span><svg viewBox="0 0 24 24" width="16" height="16" style="width:16px !important;height:16px !important" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $d . '</svg></span>';
+@endphp
+<div class="app-cm" id="sell-popup" role="dialog" aria-modal="true" aria-labelledby="sell-title" aria-hidden="true">
+    <div class="app-cm-bg" data-sell-later></div>
+    <div class="app-cm-box" tabindex="-1">
+        <div class="app-cm-top" aria-hidden="true">
+            <svg class="app-bars" viewBox="0 0 120 100" style="width:156px !important;height:130px !important;max-width:none !important" aria-hidden="true"><rect x="0" y="58" width="24" height="60" rx="12"/><rect x="32" y="36" width="24" height="80" rx="12"/><rect x="64" y="10" width="24" height="110" rx="12"/><circle class="app-bars-dot" cx="108" cy="8" r="17"/></svg>
+            <div class="app-sp-item is-1"><i></i><i style="width:58px"></i><span>{{ __('Sold') }}</span></div>
+            <div class="app-sp-item is-2"><i></i><i style="width:42px"></i><span>{{ __('Sold') }}</span></div>
+        </div>
+        <button type="button" class="app-cm-x" data-sell-later aria-label="{{ __('Close') }}">
+            <svg viewBox="0 0 24 24" width="16" height="16" style="width:16px !important;height:16px !important" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+        <div class="app-cm-body">
+            <div class="app-cm-ico app-sp-ico"><svg viewBox="0 0 24 24" width="27" height="27" style="width:27px !important;height:27px !important" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $icons['shop'] !!}</svg></div>
+            <h2 id="sell-title">{{ __('You can now sell here') }}</h2>
+            <p>{{ __('Open your own shop for accounts you created, or codes and licences you own.') }}</p>
+            <ul>
+                @if ($sellKeep !== null)<li>{!! $sellDot('<path d="M7 17 17 7"/><circle cx="7.500" cy="7.500" r="2.500"/><circle cx="16.500" cy="16.500" r="2.500"/>') !!}{{ __('You keep :n% of every sale', ['n' => $sellKeep]) }}</li>@endif
+                <li>{!! $sellDot('<path d="M12 3 5 6v5.500c0 4.500 3 7.500 7 9.500 4-2 7-5 7-9.500V6z"/><path d="m9 12 2.200 2.200L15.200 10"/>') !!}{{ __('We check each product, then buyers can see it') }}</li>
+                <li>{!! $sellDot('<path d="M4 9.500 12 4l8 5.500zM6 10v8M10 10v8M14 10v8M18 10v8M4 20h16"/>') !!}{{ __('Withdraw your money to your bank') }}</li>
+            </ul>
+            <a href="{{ route('seller.index') }}" class="app-cm-go" data-sell-go>{{ __('Start selling') }}</a>
+            <button type="button" class="app-cm-later" data-sell-later>{{ __('Maybe later') }}</button>
+        </div>
+    </div>
+</div>
+<script>
+(function () {
+    // How many days to wait before showing it again after "Maybe later".
+    var DAYS = 7, KEY = 'sell-popup-until';
+    var box = document.getElementById('sell-popup'), panel = box.querySelector('.app-cm-box'), last = null, until = 0;
+    try { until = Number(localStorage.getItem(KEY)) || 0; } catch (e) {}
+    if (Date.now() < until) return;
+    window.sellPopupDue = true;
+
+    function wait() { try { localStorage.setItem(KEY, String(Date.now() + DAYS * 864e5)); } catch (e) {} }
+    function open() { last = document.activeElement; box.classList.add('is-open'); box.setAttribute('aria-hidden', 'false'); panel.focus({ preventScroll: true }); }
+    function close() { wait(); box.classList.remove('is-open'); box.setAttribute('aria-hidden', 'true'); if (last && last.focus) last.focus({ preventScroll: true }); }
+
+    box.querySelectorAll('[data-sell-later]').forEach(function (el) { el.addEventListener('click', close); });
+    box.querySelector('[data-sell-go]').addEventListener('click', wait);
+    document.addEventListener('keydown', function (e) {
+        if (!box.classList.contains('is-open')) return;
+        if (e.key === 'Escape') return close();
+        if (e.key !== 'Tab') return;
+        var f = box.querySelectorAll('a, button'), a = f[0], z = f[f.length - 1], now = document.activeElement;
+        if (e.shiftKey && (now === a || now === panel)) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && now === z) { e.preventDefault(); a.focus(); }
+    });
+    window.addEventListener('load', function () { setTimeout(open, 700); });
+})();
+</script>
+@endif
 
 @stack('scripts')
 
