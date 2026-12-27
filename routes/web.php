@@ -283,6 +283,7 @@ Route::middleware(['guest', 'throttle:20,1'])->group(function () {
 });
 require __DIR__.'/auth.php';
 require __DIR__.'/followers.php';
+require __DIR__.'/seller.php';
 require __DIR__.'/proxies.php';
 require __DIR__.'/notes.php';
 require __DIR__.'/playground.php';
