@@ -1,9 +1,10 @@
 @extends('layouts.app')
 
-@section('title', __('SMS Service'))
+@section('title', $server['name'] ?? __('SMS Service'))
 
 @section('content')
 @php
+    $server = $server ?? ['slug' => $tab === 'global' ? 'all' : 'usa-1', 'mode' => $tab, 'name' => $tab === 'global' ? __('All countries') : __('United States'), 'more' => false];
     $popular = ['WhatsApp', 'Facebook', 'Telegram', 'TikTok', 'Instagram', 'Google', 'Signal', 'Tinder', 'Fiverr'];
     $logos   = is_file($file = resource_path('brand-logos.php')) ? require $file : [];
     $wallet  = config('services.numbers.currency.symbol', '₦') . number_format((float) (auth()->user()->wallet_balance ?? 0), 2);
@@ -11,6 +12,30 @@
     // Sizes are set inline so site-wide icon rules cannot shrink them.
     $line = fn (string $d, int $n = 16) => '<svg viewBox="0 0 24 24" width="' . $n . '" height="' . $n . '" style="display:block;flex-shrink:0;width:' . $n . 'px !important;height:' . $n . 'px !important;max-width:none !important" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $d . '</svg>';
     $down  = $line('<path d="m6 9 6 6 6-6"/>', 16);
+    // The customer's own past numbers, newest first. The ones still open are shown as cards above the history.
+    try {
+        $history = \Illuminate\Support\Facades\DB::table('verifications')->where('user_id', auth()->id())->orderByDesc('id')->limit(100)->get()
+            ->map(function ($v) {
+                $price = (float) $v->price;
+                $when  = \Illuminate\Support\Carbon::parse($v->created_at);
+                [$tone, $label] = match (strtolower((string) $v->status)) {
+                    'waiting'               => ['waiting', __('Waiting')],
+                    'completed'             => ['completed', __('Completed')],
+                    'cancelled', 'canceled' => ['cancelled', $v->refunded_at ? __('Refunded') : __('Cancelled')],
+                    default                 => ['cancelled', ucfirst((string) $v->status)],
+                };
+
+                return [
+                    'ref' => $v->reference, 'service' => $v->service ?: __('Number'), 'country' => $v->country, 'number' => $v->phone_number, 'code' => $v->code,
+                    'paid' => config('services.numbers.currency.symbol', '₦') . number_format($price, floor($price) == $price ? 0 : 2),
+                    'tone' => $tone, 'label' => $label, 'owed' => $tone === 'cancelled' && $label === __('Cancelled'),
+                    'day' => $when->isToday() ? __('Today') : ($when->isYesterday() ? __('Yesterday') : $when->format('j M Y')), 'time' => $when->format('g:i A'),
+                ];
+            })->all();
+    } catch (\Throwable $e) {
+        report($e);
+        $history = [];
+    }
     $phone = '<rect x="6.500" y="2.500" width="11" height="19" rx="3"/><path d="M10.500 18h3"/>';
 @endphp
 
@@ -30,12 +55,15 @@
     .nm-card { min-width:0; padding:13px 13px 15px; border:1px solid var(--line); border-radius:24px; background:var(--surface); animation:nm-rise .5s var(--ease) backwards; }
     .nm-body { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; }
 
-    /* Where: two tabs */
-    .nm-tabs { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:4px; margin-bottom:12px; padding:4px; border-radius:24px; background:var(--bg); }
-    .nm-tab { display:flex; align-items:center; justify-content:center; gap:8px; min-width:0; height:42px; padding:0 8px; border:0; border-radius:21px; background:transparent; color:var(--muted); font-size:12.5px; font-weight:600; white-space:nowrap; transition:background .25s, color .2s, box-shadow .25s; }
-    .nm-tab[aria-selected="true"] { background:var(--surface); color:var(--ink); font-weight:700; box-shadow:0 0 0 1px var(--line), 0 6px 14px -8px rgba(15,15,20,.35); }
-    .nm-tab img { display:block; width:22px; height:22px; border-radius:50%; object-fit:cover; background:none !important; }
-    .nm-tab span { color:var(--accent); }
+    /* Which server this page sells from */
+    .nm-srv { display:flex; align-items:center; gap:10px; margin:-1px 0 12px; padding:0 0 12px; border-bottom:1px solid var(--line); }
+    .nm-srv > span { display:grid; place-items:center; flex:0 0 34px; width:34px; height:34px; border-radius:50%; background:var(--peach); color:var(--accent); overflow:hidden; font-size:11px; font-weight:800; }
+    .nm-srv img { display:block; width:34px !important; height:34px !important; max-width:none; object-fit:cover; background:none !important; }
+    .nm-srv div { flex:1; min-width:0; }
+    .nm-srv b { display:block; font-size:14px; font-weight:700; letter-spacing:-.02em; line-height:1.3; }
+    .nm-srv small { display:block; font-size:11.5px; line-height:1.4; color:var(--muted); }
+    .nm .nm-srv a { flex:none; display:inline-flex; align-items:center; height:34px; padding:0 13px; border-radius:17px; background:var(--blue-t); color:var(--accent); font-size:12px; font-weight:700; white-space:nowrap; transition:transform .15s; }
+    .nm .nm-srv a:active { transform:scale(.96); }
 
     .nm .nm-label { display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin:0 0 5px 2px; font-size:12.5px; font-weight:700; letter-spacing:-.01em; line-height:1.4; color:var(--ink); }
     .nm-label small { font-size:11.5px; font-weight:500; letter-spacing:0; color:var(--muted); }
@@ -115,6 +143,29 @@
     .nm-now b { font-size:12.5px; font-weight:800; }
     .nm-more { display:flex; align-items:center; justify-content:center; height:42px; border:1px solid var(--line); border-radius:21px; font-size:12.5px; font-weight:700; color:var(--accent); }
 
+    /* History: tap a number to see its code */
+    .nm-past { border:1px solid var(--line); border-radius:20px; background:var(--surface); overflow:hidden; }
+    .nm-past details + details { border-top:1px solid var(--line); }
+    .nm-past summary { display:flex; align-items:center; gap:10px; min-height:58px; padding:8px 12px; cursor:pointer; list-style:none; -webkit-tap-highlight-color:transparent; }
+    .nm-past summary::-webkit-details-marker { display:none; }
+    .nm-past summary:focus-visible { outline:3px solid var(--accent); outline-offset:-3px; border-radius:20px; }
+    .nm-past details[open] summary { background:var(--bg); }
+    .nm-hw { flex:1; min-width:0; }
+    .nm-hw b, .nm-hw small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .nm-hw b { font-size:12.5px; font-weight:700; }
+    .nm-hw small { margin-top:1px; font-size:11.5px; color:var(--muted); font-variant-numeric:tabular-nums; }
+    .nm-hr { display:grid; justify-items:end; gap:3px; flex-shrink:0; font-size:12.5px; font-weight:700; font-variant-numeric:tabular-nums; }
+    .nm-hr .nm-badge { padding:2px 8px; font-size:10.5px; }
+    .nm-hd { padding:3px 12px 13px; background:var(--bg); }
+    .nm-hd .nm-line { margin-top:0; background:var(--surface); }
+    .nm-hd .nm-copy { background:var(--bg); }
+    .nm-hd .nm-code { margin-bottom:9px; margin-top:0; animation:none; }
+    .nm-hd .nm-code .nm-line { background:transparent; }
+    .nm-hd .nm-code .nm-copy { background:var(--surface); }
+    .nm-hd .nm-meta { flex-wrap:wrap; }
+    .nm-hd .nm-more { margin-top:10px; background:var(--surface); }
+    .nm-hmore { display:block; width:100%; height:44px; border:0; border-top:1px solid var(--line); background:transparent; color:var(--accent); font-size:12.5px; font-weight:700; }
+
     /* How it works: closed until tapped */
     .nm-how { border:1px solid var(--line); border-radius:20px; background:var(--surface); overflow:hidden; }
     .nm-how summary { display:flex; align-items:center; gap:10px; min-height:52px; padding:0 14px 0 11px; font-size:12.5px; font-weight:700; cursor:pointer; list-style:none; }
@@ -181,7 +232,7 @@
     @media (min-width:1024px) { .nm-toast { bottom:26px; } }
 
     .nm button:focus-visible, .nm a:focus-visible, .nm summary:focus-visible, .nms button:focus-visible, .nmd button:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
-    @media (max-width:359px) { .nm-card { padding:11px 10px 12px; } .nm-pops { margin:9px -10px 0; padding:2px 6px; } .nm-tab { font-size:12px; gap:6px; } }
+    @media (max-width:359px) { .nm-card { padding:11px 10px 12px; } .nm-pops { margin:9px -10px 0; padding:2px 6px; } }
 
     @keyframes nm-rise  { from { opacity:0; transform:translateY(12px); } }
     @keyframes nm-in    { from { opacity:0; transform:translateY(-4px); } }
@@ -215,20 +266,15 @@
     </section>
 
     <section class="nm-card">
-        @if ($usaEnabled || $globalEnabled)
-            <div class="nm-tabs" role="tablist" aria-label="{{ __('Where the number is from') }}" @if (! ($usaEnabled && $globalEnabled)) hidden @endif>
-                @if ($usaEnabled)
-                    <button type="button" role="tab" class="nm-tab" data-tab="usa" aria-selected="false"><img src="https://flagcdn.com/w80/us.png" alt="" onerror="this.remove()">{{ __('United States') }}</button>
-                @endif
-                @if ($globalEnabled)
-                    <button type="button" role="tab" class="nm-tab" data-tab="global" aria-selected="false"><span>{!! $line('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.500 2.700 3.800 5.700 3.800 9s-1.300 6.300-3.800 9c-2.500-2.700-3.800-5.700-3.800-9S9.500 5.700 12 3z"/>', 20) !!}</span>{{ __('All countries') }}</button>
-                @endif
-            </div>
-        @endif
+        <div class="nm-srv">
+            <span>@if ($server['mode'] === 'global'){!! $line('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.500 2.700 3.800 5.700 3.800 9s-1.300 6.300-3.800 9c-2.500-2.700-3.800-5.700-3.800-9S9.500 5.700 12 3z"/>', 18) !!}@else<img src="https://flagcdn.com/w80/us.png" alt="" onerror="this.replaceWith('US')">@endif</span>
+            <div><b>{{ $server['name'] }}</b><small>{{ $server['mode'] === 'global' ? __('Pick any country') : __('United States numbers') }}</small></div>
+            @if ($server['more'])<a href="{{ route('numbers.index') }}">{{ __('Change server') }}</a>@endif
+        </div>
 
         <div class="nm-body">
-            @if ($usaError)<p id="err-usa" class="nm-bad" hidden>{{ $usaError }}</p>@endif
-            @if ($countryError)<p id="err-global" class="nm-bad" hidden>{{ $countryError }}</p>@endif
+            @if ($usaError)<p id="err-usa" class="nm-bad" hidden><span>{{ $usaError }}</span>@if ($server['more'])<a href="{{ route('numbers.index') }}">{{ __('Try another server') }}</a>@endif</p>@endif
+            @if ($countryError)<p id="err-global" class="nm-bad" hidden><span>{{ $countryError }}</span>@if ($server['more'])<a href="{{ route('numbers.index') }}">{{ __('Try another server') }}</a>@endif</p>@endif
 
             <div id="country-step" hidden>
                 <p class="nm-label" id="l-country">{{ __('Country') }}</p>
@@ -270,8 +316,13 @@
             <div class="nm-h"><h2>{{ __('My numbers') }}</h2><span id="orders-count"></span></div>
             <div id="orders-empty" class="nm-none"><span class="nm-face">{!! $line($phone, 18) !!}</span>{{ __('Your number and its code will show up here.') }}</div>
             <div id="orders-stack" class="nm-stack" hidden></div>
-            <a id="orders-more" class="nm-more" style="margin-top:9px" hidden href="{{ Route::has('orders.index') ? route('orders.index') : '#' }}"><span id="orders-more-text"></span></a>
         </section>
+
+        <section id="history" hidden>
+            <div class="nm-h"><h2>{{ __('Number history') }}</h2><span id="history-count"></span></div>
+            <div class="nm-past" id="history-list"></div>
+        </section>
+        <a id="orders-more" class="nm-more" hidden href="{{ Route::has('orders.index') ? route('orders.index') : '#' }}"><span id="orders-more-text"></span></a>
 
         <details class="nm-how">
             <summary><span class="nm-face">?</span><span>{{ __('How it works') }}</span>{!! $down !!}</summary>
@@ -279,7 +330,8 @@
                 <iframe src="{{ $tutorial }}" title="{{ __('How it works') }}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; clipboard-write; encrypted-media; picture-in-picture" allowfullscreen></iframe>
             @endif
             <ol>
-                <li>{{ __('Choose United States or another country.') }}</li>
+                @if ($server['more'])<li>{{ __('Choose a server. If a service is not on one, try another.') }}</li>@endif
+                @if ($server['mode'] === 'global')<li>{{ __('Choose the country.') }}</li>@endif
                 <li>{{ __('Choose the app you need the code for.') }}</li>
                 <li>{{ __('Pick a price and buy the number.') }}</li>
                 <li>{{ __('Type the number in the app and ask for the code. It shows under My numbers.') }}</li>
@@ -338,8 +390,8 @@
 @push('scripts')
 @php
     $nmData = [
-        'tab' => $tab, 'pollUsa' => $pollUsa, 'pollGlobal' => $pollGlobal, 'cancelLock' => $cancelLock,
-        'countries' => $countries, 'usaServices' => $usaServices, 'orders' => $orders, 'logos' => $logos,
+        'tab' => $tab, 'mode' => $server['mode'], 'server' => $server['name'], 'pollUsa' => $pollUsa, 'pollGlobal' => $pollGlobal, 'cancelLock' => $cancelLock,
+        'countries' => $countries, 'usaServices' => $usaServices, 'orders' => $orders, 'history' => $history, 'logos' => $logos,
         'zero' => config('services.numbers.currency.symbol', '₦') . '0',
         'routes' => [
             'globalServices' => url('/numbers/services'), 'globalPrices' => route('numbers.prices'),
@@ -534,13 +586,11 @@
 
     function setTab(name) {
         source = name; country = null; globalList = []; loads++;
-        document.querySelectorAll('.nm-tab').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === name ? 'true' : 'false'));
         show($('country-step'), name === 'global');
-        show($('err-usa'), name === 'usa'); show($('err-global'), name === 'global');
+        ['usa', 'global'].forEach((k) => { if ($('err-' + k)) show($('err-' + k), name === k); });
         setFace('country', plain('globe-ico')); fill('country', 'Choose a country', n((cfg.countries || []).length) + ' countries', true);
         $('box-country').disabled = !(cfg.countries || []).length;
         error(''); clearService();
-        const url = new URL(window.location); url.searchParams.set('tab', name); history.replaceState({}, '', url);
     }
 
     async function setCountry(c) {
@@ -559,7 +609,7 @@
     function setService(s) {
         service = s; error('');
         setFace('service', face(s.name)); fill('service', s.name); flash('service');
-        if (source === 'usa') return setOptions(s.entries.map((e) => ({ code: e.code, price: e.price })));
+        if (source === 'usa') return setOptions(s.entries.map((e) => ({ code: e.code, price: e.price, available: e.available })));
         loadPrices();
     }
 
@@ -624,7 +674,7 @@
     // The search in the top card opens the services, or the countries when none is chosen yet
     $('nm-search').addEventListener('click', () => { const s = $('box-service'); (s.disabled ? $('box-country') : s).click(); });
     $('box-service').addEventListener('click', () => {
-        openSheet(source === 'global' ? country.name : 'United States', list(), (s) => {
+        openSheet(source === 'global' ? country.name : cfg.server, list(), (s) => {
             let end = null;
             if (s.price) { end = el('em', 'nm-num'); if (s.entries && s.entries.length > 1) end.append(el('small', null, 'from ')); end.append(s.price.formatted); }
             return row(face(s.name), s.name, null, end, service === s, () => setService(s));
@@ -640,7 +690,6 @@
     q.addEventListener('input', find);
     q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); q.blur(); } });
 
-    document.querySelectorAll('.nm-tab').forEach((b) => b.addEventListener('click', () => { if (b.dataset.tab !== source && !buying) setTab(b.dataset.tab); }));
     document.querySelectorAll('.nm-pop').forEach((chip) => {
         chip.prepend(face(chip.dataset.popular));
         chip.addEventListener('click', () => {
@@ -682,7 +731,7 @@
             if (over) hidden++;
         });
 
-        show($('orders-more'), orders.size > 0);
+        show($('orders-more'), orders.size > 0 || (cfg.history || []).length > 0);
         $('orders-more-text').textContent = hidden ? hidden + ' more. View all' : 'View all orders';
     }
 
@@ -849,10 +898,52 @@
     (cfg.orders || []).slice().reverse().forEach(upsert);
     syncPanel();
 
+    /* ═══════════════ Number history ═══════════════
+       Every number bought before, without the ones already shown as cards above. */
+    (function () {
+        const past = (cfg.history || []).filter((h) => !orders.has(h.ref)), list = $('history-list'), STEP = 5;
+        let shown = 0;
+        if (!past.length) return;
+
+        function detail(h) {
+            const box = el('div', 'nm-hd');
+            if (h.code) {
+                const c = el('div', 'nm-code'), row = el('div', 'nm-line');
+                row.style.cssText = 'margin:4px 0 0;padding:0';
+                row.append(el('span', 'nm-mono', h.code), copyButton(() => h.code, 'Copy code'));
+                c.append(el('p', null, 'Your code'), row); box.append(c);
+            }
+            if (h.number) { const row = el('div', 'nm-line'); row.append(el('span', 'nm-mono', h.number), copyButton(() => h.number, 'Copy number')); box.append(row); }
+            const meta = el('div', 'nm-meta'); meta.append(el('span', null, h.ref), el('span', null, h.day + ', ' + h.time)); box.append(meta);
+            // Something is still to be done for this one: the Orders page has the button.
+            const url = $('orders-more').getAttribute('href');
+            if ((h.owed || h.tone === 'waiting') && url !== '#') { const a = el('a', 'nm-more', h.owed ? 'Check refund in Orders' : 'Open in Orders'); a.href = url; box.append(a); }
+            return box;
+        }
+
+        function more() {
+            const old = list.querySelector('.nm-hmore'); if (old) old.remove();
+            past.slice(shown, shown + (shown ? 2 * STEP : STEP)).forEach((h) => {
+                const d = el('details'), s = el('summary'), who = el('span', 'nm-hw'), right = el('span', 'nm-hr');
+                who.append(el('b', null, h.service + (h.country ? ' · ' + h.country : '')), el('small', null, h.day + ' · ' + (h.number || h.time)));
+                right.append(el('span', null, h.paid), el('span', 'nm-badge ' + h.tone, h.label));
+                s.append(face(h.service), who, right); d.append(s);
+                d.addEventListener('toggle', () => { if (d.open && d.children.length === 1) d.append(detail(h)); });
+                list.append(d);
+            });
+            shown = Math.min(past.length, shown + (shown ? 2 * STEP : STEP));
+            if (shown < past.length) { const b = el('button', 'nm-hmore', 'Show more'); b.type = 'button'; b.addEventListener('click', more); list.append(b); }
+        }
+
+        $('history-count').textContent = past.length === 1 ? '1 number' : past.length > 99 ? 'Last 100' : past.length + ' numbers';
+        show($('history'), true);
+        more();
+    })();
+
     let sweeping = false;
 
     function gap(mode) {
-        const base = (mode === 'usa' ? cfg.pollUsa : cfg.pollGlobal) * 1000;
+        const base = (mode === 'usa' ? cfg.pollUsa : mode === 'usa2' ? 5 : cfg.pollGlobal) * 1000;
         return Math.max(base, waiting() * 1300);
     }
 
@@ -957,7 +1048,7 @@
         buying = true; modal.close(); error(''); draw();
 
         const global = source === 'global';
-        const payload = global ? { mode: 'global', quote: pick.quote, service_name: service.name } : { mode: 'usa', code: pick.code };
+        const payload = global ? { mode: 'global', quote: pick.quote, service_name: service.name } : { mode: cfg.mode, code: pick.code, expect: pick.price.amount };
         let res = null;
         try { res = await api(cfg.routes.purchase, { method: 'POST', body: JSON.stringify(payload) }); } catch (e) { console.error('purchase', e); }
         buying = false;
@@ -972,6 +1063,7 @@
         if (!res.ok) {
             const message = res.body.message || 'Could not buy this number.';
             if (res.body.code === 'INSUFFICIENT_FUNDS') return error(message, 'funds');
+            if (res.body.code === 'PRICE_CHANGED') return error(message, 'reload');
             error(message);
             if (global) loadPrices(true);
             return;

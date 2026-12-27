@@ -50,35 +50,90 @@ class NumberController extends Controller
 
     // ═════════════════════════ Pages ═════════════════════════
 
+    /** The servers: address word => [order mode, name, what it is]. */
+    private const SERVERS = [
+        'usa-1' => ['usa', 'USA Server 1', 'United States numbers'],
+        'usa-2' => ['usa2', 'USA Server 2', 'United States numbers'],
+        'all'   => ['global', 'All countries', 'Numbers from other countries'],
+    ];
+
+    /**
+     * /numbers               choose a server
+     * /numbers?server=usa-1  one server's own page
+     */
     public function index(Request $request)
     {
-        $usaEnabled    = (bool) $this->setting('numbers.usa.enabled', true);
-        $globalEnabled = (bool) $this->setting('numbers.global.enabled', true);
+        $open = $this->openServers();
 
-        abort_if(! $usaEnabled && ! $globalEnabled, 503, __('Number service is temporarily unavailable.'));
+        abort_if($open === [], 503, __('Number service is temporarily unavailable.'));
 
-        $tab = $request->query('tab') === 'global' ? 'global' : 'usa';
-        if ($tab === 'usa' && ! $usaEnabled)       $tab = 'global';
-        if ($tab === 'global' && ! $globalEnabled) $tab = 'usa';
+        // Older links use ?tab=usa and ?tab=global.
+        $asked = $request->query('server') ?? ['usa' => 'usa-1', 'global' => 'all'][(string) (is_string($t = $request->query('tab')) ? $t : '')] ?? null;
 
-        $catalogue = $usaEnabled ? $this->usaCatalogue() : ['ok' => true, 'data' => []];
-        $countries = $globalEnabled ? $this->countries() : ['ok' => true, 'data' => []];
+        if (is_string($asked) && isset($open[$asked])) {
+            return $this->serverPage($request, $asked, $open);
+        }
+        if (count($open) === 1) {
+            return $this->serverPage($request, array_key_first($open), $open);
+        }
+
+        return view('numbers.servers', [
+            'servers' => collect($open)->map(fn ($s, $slug) => [
+                'slug' => $slug, 'name' => __($s[1]), 'about' => __($s[2]), 'global' => $s[0] === 'global',
+            ] + $this->glance($s[0]))->values(),
+            'orders'  => $this->activeOrders($request)->where('status', 'Waiting')->values()
+                ->map(fn ($o) => $o + ['server' => collect($open)->search(fn ($s) => $s[0] === $o['mode']) ?: array_key_first($open)]),
+        ]);
+    }
+
+    private function openServers(): array
+    {
+        return array_filter(self::SERVERS, fn ($s) => $this->serverOpen($s[0]));
+    }
+
+    private function serverOpen(string $mode): bool
+    {
+        return (bool) $this->setting('numbers.' . $mode . '.enabled', true)
+            && ($mode !== 'usa2' || \App\Support\NumberServer2::ready());
+    }
+
+    private function serverPage(Request $request, string $slug, array $open)
+    {
+        [$mode, $name] = $open[$slug];
+        $global = $mode === 'global';
+        $list   = $global ? $this->countries() : $this->catalogueOf($mode);
 
         return view('numbers.index', [
-            'tab'           => $tab,
-            'usaEnabled'    => $usaEnabled,
-            'globalEnabled' => $globalEnabled,
+            'server'        => ['slug' => $slug, 'mode' => $mode, 'name' => __($name), 'more' => count($open) > 1],
+            'tab'           => $global ? 'global' : 'usa',
+            'usaEnabled'    => ! $global,
+            'globalEnabled' => $global,
             'orders'        => $this->activeOrders($request),
             'balance'       => $this->moneyRaw($this->balance($request)),
             'tutorial'      => (string) $this->setting('site.tutorial_url', ''),
-            'usaServices'   => $catalogue['ok'] ? $this->presentCatalogue($catalogue['data']) : collect(),
-            'usaError'      => $catalogue['ok'] ? null : $this->message($catalogue),
-            'countries'     => $countries['ok'] ? $this->presentCountries($countries['data']) : collect(),
-            'countryError'  => $countries['ok'] ? null : $this->message($countries),
+            'usaServices'   => ! $global && $list['ok'] ? $this->presentCatalogue($list['data'], $mode) : collect(),
+            'usaError'      => $global || $list['ok'] ? null : $this->message($list),
+            'countries'     => $global && $list['ok'] ? $this->presentCountries($list['data']) : collect(),
+            'countryError'  => ! $global || $list['ok'] ? null : $this->message($list),
             'pollUsa'       => config('services.numbers.usa.poll'),
             'pollGlobal'    => config('services.numbers.global.poll'),
             'cancelLock'    => $this->setting('numbers.cancel_lock'),
         ]);
+    }
+
+    /** A few words for the choosing page. Reads only what is already saved, so that page never waits for a supplier. */
+    private function glance(string $mode): array
+    {
+        if ($mode === 'global') {
+            $saved = Cache::get('numbers:global:countries') ?? Cache::get('numbers:global:countries:last');
+
+            return ['count' => $saved ? $this->presentCountries($saved)->count() : 0, 'from' => null];
+        }
+
+        $saved = Cache::get("numbers:$mode:catalogue") ?? Cache::get("numbers:$mode:catalogue:last");
+        $list  = $saved ? $this->presentCatalogue($saved, $mode) : collect();
+
+        return ['count' => $list->pluck('name')->unique()->count(), 'from' => $list->sortBy('price.amount')->first()['price']['formatted'] ?? null];
     }
 
     /** Everything still in flight, so a page reload never loses an order. */
@@ -211,7 +266,7 @@ class NumberController extends Controller
      */
     public function purchase(Request $request): JsonResponse
     {
-        $request->validate(['mode' => ['required', Rule::in(['usa', 'global'])]]);
+        $request->validate(['mode' => ['required', Rule::in(['usa', 'usa2', 'global'])]]);
 
         $lock = Cache::lock('numbers:buy:' . $request->user()->id, self::PURCHASE_LOCK_SECONDS);
 
@@ -231,12 +286,12 @@ class NumberController extends Controller
         $mode   = $request->input('mode');
         $userId = $request->user()->id;
 
-        if (! (bool) $this->setting('numbers.' . $mode . '.enabled', true)) {
+        if (! $this->serverOpen($mode)) {
             return $this->fail(['code' => 'POOL_DISABLED', 'status' => 422]);
         }
 
         // ── 1. Price it ──────────────────────────────────────────────
-        $intent = $mode === 'usa' ? $this->usaIntent($request) : $this->globalIntent($request);
+        $intent = $mode === 'global' ? $this->globalIntent($request) : $this->usaIntent($request, $mode);
 
         if (isset($intent['error'])) {
             return $this->fail($intent['error']);
@@ -256,6 +311,11 @@ class NumberController extends Controller
 
         if ($price <= 0) {
             return $this->fail(['code' => 'INVALID_SERVICE', 'status' => 422]);
+        }
+
+        // The price the customer agreed to. If ours went up since the page opened, ask again.
+        if (is_numeric($request->input('expect')) && $price > (float) $request->input('expect') + 0.01) {
+            return $this->fail(['code' => 'PRICE_CHANGED', 'status' => 422, 'price' => $this->format($price)]);
         }
 
         // ── 2. Take the money ────────────────────────────────────────
@@ -302,6 +362,14 @@ class NumberController extends Controller
             $this->reverseHold($userId, $price, $hold);
 
             return $this->fail($response);
+        }
+
+        // This server says what it really charged us.
+        if ($mode === 'usa2' && isset($response['data']['cost'])) {
+            if ($response['data']['cost'] > $cost + 0.0001) {
+                Log::warning('Numbers server 2 charged more than its list price', ['listed' => $cost, 'charged' => $response['data']['cost']]);
+            }
+            $cost = (float) $response['data']['cost'];
         }
 
         // ── 5. Succeeded: record it and tie the debit to the order ───
@@ -365,18 +433,22 @@ class NumberController extends Controller
         ];
     }
 
-    private function usaIntent(Request $request): array
+    private function usaIntent(Request $request, string $mode = 'usa'): array
     {
         $input = $request->validate(['code' => ['required', 'string', 'max:64']]);
 
-        $service = collect($this->usaCatalogue()['data'] ?? [])->firstWhere('code', $input['code']);
+        $service = collect($this->catalogueOf($mode)['data'] ?? [])->first(fn ($s) => (string) $s['code'] === $input['code']);
 
         if (! $service) {
             return ['error' => $this->err('INVALID_SERVICE', 422)];
         }
 
-        if (\App\Support\NumberOverrides::serviceBlocked($service['name'] ?? null, $service['code'] ?? null)) {
+        if ($this->hidden($service, $mode)) {
             return ['error' => $this->err('INVALID_SERVICE', 422)];
+        }
+
+        if ($mode === 'usa2' && ($service['available'] ?? 1) < 1) {
+            return ['error' => $this->err('OUT_OF_STOCK', 422)];
         }
 
         return [
@@ -546,7 +618,8 @@ class NumberController extends Controller
             return;
         }
 
-        DB::table('verifications')->where('id', $order->id)->update(array_filter([
+        // A refund that finished while we were asking must stay as it is.
+        DB::table('verifications')->where('id', $order->id)->whereNull('refunded_at')->update(array_filter([
             'status'           => $next,
             'code'             => $code ?: $order->code,
             'code_received_at' => $code && ! $order->code ? now() : null,
@@ -627,6 +700,11 @@ class NumberController extends Controller
         ], true);
 
         if (! $response['ok'] && ! $goneUpstream) {
+            // Server 2 may hold a new number for up to 5 minutes. Say how long is left.
+            if ($order->gateway === 'usa2' && ($response['code'] ?? null) === 'TOO_EARLY') {
+                $response['message'] = max(15, 300 - (time() - strtotime($order->purchased_at ?? $order->created_at))) . ' seconds';
+            }
+
             return $this->fail($response);
         }
 
@@ -839,6 +917,17 @@ class NumberController extends Controller
      */
     private function call(string $gateway, string $method, string $path, array $payload = []): array
     {
+        if ($gateway === 'usa2') {
+            $id = rawurldecode((string) preg_replace('~^/(check|cancel)/~', '', $path));
+
+            return match (true) {
+                $path === '/purchase'                => \App\Support\NumberServer2::rent((string) $payload['app']),
+                str_starts_with($path, '/check/')    => \App\Support\NumberServer2::check($id),
+                str_starts_with($path, '/cancel/')   => \App\Support\NumberServer2::cancel($id),
+                default                              => \App\Support\NumberServer2::services(),
+            };
+        }
+
         try {
             $response = $method === 'get'
                 ? $this->client($gateway)->get($path, $payload)
@@ -884,9 +973,14 @@ class NumberController extends Controller
 
     // ══════════════════════ Admin catalog ════════════════════
 
-    public function catalogServiceNames(): array
+    /** $mode: usa for server 1, usa2 for server 2. */
+    public function catalogServiceNames(string $mode = 'usa'): array
     {
-        $usa = $this->usaCatalogue();
+        if ($mode === 'usa2' && ! \App\Support\NumberServer2::ready()) {
+            return [];
+        }
+
+        $usa = $this->catalogueOf($mode);
         if (! ($usa['ok'] ?? false)) {
             return [];
         }
@@ -959,6 +1053,34 @@ class NumberController extends Controller
     }
 
     // ═════════════════════════ Caches ════════════════════════
+
+    /** One USA server's services. Server 2 is kept for one minute only, because its stock and prices move. */
+    private function catalogueOf(string $mode): array
+    {
+        if ($mode !== 'usa2') {
+            return $this->usaCatalogue();
+        }
+
+        $key = 'numbers:usa2:catalogue';
+
+        if (($cached = Cache::get($key)) !== null) {
+            return ['ok' => true, 'status' => 200, 'data' => $cached, 'message' => null, 'code' => null];
+        }
+
+        $response = $this->call('usa2', 'get', '/services');
+
+        if ($response['ok']) {
+            Cache::put($key, $response['data'], 60);
+            Cache::put($key . ':last', $response['data'], 600);
+
+            return $response;
+        }
+
+        // The last list is fine for a few minutes when the supplier is slow.
+        return ($stale = Cache::get($key . ':last')) !== null
+            ? ['ok' => true, 'status' => 200, 'data' => $stale, 'message' => null, 'code' => 'STALE']
+            : $response;
+    }
 
     private function usaCatalogue(bool $fresh = false): array
     {
@@ -1077,15 +1199,23 @@ class NumberController extends Controller
 
     // ════════════════════════ Presenters ═════════════════════
 
-    private function presentCatalogue(mixed $catalogue)
+    /** Hidden in the admin. Server 2 codes get their own word in front, so the two servers never mix. */
+    private function hidden(array $service, string $mode): bool
+    {
+        $code = $service['code'] ?? null;
+
+        return \App\Support\NumberOverrides::serviceBlocked($service['name'] ?? null, $mode === 'usa2' ? 'usa2:' . $code : $code);
+    }
+
+    private function presentCatalogue(mixed $catalogue, string $mode = 'usa')
     {
         return collect($catalogue ?? [])
-            ->reject(fn ($s) => \App\Support\NumberOverrides::serviceBlocked($s['name'] ?? null, $s['code'] ?? null))
+            ->reject(fn ($s) => $this->hidden($s, $mode) || ($mode === 'usa2' && ($s['available'] ?? 0) < 1))
             ->map(fn ($s) => [
-                'code'  => $s['code'],
+                'code'  => (string) $s['code'],
                 'name'  => $s['name'],
                 'price' => $this->money((float) $s['price'], $s['name'] ?? null),
-            ])
+            ] + ($mode === 'usa2' ? ['available' => $s['available']] : []))
             ->sortBy(fn ($s) => [mb_strtolower($s['name']), $s['price']['amount']])
             ->values();
     }
@@ -1193,6 +1323,8 @@ class NumberController extends Controller
             'success'     => false,
             'message'     => $this->message($response),
             'retry_after' => $this->secondsRemaining($response),
+            // Tells the page this is a clear answer: nothing was bought and nothing was charged.
+            'code'        => ($response['code'] ?? null) === 'PRICE_CHANGED' ? 'PRICE_CHANGED' : 'NOT_DONE',
         ], $this->status($response));
     }
 
@@ -1201,8 +1333,9 @@ class NumberController extends Controller
         return match ($response['code'] ?? null) {
             'OUT_OF_STOCK'              => __('That service just sold out. Pick another or try again in a moment.'),
             'PROVIDER_DISABLED'         => __('That service is switched off right now.'),
-            'POOL_DISABLED'             => __('This service is currently unavailable. Please try the other tab.'),
+            'POOL_DISABLED'             => __('This service is currently unavailable. Please choose another server.'),
             'INVALID_SERVICE'           => __('That service is no longer available — refresh the list.'),
+            'PRICE_CHANGED'             => __('The price is now :price. Check it and buy again.', ['price' => $response['price'] ?? '']),
             'QUOTE_EXPIRED',
             'INVALID_PRICE',
             'PRICE_VERIFICATION_FAILED' => __('That price has expired. Check prices again.'),

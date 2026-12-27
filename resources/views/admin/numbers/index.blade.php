@@ -33,12 +33,14 @@
         return new \Illuminate\Support\HtmlString('<i class="nc-face" aria-hidden="true">' . e(mb_strtoupper(mb_substr(trim($name), 0, 1)) ?: '#') . '</i>');
     };
     $ncSym  = config('services.numbers.currency.symbol', '₦');
-    $ncTabs = ['services' => __('USA services'), 'countries' => __('Countries'), 'tiers' => __('Single prices'), 'pricing' => __('Extra profit')];
+    $services2 = $services2 ?? collect();
+    $ncTabs = ['services' => __('USA Server 1'), 'services2' => __('USA Server 2'), 'countries' => __('Countries'), 'tiers' => __('Single prices'), 'pricing' => __('Extra profit')];
     $ncLists = [
         'services'  => ['rows' => $services,  'type' => 'block_service', 'find' => __('Find a service'), 'none' => __('The services did not load'), 'one' => __('services')],
+        'services2' => ['rows' => $services2, 'type' => 'block_service', 'find' => __('Find a service'), 'none' => __('USA Server 2 has no services to show'), 'one' => __('services')],
         'countries' => ['rows' => $countries, 'type' => 'block_country', 'find' => __('Find a country'), 'none' => __('The countries did not load'), 'one' => __('countries')],
     ];
-    $ncHidden = $services->where('blocked', true)->count() + $countries->where('blocked', true)->count() + $hiddenTiers;
+    $ncHidden = $services->where('blocked', true)->count() + $services2->where('blocked', true)->count() + $countries->where('blocked', true)->count() + $hiddenTiers;
 @endphp
 
 @section('content')
@@ -150,9 +152,10 @@
 
     <section class="nc-top">
         <span aria-hidden="true">@foreach ([34, 56, 82] as $h)<i style="height:{{ $h }}%;--n:{{ $loop->index }}"></i>@endforeach</span>
-        <small>{{ __('USA services on sale') }}</small>
+        <small>{{ __('USA Server 1 services on sale') }}</small>
         <b id="nc-n-services">{{ number_format($services->where('blocked', false)->count()) }}</b>
         <div class="nc-facts">
+            <div><b id="nc-n-services2">{{ number_format($services2->where('blocked', false)->count()) }}</b> {{ __('on USA Server 2') }}</div>
             <div><b id="nc-n-countries">{{ number_format($countries->where('blocked', false)->count()) }}</b> {{ __('countries on sale') }}</div>
             <div><b id="nc-n-hidden">{{ number_format($ncHidden) }}</b> {{ __('hidden by you') }}</div>
             <div><b>{{ number_format($priceRules->filter(fn ($r) => (bool) $r->active)->count()) }}</b> {{ __('profit rules on') }}</div>
@@ -161,7 +164,7 @@
 
     <div class="nc-tabs" role="tablist" aria-label="{{ __('Numbers catalog') }}">
         @foreach ($ncTabs as $key => $label)
-            <button type="button" class="nc-tab" role="tab" id="nc-t-{{ $key }}" data-tab="{{ $key }}" aria-controls="nc-{{ $key }}" aria-selected="{{ $loop->first ? 'true' : 'false' }}">{{ $ncIcon($key) }}{{ $label }}</button>
+            <button type="button" class="nc-tab" role="tab" id="nc-t-{{ $key }}" data-tab="{{ $key }}" aria-controls="nc-{{ $key }}" aria-selected="{{ $loop->first ? 'true' : 'false' }}">{{ $ncIcon($key === 'services2' ? 'services' : $key) }}{{ $label }}</button>
         @endforeach
     </div>
 
@@ -232,7 +235,7 @@
                     </div>
                 </div>
                 <label class="nc-f" id="nc-tf" hidden><b id="nc-tl"></b><input class="nc-in" name="target" id="nc-target" maxlength="255" autocapitalize="off" spellcheck="false"></label>
-                <datalist id="nc-dl-service">@foreach ($services->pluck('name')->unique() as $n)<option value="{{ $n }}">@endforeach</datalist>
+                <datalist id="nc-dl-service">@foreach ($services->pluck('name')->merge($services2->pluck('name'))->unique() as $n)<option value="{{ $n }}">@endforeach</datalist>
                 <datalist id="nc-dl-country">@foreach ($countries as $c)<option value="{{ $c['name'] }}">@endforeach</datalist>
                 <div class="nc-f"><b id="nc-l2">{{ __('Kind') }}</b>
                     <div class="nc-pick" role="radiogroup" aria-labelledby="nc-l2">

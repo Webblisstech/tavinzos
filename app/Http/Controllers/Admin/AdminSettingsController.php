@@ -49,8 +49,11 @@ class AdminSettingsController extends Controller
         // ── Numbers ───────────────────────────────────────────────────
         'numbers.cancel_lock'        => ['int',    'Numbers', 'Cancel lock (seconds)', 'How long before a waiting number can be cancelled.', 'number'],
         'numbers.max_active_per_user'=> ['int',    'Numbers', 'Max active per user', 'How many waiting numbers a customer may hold.', 'number'],
-        'numbers.usa.enabled'        => ['bool',   'Numbers', 'USA pool enabled', 'Show the USA numbers tab.', 'toggle'],
-        'numbers.global.enabled'     => ['bool',   'Numbers', 'Global pool enabled', 'Show the All-countries tab.', 'toggle'],
+        'numbers.usa.enabled'        => ['bool',   'Numbers', 'USA Server 1', 'Show USA Server 1 to customers.', 'toggle'],
+        'numbers.usa2.enabled'       => ['bool',   'Numbers', 'USA Server 2', 'It shows to customers when this is on, the address and key are saved, and numbers-server2.sql has been run.', 'toggle'],
+        'numbers.usa2.api_base'      => ['string', 'Numbers', 'USA Server 2 address', 'The API address from your supplier. Must start with https://', 'text'],
+        'numbers.usa2.api_key'       => ['secret', 'Numbers', 'USA Server 2 key', 'The API key from your supplier. Never shown to customers.', 'secret'],
+        'numbers.global.enabled'     => ['bool',   'Numbers', 'All countries', 'Show the All countries server to customers.', 'toggle'],
 
         // ── Payments ──────────────────────────────────────────────────
         'payment.gateway_name'       => ['string', 'Payments', 'Gateway name', 'Shown to customers on the wallet page.', 'text'],
@@ -299,7 +302,7 @@ class AdminSettingsController extends Controller
 
         // The whole site reads settings through a 5-minute cache: clear it so the change is live now.
         // A new key or address for a shop should be tried at once too.
-        foreach (['settings', 'telegram:services', 'telegram:down', 'grow:services', 'grow:currency', 'grow:down', 'grow:igdown', 'play:down', 'proxies:down', 'proxies:cats'] as $name) {
+        foreach (['settings', 'telegram:services', 'telegram:down', 'grow:services', 'grow:currency', 'grow:down', 'grow:igdown', 'play:down', 'proxies:down', 'proxies:cats', 'numbers:usa2:catalogue', 'numbers:usa2:catalogue:last', 'numbers:usa2:table'] as $name) {
             Cache::forget($name);
         }
 
@@ -379,6 +382,7 @@ class AdminSettingsController extends Controller
             'telegram.markup_value' => (string) TelegramShop::markupValue(),
             'followers.enabled'      => GrowApi::enabled() ? '1' : '0',
             'proxies.enabled'         => '1',
+            'numbers.usa2.enabled'    => '1',
             'playground.enabled'      => PlayApi::enabled() ? '1' : '0',
             'playground.markup_mode'  => PlayShop::markupMode(),
             'playground.markup_value' => (string) PlayShop::markupValue(),
