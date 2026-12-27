@@ -19,12 +19,15 @@ use Illuminate\Support\Facades\Route;
  */
 class Broadcast
 {
-    public const MAX_PER_HOUR = 5000;
+    public const MAX_PER_HOUR = 100000;
+
+    /** Saved as the hourly number when there is no limit: send as fast as the mail service takes them. */
+    public const ALL_AT_ONCE = 0;
 
     /** This many failures in a row means the mail server is refusing us, so we stop and wait. */
     private const FAILS_TO_PAUSE = 5;
 
-    private const RUN_SECONDS = 45;
+    private const RUN_SECONDS = 50;
 
     /** key => [name, what it means] */
     public static function audiences(): array
@@ -71,34 +74,43 @@ class Broadcast
 
     // ═════════════════════════ Sending ═════════════════════════
 
-    /** Called by the scheduler every minute. */
-    public static function run(): void
+    /**
+     * Called by the scheduler every minute, once for each worker. Several workers
+     * can share one broadcast, because each customer is claimed by only one of them.
+     */
+    public static function run(int $worker = 1): void
     {
         Cache::put('broadcast:beat', time(), 86400);
 
-        $lock = Cache::lock('broadcast:run', 300);
+        $lock = Cache::lock('broadcast:run' . ($worker > 1 ? ':' . $worker : ''), 300);
         if (! $lock->get()) {
             return;
         }
 
         try {
-            self::work(time() + self::RUN_SECONDS);
+            self::work(time() + self::RUN_SECONDS, $worker);
         } finally {
             $lock->release();
         }
     }
 
-    private static function work(int $until): void
+    private static function work(int $until, int $worker = 1): void
     {
         $b = DB::table('email_broadcasts')->where('status', 'sending')->orderBy('id')->first();
         if (! $b || ! self::linkReady()) {
             return;
         }
 
+        $fast = (int) $b->per_hour === self::ALL_AT_ONCE;
+
+        // With an hourly limit one worker does it alone, so the limit can never be passed.
+        if (! $fast && $worker > 1) {
+            return;
+        }
+
         // Spread over the hour, and never more than the hourly limit across all broadcasts.
-        $lastHour = DB::table('email_broadcast_sends')->where('at', '>', now()->subHour())->count();
-        $left     = min((int) ceil($b->per_hour / 60), $b->per_hour - $lastHour);
-        $fails    = [];
+        $left  = $fast ? PHP_INT_MAX : min((int) ceil($b->per_hour / 60), $b->per_hour - DB::table('email_broadcast_sends')->where('at', '>', now()->subHour())->count());
+        $fails = [];
 
         while ($left > 0 && time() < $until) {
             // Pause and Stop work at once, even in the middle of a run.
@@ -145,6 +157,9 @@ class Broadcast
                 self::pauseForMail($b->id, $fails, $error);
 
                 return;
+            }
+            if ($fast) {
+                usleep(500000 * count($fails));   // the service may only want us to slow down for a moment
             }
         }
 
@@ -204,11 +219,16 @@ class Broadcast
     /** The mail server is refusing us. Wait for the admin, and try these people again afterwards. */
     private static function pauseForMail(int $id, array $userIds, string $error): void
     {
-        $n = DB::table('email_broadcast_sends')->where('broadcast_id', $id)->whereIn('user_id', $userIds)->where('status', 'failed')->update(['status' => 'again']);
-
         DB::table('email_broadcasts')->where('id', $id)->where('status', 'sending')->update([
             'status' => 'paused', 'problem' => mb_substr($error ?: 'The mail server refused the emails.', 0, 250), 'updated_at' => now(),
         ]);
+
+        // Finished or stopped in the meantime: these stay "failed", where the admin can see and retry them.
+        if (DB::table('email_broadcasts')->where('id', $id)->value('status') !== 'paused') {
+            return;
+        }
+
+        $n = DB::table('email_broadcast_sends')->where('broadcast_id', $id)->whereIn('user_id', $userIds)->where('status', 'failed')->update(['status' => 'again']);
         DB::table('email_broadcasts')->where('id', $id)->decrement('failed', $n);
     }
 

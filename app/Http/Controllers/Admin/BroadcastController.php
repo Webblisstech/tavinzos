@@ -23,7 +23,7 @@ class BroadcastController extends Controller
         return view('admin.broadcasts.index', [
             'groups'  => $groups,
             'items'   => DB::table('email_broadcasts')->orderByDesc('id')->limit(30)->get()->map(fn ($b) => $this->present($b)),
-            'perHour' => (int) (DB::table('email_broadcasts')->orderByDesc('id')->value('per_hour') ?: 200),
+            'perHour' => (int) (DB::table('email_broadcasts')->orderByDesc('id')->value('per_hour') ?? Broadcast::ALL_AT_ONCE),
             'maxHour' => Broadcast::MAX_PER_HOUR,
             'offs'    => DB::table('email_unsubscribes')->count(),
             'linkOk'  => Broadcast::linkReady(),
@@ -80,7 +80,7 @@ class BroadcastController extends Controller
         $data = $request->validate([
             'uid'      => ['required', 'string', 'regex:/^[a-z0-9-]{10,40}$/'],
             'audience' => ['required', 'in:' . implode(',', array_keys(Broadcast::audiences()))],
-            'per_hour' => ['required', 'integer', 'min:10', 'max:' . Broadcast::MAX_PER_HOUR],
+            'per_hour' => ['required', 'integer', 'min:0', 'max:' . Broadcast::MAX_PER_HOUR],
         ]);
 
         if (! Broadcast::linkReady()) {
@@ -169,6 +169,18 @@ class BroadcastController extends Controller
         ];
     }
 
+    /** Minutes left. All at once has no fixed speed, so it goes by how many went out in the last 2 minutes. */
+    private function minutes(object $b, int $left): ?int
+    {
+        if ((int) $b->per_hour !== Broadcast::ALL_AT_ONCE) {
+            return (int) ceil($left / $b->per_hour * 60);
+        }
+
+        $two = DB::table('email_broadcast_sends')->where('broadcast_id', $b->id)->where('at', '>', now()->subMinutes(2))->count();
+
+        return $two ? (int) ceil($left / $two * 2) : null;
+    }
+
     private function present(object $b): array
     {
         $over = in_array($b->status, ['done', 'stopped'], true);
@@ -180,7 +192,7 @@ class BroadcastController extends Controller
             'group' => Broadcast::audiences()[$b->audience][0] ?? $b->audience,
             'total' => (int) $b->total, 'sent' => (int) $b->sent, 'failed' => (int) $b->failed,
             'percent' => $b->status === 'done' ? 100 : ($b->total ? min(100, (int) floor($did / $b->total * 100)) : 0),
-            'minutes' => $b->status === 'sending' ? (int) ceil($left / max(1, $b->per_hour) * 60) : null,
+            'minutes' => $b->status === 'sending' ? $this->minutes($b, $left) : null,
             'problem' => $b->problem, 'by' => $b->created_by,
             'when' => \Illuminate\Support\Carbon::parse($b->created_at)->format('j M Y, g:i A'),
         ];

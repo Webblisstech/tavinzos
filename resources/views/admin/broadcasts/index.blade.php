@@ -69,7 +69,14 @@
                     @foreach ($groups as $g)<label><input type="radio" name="audience" value="{{ $g['key'] }}" data-n="{{ $g['count'] }}" @checked($loop->first)><span><i>{{ $g['name'] }}<small>{{ $g['about'] }}</small></i><em>{{ number_format($g['count']) }}</em></span></label>@endforeach
                 </div>
             </div>
-            <label class="be-f"><b>{{ __('Emails each hour') }}</b><input class="be-inp" name="per_hour" inputmode="numeric" maxlength="4" value="{{ $perHour }}"><small id="be-time"></small></label>
+            <div class="be-f"><b id="be-how">{{ __('How fast') }}</b>
+                <div class="be-pick" role="radiogroup" aria-labelledby="be-how">
+                    <label><input type="radio" name="speed" value="all" @checked($perHour === 0)><span><i>{{ __('All at once') }}<small>{{ __('For a mailing service with a big limit') }}</small></i></span></label>
+                    <label><input type="radio" name="speed" value="slow" @checked($perHour !== 0)><span><i>{{ __('Slowly') }}<small>{{ __('For hosting mail with an hourly limit') }}</small></i></span></label>
+                </div>
+                <label id="be-slow" style="display:block;margin:12px 0 0"><b style="display:block;margin-bottom:6px;font-size:13px">{{ __('Emails each hour') }}</b><input class="be-inp" name="per_hour" inputmode="numeric" maxlength="6" value="{{ $perHour ?: 200 }}"></label>
+                <small id="be-time"></small>
+            </div>
             <p class="be-say" id="be-say" role="alert" hidden></p>
             <button type="submit" class="be-go" id="be-send"></button>
         </form>
@@ -124,11 +131,11 @@
     const KEY = 'be-draft', put = () => { try { localStorage.setItem(KEY, JSON.stringify(words())); } catch (e) {} };
     try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (d) Object.keys(words()).forEach((k) => { f[k].value = d[k] || ''; }); } catch (e) {}
 
-    const people = () => Number(form.querySelector('[name=audience]:checked').dataset.n), rate = () => parseInt(f.per_hour.value.replace(/\D/g, ''), 10) || 0;
+    const people = () => Number(form.querySelector('[name=audience]:checked').dataset.n), fast = () => f.speed.value === 'all', rate = () => (fast() ? 0 : parseInt(f.per_hour.value.replace(/\D/g, ''), 10) || 0), okRate = () => fast() || (rate() >= 10 && rate() <= BE.max);
     function long(min) { return min < 60 ? 'about ' + Math.max(1, min) + ' min' : min < 2880 ? 'about ' + Math.round(min / 60) + ' hours' : 'about ' + Math.round(min / 1440) + ' days'; }
     function draw() {
-        const p = people(), r = rate(), good = r >= 10 && r <= BE.max;
-        $('be-time').textContent = !good ? 'Type a number from 10 to ' + n(BE.max) + '.' : p ? 'This will take ' + long(Math.ceil(p / r * 60)) + '. Ask your hosting for its hourly limit and stay below it.' : 'Nobody is in this group.';
+        const p = people(), r = rate(); $('be-slow').hidden = fast();
+        $('be-time').textContent = !okRate() ? 'Type a number from 10 to ' + n(BE.max) + '.' : p && fast() ? 'It starts within a minute and goes as fast as your mailing service takes them.' : p ? 'This will take ' + long(Math.ceil(p / r * 60)) + '. Ask your hosting for its hourly limit and stay below it.' : 'Nobody is in this group.';
         $('be-send').textContent = busy ? 'Starting…' : p === 1 ? 'Send to 1 customer' : 'Send to ' + n(p) + ' customers'; $('be-send').disabled = busy || !p;
     }
     async function view() { const mine = ++ask, r = await post(BE.preview, words()); if (mine === ask && r.html) $('be-view').srcdoc = r.html; }
@@ -155,7 +162,7 @@
 
     form.addEventListener('submit', (e) => {
         e.preventDefault(); if (busy) return;
-        const m = missing() || (rate() < 10 || rate() > BE.max ? 'Emails each hour must be from 10 to ' + n(BE.max) + '.' : ''); if (m) return say('be-say', m);
+        const m = missing() || (!okRate() ? 'Emails each hour must be from 10 to ' + n(BE.max) + '.' : ''); if (m) return say('be-say', m);
         sure('Send to ' + n(people()) + (people() === 1 ? ' customer?' : ' customers?'), 'Emails that are already out cannot be taken back. Did you send yourself a test?', 'Yes, start sending', async () => {
             if (busy) return; busy = true; draw();
             const r = await post(BE.store, { ...words(), uid, audience: form.querySelector('[name=audience]:checked').value, per_hour: rate() });
