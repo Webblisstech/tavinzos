@@ -111,6 +111,8 @@
     .nm-cancel.is-claim { border-color:var(--blue); background:var(--blue); color:#fff; }
     .nm-onote { margin-top:6px !important; text-align:center; font-size:11.5px; line-height:1.45; color:var(--muted); }
     .nm-onote:empty { display:none; }
+    .nm-now { display:grid; gap:3px; margin-top:9px; padding:10px 13px; border-radius:15px; background:var(--peach); color:var(--brown); font-size:12px; line-height:1.5; }
+    .nm-now b { font-size:12.5px; font-weight:800; }
     .nm-more { display:flex; align-items:center; justify-content:center; height:42px; border:1px solid var(--line); border-radius:21px; font-size:12.5px; font-weight:700; color:var(--accent); }
 
     /* How it works: closed until tapped */
@@ -160,6 +162,12 @@
     .nmd-ico { display:grid; place-items:center; width:56px; height:56px; margin:0 auto 10px; border-radius:50%; background:var(--blue-t); color:var(--accent); }
     .nmd h2 { text-align:center; font-size:16.5px; font-weight:800; letter-spacing:-.025em; }
     .nmd > p { margin-top:4px; text-align:center; font-size:12.5px; line-height:1.5; color:var(--muted); }
+    .nmd ol { display:grid; gap:10px; margin:14px 0 0; padding:0; list-style:none; counter-reset:n; }
+    .nmd li { display:flex; gap:10px; font-size:12.5px; line-height:1.5; color:var(--muted); counter-increment:n; }
+    .nmd li::before { content:counter(n); display:grid; place-items:center; width:21px; height:21px; flex-shrink:0; border-radius:50%; background:var(--peach); color:var(--accent); font-size:11px; font-weight:800; }
+    .nmd li b { color:var(--ink); font-weight:700; }
+    .nmd .nm-line, .nmd .nm-code { margin-top:14px; }
+    .nmd.is-tall { max-height:calc(100vh - 20px); max-height:calc(100dvh - 20px); overflow-y:auto; overscroll-behavior:contain; }
     .nmd dl { margin:13px 0 0; padding:2px 14px; border-radius:16px; background:var(--bg); font-size:12.5px; }
     .nmd dl div { display:flex; justify-content:space-between; gap:16px; padding:9px 0; }
     .nmd dl div + div { border-top:1px solid var(--line); }
@@ -275,6 +283,7 @@
                 <li>{{ __('Choose the app you need the code for.') }}</li>
                 <li>{{ __('Pick a price and buy the number.') }}</li>
                 <li>{{ __('Type the number in the app and ask for the code. It shows under My numbers.') }}</li>
+                <li>{{ __('Log in straight away, then set your own PIN and email in the app.') }}</li>
                 <li>{{ __('No code? Wait for the timer, then cancel for a full refund.') }}</li>
             </ol>
         </details>
@@ -296,7 +305,7 @@
 <dialog class="nmd" id="confirm-buy" aria-labelledby="cb-title">
     <div class="nmd-ico">{!! $line($phone, 26) !!}</div>
     <h2 id="cb-title">{{ __('Check before you pay') }}</h2>
-    <p>{{ __('The number is rented for one code. No code? Cancel for a full refund.') }}</p>
+    <p>{{ __('This number gets one code. Be ready to log in as soon as you pay. No code? Cancel for a full refund.') }}</p>
     <dl>
         <div><dt>{{ __('Service') }}</dt><dd id="cb-service"></dd></div>
         <div><dt>{{ __('Country') }}</dt><dd id="cb-pool"></dd></div>
@@ -304,6 +313,21 @@
     </dl>
     <button type="button" class="nm-go" id="cb-confirm"></button>
     <button type="button" class="nmd-back" id="cb-back">{{ __('Go back') }}</button>
+</dialog>
+
+<dialog class="nmd is-tall" id="rules" aria-labelledby="ru-title">
+    <h2 id="ru-title" tabindex="-1" autofocus>{{ __('Log in now') }}</h2>
+    <p id="ru-lead"></p>
+    <div class="nm-line" id="ru-line"><span class="nm-mono" id="ru-num"></span></div>
+    <div class="nm-code" id="ru-codebox" role="status" hidden><p>{{ __('Your code') }}</p><div class="nm-line" id="ru-codeline" style="margin:4px 0 0;padding:0;background:transparent"><span class="nm-mono" id="ru-code"></span></div></div>
+    <ol>
+        <li><span><b>{{ __('Use it straight away.') }}</b> {{ __('It works for a short time only. Do not keep it for later.') }}</span></li>
+        <li><span><b>{{ __('Type the code as soon as it shows.') }}</b> {{ __('This number gets one code. It will not get another.') }}</span></li>
+        <li><span><b>{{ __('Set your own PIN and email in the app.') }}</b> {{ __('Do it right after you log in, so you can get back in without this number.') }}</span></li>
+        <li><span><b>{{ __('Do not log out.') }}</b> {{ __('The app may ask for a new code, and this number cannot get it.') }}</span></li>
+        <li><span><b>{{ __('Do not use it for your bank or main account.') }}</b> {{ __('The number is not yours to keep.') }}</span></li>
+    </ol>
+    <button type="button" class="nm-go" id="ru-ok">{{ __('I understand') }}</button>
 </dialog>
 
 <div id="toast" class="nm-toast" role="status" aria-live="polite" hidden></div>
@@ -334,7 +358,10 @@
     const n    = (v) => Number(v).toLocaleString();
     const sheet = $('sheet'), modal = $('confirm-buy');
 
-    document.body.append(sheet, modal, $('toast'));   // above the bottom nav on iPhones
+    const rules = $('rules');
+    let rulesFor = null;   // the order the rules are open for
+
+    document.body.append(sheet, modal, rules, $('toast'));   // above the bottom nav on iPhones
 
     function el(tag, cls, text) {
         const node = document.createElement(tag);
@@ -389,7 +416,8 @@
 
     let toastTimer;
     function toast(message, tone = 'ok') {
-        const t = $('toast');
+        const t = $('toast'), home = rules.open ? rules : document.body;
+        if (t.parentNode !== home) home.append(t);   // an open popup would cover it
         t.textContent = message;
         t.className = 'nm-toast' + (tone === 'error' ? ' is-error' : '');
         show(t, true);
@@ -700,14 +728,19 @@
         const paid = el('span', null, d.charged ? d.charged.formatted : '—');
         meta.append(ref, paid);
 
+        const now = el('div', 'nm-now');
+        const nowHead = el('b');
+        const nowText = el('span');
+        now.append(nowHead, nowText);
+
         const cancel = el('button', 'nm-cancel');
         cancel.type = 'button';
         cancel.addEventListener('click', () => cancelOrder(d.ref));
 
         const note = el('p', 'nm-onote');
 
-        card.append(head, numBox, codeBox, meta, cancel, note);
-        return { card, fslot, title, status, num, codeBox, code, paid, cancel, note };
+        card.append(head, numBox, codeBox, now, meta, cancel, note);
+        return { card, fslot, title, status, num, codeBox, code, now, nowHead, nowText, paid, cancel, note };
     }
 
     function paint(entry) {
@@ -729,6 +762,15 @@
             nd.code.textContent = d.code;
             nd.codeBox.hidden = false;
         }
+
+        // The login rule stays on the card: while waiting, and for an hour after the code.
+        const fresh = d.status === 'Completed' && !!d.code && Date.now() / 1000 - d.bought_at < 3600;
+        nd.now.hidden = d.status !== 'Waiting' && !fresh;
+        nd.nowHead.textContent = fresh ? 'Type the code and log in now' : 'Log in now, do not wait';
+        nd.nowText.textContent = fresh
+            ? 'Then set your own PIN and email in the app, and do not log out. This number will not get another code.'
+            : 'Type this number in ' + (d.service || 'the app') + ' and ask for the code. It works for a short time only.';
+        if (rulesFor === d.ref) paintRules(d);
 
         nd.cancel.classList.remove('is-claim');
 
@@ -760,11 +802,35 @@
             const left = cfg.cancelLock - Math.floor(Date.now() / 1000 - d.bought_at);
             nd.cancel.disabled = left > 0;
             nd.cancel.textContent = left > 0 ? 'Cancel in ' + left + 's' : 'Cancel and refund';
-            nd.note.textContent = left > 0
-                ? 'Enter this number in ' + (d.service || 'the app') + ' and request the code.'
-                : 'No code yet? Cancel for a full refund.';
+            nd.note.textContent = left > 0 ? '' : 'No code yet? Cancel for a full refund.';
         }
     }
+
+    /* The rules open once, right after a number is bought. If the code comes while they are open, it shows there too. */
+    function paintRules(d) {
+        const app = d.service || 'the app';
+        $('ru-num').textContent = d.number || '—';
+        $('ru-code').textContent = d.code || '';
+        show($('ru-codebox'), !!d.code);
+        $('ru-lead').textContent = d.code ? 'Your code is here. Type it in ' + app + ' now.'
+            : d.status === 'Cancelled' ? 'This number was cancelled. Close this to see your refund.'
+            : 'Your number is ready. Type it in ' + app + ' and ask for the code.';
+    }
+
+    function openRules(d) {
+        rulesFor = d.ref;
+        paintRules(d);
+        if (!rules.open) rules.showModal();
+        rules.scrollTop = 0;
+    }
+
+    $('ru-line').append(copyButton(() => $('ru-num').textContent, 'Copy number'));
+    $('ru-codeline').append(copyButton(() => $('ru-code').textContent, 'Copy code'));
+    $('ru-ok').addEventListener('click', () => rules.close());
+    rules.addEventListener('close', () => {
+        rulesFor = null;
+        if (window.innerWidth < 1024) $('my-numbers').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
 
     function upsert(d) {
         let entry = orders.get(d.ref);
@@ -826,7 +892,7 @@
         paint(entry);
         syncPanel();
 
-        if (d.code && !had) toast('Code for ' + (entry.data.service || ref) + ': ' + d.code);
+        if (d.code && !had && rulesFor !== ref) toast('Code for ' + (entry.data.service || ref) + ': ' + d.code);
     }
 
     async function cancelOrder(ref) {
@@ -915,11 +981,9 @@
             return error('The order did not come back properly. Reload and check My numbers.', 'reload');
         }
 
-        try { upsert(res.body.data); setBalance(res.body.data.balance); }
+        try { const entry = upsert(res.body.data); setBalance(res.body.data.balance); openRules(entry.data); }
         catch (e) { console.error('render order', e); toast('Number bought. Reload to see it.', 'error'); }
-        toast('Number ready. Waiting for the code.');
         if (global) loadPrices(true);   // a price offer works once, so fetch new ones
-        if (window.innerWidth < 1024) $('my-numbers').scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
 })();
 </script>
