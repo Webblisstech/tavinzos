@@ -3,178 +3,156 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\NumberController;
 use App\Support\NumberOverrides;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Admin management of numbers-catalog rules: block a service, block a country,
- * or apply an extra price adjustment (global, per-service, or per-country).
+ * Admin rules for the numbers shop: hide a service, a country or one price,
+ * and add extra profit (everywhere, for one service, or for one country).
  */
 class NumberOverrideController extends Controller
 {
-    public function index(\App\Http\Controllers\NumberController $numbers)
+    public function index(NumberController $numbers)
     {
         $rows = DB::table('number_overrides')->orderByDesc('id')->get();
 
-        // Which targets are currently blocked (lowercased for matching).
-        $blockedSvc = $rows->where('type', 'block_service')->where('active', true)
-            ->pluck('target')->map(fn ($t) => mb_strtolower(trim($t)))->all();
-        $blockedCty = $rows->where('type', 'block_country')->where('active', true)
-            ->pluck('target')->map(fn ($t) => mb_strtolower(trim($t)))->all();
+        $hidden = fn (string $type) => $rows->where('type', $type)->where('active', true)
+            ->mapWithKeys(fn ($r) => [mb_strtolower(trim((string) $r->target)) => true])->all();
+        $hiddenServices  = $hidden('block_service');
+        $hiddenCountries = $hidden('block_country');
 
-        // Every service ENTRY (one per code), each tagged blocked or not. We
-        // block by CODE because the same name repeats across pools/prices.
+        // One entry per code: the same name repeats across pools and prices.
         $services = collect($numbers->catalogServiceNames())->map(fn ($s) => [
-            'code'    => $s['code'],
-            'name'    => $s['name'],
-            'price'   => $s['price'],
-            'blocked' => in_array(mb_strtolower(trim($s['code'])), $blockedSvc, true),
+            'code'    => (string) $s['code'],
+            'name'    => (string) $s['name'],
+            'price'   => (float) $s['price'],
+            'blocked' => isset($hiddenServices[mb_strtolower(trim((string) $s['code']))]),
         ]);
         $countries = collect($numbers->catalogCountryNames())->map(fn ($name) => [
-            'name'    => $name,
-            'blocked' => in_array(mb_strtolower(trim($name)), $blockedCty, true),
+            'name'    => (string) $name,
+            'blocked' => isset($hiddenCountries[mb_strtolower(trim((string) $name))]),
         ]);
 
         return view('admin.numbers.index', [
-            'services'   => $services,
-            'countries'  => $countries,
+            'services'    => $services,
+            'countries'   => $countries,
             'countryList' => $numbers->catalogCountries(),
-            'priceRules' => $rows->whereIn('type', ['price_service', 'price_country', 'price_all']),
+            'hiddenTiers' => count($hidden('block_tier')),
+            'priceRules'  => $rows->whereIn('type', ['price_service', 'price_country', 'price_all'])->values(),
         ]);
     }
 
-    /** JSON: services for a country (drill-down step 2). */
-    public function countryServices(Request $request, \App\Http\Controllers\NumberController $numbers, int $country)
+    /** JSON: the services of one country. */
+    public function countryServices(Request $request, NumberController $numbers, int $country)
     {
         return response()->json(['services' => $numbers->catalogCountryServices($country)]);
     }
 
-    /** JSON: price tiers for a country+service, each flagged blocked. */
-    public function serviceTiers(Request $request, \App\Http\Controllers\NumberController $numbers, int $country, string $service)
+    /** JSON: the prices of one service in one country, each marked hidden or not. */
+    public function serviceTiers(Request $request, NumberController $numbers, int $country, string $service)
     {
-        $tiers = $numbers->catalogTiers($country, $service);
+        $blocked = DB::table('number_overrides')->where('type', 'block_tier')->where('active', true)
+            ->pluck('target')->map(fn ($t) => mb_strtolower((string) $t))->all();
 
-        // A tier is blocked if a block_tier rule matches country:service:route.
-        $blocked = DB::table('number_overrides')
-            ->where('type', 'block_tier')->where('active', true)
-            ->pluck('target')->map(fn ($t) => mb_strtolower($t))->all();
+        // A price is hidden when a rule matches country:service:route.
+        $tiers = collect($numbers->catalogTiers($country, $service))->map(function ($t) use ($blocked, $country, $service) {
+            $t['key']     = mb_strtolower($country . ':' . $service . ':' . ($t['route'] ?? $t['index']));
+            $t['blocked'] = in_array($t['key'], $blocked, true);
 
-        $tiers = collect($tiers)->map(function ($t) use ($blocked, $country, $service) {
-            $key = mb_strtolower($country . ':' . $service . ':' . ($t['route'] ?? $t['index']));
-            $t['key']     = $key;
-            $t['blocked'] = in_array($key, $blocked, true);
             return $t;
-        })->all();
+        })->values()->all();
 
         return response()->json(['tiers' => $tiers]);
     }
 
-    /** Toggle a single price tier on/off by its country:service:route key. */
+    /** Hide or show one price. */
     public function toggleTier(Request $request)
     {
-        $data = $request->validate(['target' => ['required', 'string', 'max:255']]);
+        $data = $request->validate([
+            'target' => ['required', 'string', 'max:255'],
+            'hide'   => ['nullable', 'boolean'],
+        ]);
+        $hide = $this->hide('block_tier', $data['target'], $data['hide'] ?? null);
 
-        $existing = DB::table('number_overrides')
-            ->where('type', 'block_tier')
-            ->whereRaw('LOWER(target) = ?', [mb_strtolower($data['target'])])
-            ->first();
-
-        if ($existing) {
-            DB::table('number_overrides')->where('id', $existing->id)->delete();
-            $msg = 'enabled';
-        } else {
-            DB::table('number_overrides')->insert([
-                'type' => 'block_tier', 'target' => $data['target'],
-                'active' => true, 'created_at' => now(), 'updated_at' => now(),
-            ]);
-            $msg = 'disabled';
-        }
-
-        NumberOverrides::flush();
-
-        return response()->json(['ok' => true, 'state' => $msg]);
+        return response()->json(['ok' => true, 'hidden' => $hide, 'state' => $hide ? 'disabled' : 'enabled']);
     }
 
-    /** Toggle a service/country block by name — creates or removes the rule. */
+    /** Hide or show a service or a country. */
     public function toggleBlock(Request $request)
     {
         $data = $request->validate([
             'type'   => ['required', 'in:block_service,block_country'],
             'target' => ['required', 'string', 'max:255'],
+            'hide'   => ['nullable', 'boolean'],
         ]);
+        $hide = $this->hide($data['type'], $data['target'], $data['hide'] ?? null);
 
-        $existing = DB::table('number_overrides')
-            ->where('type', $data['type'])
-            ->whereRaw('LOWER(target) = ?', [mb_strtolower(trim($data['target']))])
-            ->first();
-
-        if ($existing) {
-            // Remove the block (un-hide it).
-            DB::table('number_overrides')->where('id', $existing->id)->delete();
-            $msg = __(':t is now visible.', ['t' => $data['target']]);
-        } else {
-            DB::table('number_overrides')->insert([
-                'type'       => $data['type'],
-                'target'     => $data['target'],
-                'active'     => true,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
-            $msg = __(':t is now hidden.', ['t' => $data['target']]);
-        }
-
-        NumberOverrides::flush();
-
-        return back()->with('status', $msg);
+        return $request->expectsJson()
+            ? response()->json(['ok' => true, 'hidden' => $hide])
+            : back()->with('status', $hide ? __(':t is now hidden.', ['t' => $data['target']]) : __(':t is now visible.', ['t' => $data['target']]));
     }
 
     public function store(Request $request)
     {
         $data = $request->validate([
-            'type'        => ['required', 'in:block_service,block_country,price_service,price_country,price_all'],
+            'type'        => ['required', 'in:price_service,price_country,price_all'],
             'target'      => ['nullable', 'string', 'max:255'],
-            'price_mode'  => ['nullable', 'in:percent,flat'],
-            'price_value' => ['nullable', 'numeric'],
+            'price_mode'  => ['required', 'in:percent,flat'],
+            'price_value' => ['required', 'numeric', 'between:-1000000,1000000'],
         ]);
 
-        // Block rules need a target; a global price rule (price_all) does not.
-        if (in_array($data['type'], ['block_service', 'block_country', 'price_service', 'price_country'], true)
-            && empty($data['target'])) {
-            return back()->with('error', __('This rule needs a target (service or country).'));
+        $target = $data['type'] === 'price_all' ? null : trim((string) ($data['target'] ?? ''));
+        $value  = (float) $data['price_value'];
+
+        if ($target === '') {
+            return back()->with('error', __('Choose the service or country first.'));
         }
-        if (str_starts_with($data['type'], 'price') && ($data['price_mode'] === null || $data['price_value'] === null)) {
-            return back()->with('error', __('A price rule needs a mode and value.'));
+        if ($value == 0) {
+            return back()->with('error', __('The amount cannot be 0.'));
+        }
+        if ($data['price_mode'] === 'percent' && ($value <= -100 || $value > 1000)) {
+            return back()->with('error', __('A percent must be more than -100 and not above 1000.'));
         }
 
-        DB::table('number_overrides')->insert([
-            'type'        => $data['type'],
-            'target'      => $data['target'] ?? null,
-            'price_mode'  => $data['price_mode'] ?? null,
-            'price_value' => $data['price_value'] ?? null,
-            'active'      => true,
-            'created_at'  => now(),
-            'updated_at'  => now(),
-        ]);
+        $added = DB::transaction(function () use ($data, $target, $value) {
+            // Rules add up. A double tap must not add the same one twice.
+            $same = DB::table('number_overrides')->where('type', $data['type'])->where('price_mode', $data['price_mode'])->lockForUpdate()->get()
+                ->contains(fn ($r) => mb_strtolower(trim((string) $r->target)) === mb_strtolower((string) $target) && (float) $r->price_value === $value);
+            if ($same) {
+                return false;
+            }
 
+            return DB::table('number_overrides')->insert([
+                'type'        => $data['type'],
+                'target'      => $target,
+                'price_mode'  => $data['price_mode'],
+                'price_value' => $value,
+                'active'      => true,
+                'created_at'  => now(),
+                'updated_at'  => now(),
+            ]);
+        }, 3);
+
+        if (! $added) {
+            return back()->with('error', __('That rule is already in the list.'));
+        }
         NumberOverrides::flush();
 
-        return back()->with('status', __('Rule added.'));
+        return back()->with('status', __('Rule added. New prices show at once.'));
     }
 
+    /** Turn a price rule on or off. */
     public function toggle(Request $request, int $id)
     {
         $row = DB::table('number_overrides')->where('id', $id)->first();
         abort_unless($row, 404);
 
-        DB::table('number_overrides')->where('id', $id)->update([
-            'active'     => ! $row->active,
-            'updated_at' => now(),
-        ]);
-
+        DB::table('number_overrides')->where('id', $id)->update(['active' => ! $row->active, 'updated_at' => now()]);
         NumberOverrides::flush();
 
-        return back()->with('status', __('Rule updated.'));
+        return back()->with('status', $row->active ? __('Rule turned off.') : __('Rule turned on.'));
     }
 
     public function destroy(Request $request, int $id)
@@ -183,5 +161,36 @@ class NumberOverrideController extends Controller
         NumberOverrides::flush();
 
         return back()->with('status', __('Rule removed.'));
+    }
+
+    /**
+     * Hide or show one thing. The page says which it wants, so two fast taps can
+     * never leave it the wrong way round. Without that, it simply flips.
+     */
+    private function hide(string $type, string $target, mixed $want): bool
+    {
+        $target = trim($target);
+
+        $hide = DB::transaction(function () use ($type, $target, $want) {
+            $rules = DB::table('number_overrides')->where('type', $type)
+                ->whereRaw('LOWER(target) = ?', [mb_strtolower($target)])->lockForUpdate()->get(['id', 'active']);
+            $on   = $rules->contains(fn ($r) => (bool) $r->active);
+            $hide = $want === null ? ! $on : (bool) $want;
+
+            if ($hide !== $on) {
+                DB::table('number_overrides')->whereIn('id', $rules->pluck('id')->all())->delete();
+                if ($hide) {
+                    DB::table('number_overrides')->insert([
+                        'type' => $type, 'target' => $target, 'active' => true, 'created_at' => now(), 'updated_at' => now(),
+                    ]);
+                }
+            }
+
+            return $hide;
+        }, 3);
+
+        NumberOverrides::flush();
+
+        return $hide;
     }
 }
