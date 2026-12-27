@@ -51,8 +51,8 @@ class NumberWorld2
         }
 
         $list = [];
-        foreach ($r['data'] as $c) {
-            if (is_array($c) && is_numeric($c['ID'] ?? null) && is_string($c['name'] ?? null) && trim($c['name']) !== '') {
+        foreach (self::rows($r['data'], 'ID') as $c) {
+            if (is_numeric($c['ID'] ?? null) && is_string($c['name'] ?? null) && trim($c['name']) !== '') {
                 $iso    = strtolower((string) ($c['short_name'] ?? ''));
                 $list[] = ['id' => (int) $c['ID'], 'name' => trim($c['name']), 'iso' => preg_match('/^[a-z]{2}$/', $iso) ? $iso : null];
             }
@@ -101,8 +101,8 @@ class NumberWorld2
         }
 
         $list = [];
-        foreach ($r['data'] as $row) {
-            if (! is_array($row) || (int) ($row['country'] ?? 0) !== $country || ! is_numeric($row['service'] ?? null) || ! is_numeric($row['pool'] ?? null)
+        foreach (self::rows($r['data'], 'service') as $row) {
+            if ((int) ($row['country'] ?? 0) !== $country || ! is_numeric($row['service'] ?? null) || ! is_numeric($row['pool'] ?? null)
                 || ! is_numeric($row['price'] ?? null) || (float) $row['price'] <= 0 || (int) ($row['stock'] ?? 0) < 1 || trim((string) ($row['service_name'] ?? '')) === '') {
                 continue;
             }
@@ -122,8 +122,14 @@ class NumberWorld2
         }
         unset($s);
 
+        if ($list === [] && $r['data'] !== [] && $r['data'] !== [[]]) {
+            Log::warning('All countries 2 sent a list with nothing we can sell', ['country' => $country]);
+        }
+
         Cache::put($key, $list, 60);
-        Cache::put($key . ':last', $list, 600);
+        if ($list !== []) {
+            Cache::put($key . ':last', $list, 600);
+        }
 
         return self::good($list);
     }
@@ -233,8 +239,8 @@ class NumberWorld2
         try {
             $r   = self::send('post', '/request/active');
             $ids = [];
-            foreach ($r['ok'] ? $r['data'] : [] as $o) {
-                if (is_array($o) && ($o['status'] ?? null) === 'pending' && in_array((string) ($o['code'] ?? ''), ['', '0'], true) && (string) ($o['full_code'] ?? '') === '') {
+            foreach ($r['ok'] ? self::rows($r['data'], 'order_code') : [] as $o) {
+                if (($o['status'] ?? null) === 'pending' && in_array((string) ($o['code'] ?? ''), ['', '0'], true) && (string) ($o['full_code'] ?? '') === '') {
                     $ids[] = (string) ($o['order_code'] ?? '');
                 }
             }
@@ -346,6 +352,24 @@ class NumberWorld2
         $text = trim(preg_replace('/\s+/', ' ', strip_tags($full !== '' ? $full : $code)));
 
         return $text === '' || $text === '0' ? null : mb_substr($text, 0, 20);
+    }
+
+    /** The supplier sometimes puts its list inside another list. Finds the real rows either way: those that have $field. */
+    private static function rows(mixed $data, string $field, int $deep = 3): array
+    {
+        if (! is_array($data) || $deep < 1) {
+            return [];
+        }
+        if (array_key_exists($field, $data)) {
+            return [$data];
+        }
+
+        $rows = [];
+        foreach ($data as $item) {
+            array_push($rows, ...self::rows($item, $field, $deep - 1));
+        }
+
+        return $rows;
     }
 
     /** "w2-7" => "7". Anything else is not ours. */
