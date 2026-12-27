@@ -89,6 +89,8 @@
     .lg-buy:disabled { padding:0; background:transparent; color:var(--muted); font-weight:600; cursor:not-allowed; }
     .lg-item.is-out .lg-thumb, .lg-item.is-out .lg-name, .lg-item.is-out .lg-price { opacity:.6; }
 
+    .lg-off { color:var(--mint); font-size:11px; font-weight:700; }
+
     /* Wide enough: every detail gets its own column, so prices and stock line up */
     @container (min-width:640px) {
         .lg-item { grid-template-columns:34px minmax(0,1fr) 112px 92px 96px 88px; padding:8px 14px; }
@@ -101,6 +103,8 @@
         .lg-pill { grid-column:4; }
         .lg-price { grid-column:5; text-align:right; }
         .lg-buy { grid-column:6; justify-self:end; }
+        .lg-item:has(.lg-off) > *, .lg-item:has(.lg-off) :is(.lg-country, .lg-pill, .lg-price) { grid-row:1 / span 2; }
+        .lg-meta > .lg-off { grid-column:2; grid-row:2; margin-top:1px; }
     }
 
     @media (min-width:1024px) {
@@ -165,6 +169,18 @@
     .lg-deliv span { display:flex; align-items:center; justify-content:center; gap:7px; height:40px; border:1px solid var(--line); border-radius:12px; color:var(--ink); font-size:11.5px; font-weight:600; transition:border-color .2s, background .2s, color .2s; }
     .lg-deliv svg { width:16px; height:16px; flex-shrink:0; }
     .lg-deliv input:checked + span { border-color:var(--accent); background:var(--blue-t); color:var(--accent); font-weight:700; }
+
+    /* Bulk prices: built by the script */
+    .lg-levels { display:flex; gap:7px; margin:0 0 16px; padding:2px; overflow-x:auto; scrollbar-width:none; }
+    .lg-levels::-webkit-scrollbar { display:none; }
+    .lg-levels.is-foot { margin-bottom:10px; }
+    .lg-level { flex:1 0 auto; min-width:84px; min-height:52px; padding:8px 12px; border:1px solid var(--line); border-radius:12px; background:var(--surface); color:var(--ink); text-align:left; cursor:pointer; transition:border-color .2s, background .2s; }
+    .lg-level:disabled { cursor:default; }
+    .lg-level small { display:block; color:var(--muted); font-size:11px; font-weight:500; white-space:nowrap; }
+    .lg-level b { display:block; font-size:12.5px; font-weight:800; white-space:nowrap; }
+    .lg-level.is-on { border-color:var(--accent); background:var(--blue-t); }
+    .lg-level.is-on b { color:var(--accent); }
+    .lg-hint { margin:0 0 10px; color:var(--mint); font-size:11.5px; font-weight:600; line-height:1.45; }
 
     /* Account rows (built by the script) */
     .lg-rows { display:grid; grid-template-columns:minmax(0,1fr); gap:7px; }
@@ -306,6 +322,9 @@
                                             {{ $p['country'] }}
                                         </span>
                                     @endif
+                                    @if ($pBulk = $p['bulk'] ?? [])
+                                        <span class="lg-off">{{ $pBulk[0]['min'] }}+ {{ __('at') }} {{ $pBulk[0]['price']['formatted'] }} {{ __('each') }}</span>
+                                    @endif
                                 </div>
                             </div>
 
@@ -347,6 +366,7 @@
 
         <div class="lg-sheet-body">
             <p id="m-instructions" class="lg-note" hidden></p>
+            <div id="m-levels" class="lg-levels" role="group" aria-label="{{ __('Bulk prices') }}" hidden></div>
 
             <div id="m-mode" class="lg-seg" hidden>
                 <button type="button" data-mode="select" class="mode-btn">{{ __('Pick accounts') }}</button>
@@ -382,6 +402,7 @@
         </div>
 
         <div class="lg-sheet-foot">
+            <p id="m-hint" class="lg-hint" role="status" hidden></p>
             <div class="lg-total"><span>{{ __('Total') }}</span><b id="m-total" class="lg-num"></b></div>
             <button type="button" id="m-buy" class="lg-cta"></button>
         </div>
@@ -407,6 +428,8 @@
         </div>
 
         <div class="lg-sheet-foot">
+            <div id="pk-levels" class="lg-levels is-foot" role="group" aria-label="{{ __('Bulk prices') }}" hidden></div>
+            <p id="pk-hint" class="lg-hint" role="status" hidden></p>
             <div class="lg-total"><span><b id="pk-count">0</b> {{ __('selected') }} <span id="pk-max"></span></span><b id="pk-total" class="lg-num"></b></div>
             <div class="lg-deliv is-foot">
                 <label>
@@ -501,10 +524,14 @@
     }
 
     const bySlug = new Map((cfg.products || []).map((p) => [p.slug, p]));
+    // Bulk prices: [{ min, price: { amount, formatted } }], smallest quantity first.
+    // The whole order gets the price of the highest level it reaches.
+    const levelOf = (p, n) => (p.bulk || []).reduce((best, l) => (n >= l.min && l.price.amount < best.price.amount ? l : best), { min: 1, price: p.price });
+    const unitOf  = (p, n) => levelOf(p, n).price.amount;
     // Keeps the same number of decimals as the listed price.
     const money  = (p, n) => p.price.formatted.replace(/\d[\d.,]*/, (m) => {
         const d = (m.match(/\.(\d{1,2})$/) || ['', ''])[1].length;
-        return (p.price.amount * n).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: Math.max(d, 2) });
+        return (unitOf(p, n) * n).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: Math.max(d, 2) });
     });
     const ceilingOf = (p) => (p.pre_order && p.stock === 0 ? p.max : Math.min(p.max, p.stock));
 
@@ -548,7 +575,7 @@
         const a = crypto.getRandomValues(new Uint8Array(16));
         attempt = { same, id: Array.from(a, (x) => x.toString(16).padStart(2, '0')).join(''), again: true };
     }
-    const priceOf = (p, n) => Math.round(p.price.amount * n * 100) / 100;
+    const priceOf = (p, n) => Math.round(unitOf(p, n) * n * 100) / 100;
 
     let toastTimer;
     function toast(msg, tone = 'ok') {
@@ -566,6 +593,30 @@
     }
 
     function lockScroll(on) { document.body.style.overflow = on ? 'hidden' : ''; }
+
+    /* ── Bulk prices (shared by modal + picker) ─────────────────── */
+    function drawLevels(prefix, p, n, pick) {
+        const box = $(prefix + '-levels'), hint = $(prefix + '-hint'), top = ceilingOf(p);
+        const levels = (p.bulk || []).filter((l) => l.min <= top);     // only what this order can reach
+        show(box, levels.length > 0);
+        if (!levels.length) return show(hint, false);
+
+        const now = levelOf(p, n), next = levels.find((l) => l.min > n && l.price.amount < now.price.amount);
+        box.replaceChildren(...[{ min: 1, price: p.price }, ...levels].map((l) => {
+            const b = el('button', 'lg-level' + (l.min === now.min ? ' is-on' : ''));
+            b.type = 'button'; b.disabled = !pick;
+            b.append(el('small', null, l.min === 1 ? '1 to ' + (levels[0].min - 1) : l.min + ' or more'), el('b', 'lg-num', l.price.formatted));
+            if (pick) b.addEventListener('click', () => pick(l.min));
+            return b;
+        }));
+
+        const saved = (p.price.amount - now.price.amount) * n;
+        const parts = [];
+        if (saved > 0) parts.push('You save ' + p.price.formatted.replace(/\d[\d.,]*/, saved.toLocaleString('en-US', { maximumFractionDigits: 2 })) + '.');
+        if (n > 0 && next) parts.push('Add ' + (next.min - n) + ' more to pay ' + next.price.formatted + ' each.');
+        hint.textContent = parts.join(' ');
+        show(hint, parts.length > 0);
+    }
 
     /* ── Search + category filter ───────────────────────────────── */
     const search = $('product-search');
@@ -746,6 +797,8 @@
         }
         if (buying) btn.textContent = 'Processing…';
         $('m-total').textContent = money(current, q);
+        $('m-price').textContent = levelOf(current, q).price.formatted + ' each';
+        drawLevels('m', current, q, buyMode === 'quantity' && !buying ? (n) => { $('m-qty').value = n; recalc(); } : null);
     }
 
     document.querySelectorAll('[data-buy]').forEach((btn) => {
@@ -802,6 +855,7 @@
         const n = pkSelected.size;
         $('pk-count').textContent = n;
         $('pk-total').textContent = pkProduct ? money(pkProduct, n) : '';
+        if (pkProduct) drawLevels('pk', pkProduct, n, null);
         $('pk-buy').disabled = n === 0 || pkBuying;
         $('pk-buy').textContent = pkBuying ? 'Processing…' : (n === 0 ? 'Select accounts' : 'Buy ' + n + (n > 1 ? ' accounts' : ' account'));
     }

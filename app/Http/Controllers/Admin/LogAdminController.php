@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Support\BulkPrice;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Admin: create products and load stock into them.
@@ -86,6 +88,9 @@ class LogAdminController extends Controller
         $products = $query->get();
 
         // ── Headline stats across the whole catalogue ────────────────
+        // Counted without the filters, so a search does not change them.
+        $shelf = DB::table('log_products')->select('pre_order')->selectSub(clone $available, 'stock')->get();
+
         $stats = [
             'products'  => DB::table('log_products')->count(),
             'active'    => DB::table('log_products')->where('is_active', true)->count(),
@@ -93,8 +98,8 @@ class LogAdminController extends Controller
             'sold'      => DB::table('log_items')->where('status', 'sold')->count(),
             'revenue'   => (float) DB::table('log_orders')->where('status', 'delivered')->sum('total'),
             // Products at or below the low-stock line but not empty.
-            'low'       => $products->filter(fn ($p) => $p->stock > 0 && $p->stock <= self::LOW_STOCK)->count(),
-            'empty'     => $products->filter(fn ($p) => $p->stock === 0 && ! $p->pre_order)->count(),
+            'low'       => $shelf->filter(fn ($p) => $p->stock > 0 && $p->stock <= self::LOW_STOCK)->count(),
+            'empty'     => $shelf->filter(fn ($p) => (int) $p->stock === 0 && ! $p->pre_order)->count(),
         ];
 
         $categories = DB::table('log_categories')->orderBy('name')->get(['id', 'name']);
@@ -304,6 +309,18 @@ class LogAdminController extends Controller
             'is_active'        => ['nullable', 'boolean'],
             'sort'             => ['nullable', 'integer'],
         ]);
+
+        // Bulk prices. The form always sends "bulk", empty when every level was
+        // removed; anything that does not send it leaves the saved ones alone.
+        if ($request->exists('bulk')) {
+            [$levels, $wrong] = BulkPrice::check($request->input('bulk'), (float) $data['price'], (int) $data['max_per_order']);
+
+            if ($wrong) {
+                throw ValidationException::withMessages(['bulk' => $wrong]);
+            }
+
+            $data['bulk_prices'] = $levels ? json_encode($levels) : null;
+        }
 
         // The flag is derived from the country, never typed — admins shouldn't
         // need to know ISO codes. Blank if the country isn't recognised.

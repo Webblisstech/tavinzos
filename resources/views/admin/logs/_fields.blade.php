@@ -66,6 +66,26 @@
         <input name="max_per_order" type="number" inputmode="numeric" min="1" value="{{ $p->max_per_order ?? 50 }}" required>
     </label>
 
+    {{-- Cheaper prices for bigger orders. The empty "bulk" clears them when every row is removed. --}}
+    @php $acBulk = json_decode($p->bulk_prices ?? '[]', true) ?: []; @endphp
+    <fieldset class="ac-bulk is-wide" data-ac-err="bulk">
+        <legend>{{ __('Bulk price') }} <i>{{ __('optional') }}</i></legend>
+        <input type="hidden" name="bulk" value="">
+        <div data-bulk-rows>
+            @foreach ($acBulk as $acN => $acB)
+                <div class="ac-level">
+                    <input name="bulk[{{ $acN }}][min]" type="number" inputmode="numeric" min="2" value="{{ $acB['min'] }}" aria-label="{{ __('Quantity') }}">
+                    <span>{{ __('or more') }}</span>
+                    <span class="ac-money"><i>{{ $acSym }}</i><input name="bulk[{{ $acN }}][price]" type="number" inputmode="decimal" step="0.01" min="0" value="{{ $acB['price'] }}" aria-label="{{ __('Price for each account') }}"></span>
+                    <span>{{ __('each') }} <b data-bulk-off></b></span>
+                    <button type="button" data-bulk-del aria-label="{{ __('Remove') }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+                </div>
+            @endforeach
+        </div>
+        <button type="button" class="ac-alt" data-bulk-add><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>{{ __('Add a bulk price') }}</button>
+        <small>{{ __('When a buyer takes that many, every account in the order gets the lower price.') }}</small>
+    </fieldset>
+
     <label class="ac-f is-wide">
         <span>{{ __('Instructions') }} <i>{{ __('optional') }}</i></span>
         <textarea name="instructions" rows="4">{{ $p->instructions ?? '' }}</textarea>

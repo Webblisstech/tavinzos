@@ -27,6 +27,7 @@
     $acJs = [
         'items'  => url('/admin/accounts'),        // + /{id}/items
         'item'   => url('/admin/accounts/item'),   // + /{id} and /{id}/destroy
+        'levels' => \App\Support\BulkPrice::MAX_LEVELS,
         'errors' => $errors->getBag('default')->toArray(),
         'old'    => $errors->any() ? \Illuminate\Support\Arr::except(session()->getOldInput(), ['_token', '_method']) : [],
         't'      => [
@@ -39,6 +40,7 @@
             'askItem' => __('Delete this account?'), 'askItemText' => __('It leaves your stock and cannot be brought back.'),
             'saved' => __('Saved'), 'big' => __('That file is too big for the server.'), 'expired' => __('You were signed out or the page got too old. Copy what you typed, then refresh.'),
             'broke' => __('We could not confirm that it saved. What you typed is still here. Check the accounts list before you try again.'),
+            'gone' => __('Remove'), 'qty' => __('Quantity'), 'each1' => __('Price for each account'), 'ormore' => __('or more'), 'each' => __('each'), 'save1' => __('saves'),
             'one' => __('account ready to add'), 'many' => __('accounts ready to add'),
         ],
     ];
@@ -186,6 +188,14 @@
 .ac-opts label{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:68px;padding:10px 0;border-bottom:1px solid var(--ad-l);cursor:pointer}
 .ac-opts label:last-child{border-bottom:0}.ac-opts b{font-weight:700}.ac-opts small{margin-top:0}
 
+.ac-bulk{min-width:0;margin:0;padding:0;border:0}.ac-bulk legend{margin-bottom:7px;padding:0;font-weight:700}.ac-bulk legend i{margin-left:4px;color:var(--ad-m);font-style:normal;font-weight:500}
+.ac-level{display:grid;grid-template-columns:84px auto minmax(96px,1fr) auto 44px;align-items:center;gap:10px;margin-bottom:8px}
+.ac-level>span{color:var(--ad-m)}.ac-level b{color:var(--ad-ok);font-weight:700}
+.ac-level input{display:block;width:100%;height:48px;margin:0;padding:0 14px;border:1px solid transparent;border-radius:14px;background:var(--ad-f);color:var(--ad-i);font-size:14.5px;font-weight:700;box-shadow:none}
+.ac-level .ac-money input{padding-left:36px}.ac-level input:focus{border-color:var(--ad-o);background:var(--ad-s);outline:0!important;box-shadow:none}
+.ac-level button{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:none;color:var(--ad-m)}.ac-level button:hover{background:var(--ad-ot);color:var(--ad-od)}
+.ac-bulk>small{display:block;margin-top:9px;color:var(--ad-m);font-size:12.5px;line-height:1.45}
+
 /* add stock */
 .ac-stack{display:grid;gap:22px}
 .ac-stack textarea{min-height:230px;font:500 13px/1.7 ui-monospace,Menlo,Consolas,monospace!important;white-space:pre;overflow-x:auto}
@@ -238,6 +248,7 @@
 .ac-sheet{inset:auto 0 0;width:100%;height:93vh;height:93dvh;border-radius:26px 26px 0 0}.ac-sheet[open]{animation-name:ac-up}
 .ac-sheet>header{padding:16px 14px 12px 18px}.ac-tabs{padding:0 18px}.ac-scroll{padding:20px 18px 0}.ac-foot{margin-inline:-18px;padding-inline:18px}
 .ac-inbar{flex-direction:column;top:-20px;margin:-20px -18px 0;padding:16px 18px 10px}.ac-inbar .ac-search,.ac-inbar .ac-seg{flex:none;width:100%}
+.ac-level{grid-template-columns:62px auto minmax(0,1fr) 40px;gap:8px}.ac-level>span:nth-of-type(3){grid-column:3;grid-row:2;margin-top:-4px}.ac-level>span:nth-of-type(3):not(:has(b:not(:empty))){display:none}.ac-level button{grid-column:4;grid-row:1;width:40px}.ac-level input{font-size:16px;padding:0 10px}
 .ac-ways{grid-template-columns:1fr}.ac-stack textarea{min-height:170px}
 }
 @media(prefers-reduced-motion:reduce){:is(.ac,.ac-sheet) *,.ac-sheet[open]{animation:none!important;transition:none!important}}
@@ -324,7 +335,7 @@
                         </span>
                         <div>
                             <button type="button" class="ac-name" data-ac-open="ac-p{{ $p->id }}" data-ac-tab="edit" title="{{ $p->name }}">{{ $p->name }}</button>
-                            <small><span class="ac-phone"><b>{{ $acMoney($p->price) }}</b>, {{ $p->is_active ? number_format($p->sold_count) . ' ' . __('sold') : __('hidden') }}</span><span class="ac-vis">{{ $p->category_name ?? $p->category }}</span></small>
+                            <small><span class="ac-phone"><b>{{ $acMoney($p->price) }}</b>, {{ $p->is_active ? number_format($p->sold_count) . ' ' . __('sold') : __('hidden') }}</span><span class="ac-vis">{{ $p->category_name ?? $p->category }}@if ($acB = \App\Support\BulkPrice::levels($p->bulk_prices ?? null)), {{ __('bulk price from') }} {{ $acB[0]['min'] }}@endif</span></small>
                         </div>
                     </div>
                     <span class="ac-num ac-price">{{ $acMoney($p->price) }}</span>
@@ -541,7 +552,7 @@
         const next = sheet && page.getElementById(sheet.id); if (!next) return;
         sheet.querySelector('header > div').replaceWith(document.importNode(next.querySelector('header > div'), true));
         // The details are only redrawn after they were saved, so half-typed changes survive adding stock.
-        if (kind === 'edit' || kind === 'clear') sheet.querySelector('[data-panel=edit] .ac-form').replaceWith(document.importNode(next.querySelector('[data-panel=edit] .ac-form'), true));
+        if (kind === 'edit' || kind === 'clear') sheet.querySelector('[data-panel=edit] .ac-form').replaceWith(document.importNode(next.querySelector('[data-panel=edit] .ac-form'), true)), levels(sheet.querySelector('[data-panel=edit] form'));
     }
     let hush = 0;
     function say(sheet, text) {
@@ -565,6 +576,30 @@
         if (i.matches('[data-ac-file]')) { const b = i.closest('label').querySelector('b'); b.dataset.was = b.dataset.was || b.textContent; b.textContent = file ? file.name : b.dataset.was; }
     });
     ['dragover', 'dragleave', 'drop'].forEach((n) => document.addEventListener(n, (e) => { const l = e.target.closest && e.target.closest('.ac-photo'); if (l) l.classList.toggle('is-over', n === 'dragover'); }));
+
+    // ── Bulk prices: rows to add and remove, with the saving worked out as you type
+    const levelRow = (n, min, price, sym) => {
+        const gone = make('button', { type: 'button', innerHTML: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>' }); gone.dataset.bulkDel = ''; gone.setAttribute('aria-label', T.gone);
+        const a = make('input', { name: 'bulk[' + n + '][min]', type: 'number', min: 2, inputMode: 'numeric', value: min, ariaLabel: T.qty });
+        const b = make('input', { name: 'bulk[' + n + '][price]', type: 'number', min: 0, step: '0.01', inputMode: 'decimal', value: price, ariaLabel: T.each1 });
+        const off = make('b'); off.dataset.bulkOff = '';
+        return make('div', { className: 'ac-level' }, a, make('span', { textContent: T.ormore }), make('span', { className: 'ac-money' }, make('i', { textContent: sym }), b), make('span', {}, T.each + ' ', off), gone);
+    };
+    let levelNo = 100;
+    function addLevel(form, min, price) { const r = levelRow(levelNo++, min ?? '', price ?? '', form.querySelector('.ac-f .ac-money i').textContent); form.querySelector('[data-bulk-rows]').append(r); return r; }
+    function levels(form) {
+        const box = form.querySelector('[data-bulk-rows]'); if (!box) return;
+        const normal = Number(form.querySelector('[name=price]').value);
+        box.querySelectorAll('.ac-level').forEach((r) => { const v = Number(r.querySelector('[name$="[price]"]').value); r.querySelector('[data-bulk-off]').textContent = v > 0 && normal > v ? T.save1 + ' ' + (Math.round((1 - v / normal) * 100) || '<1') + '%' : ''; });
+        form.querySelector('[data-bulk-add]').hidden = box.children.length >= P.levels;
+    }
+    document.addEventListener('click', (e) => {
+        const add = e.target.closest('[data-bulk-add]'), del = e.target.closest('[data-bulk-del]'), form = (add || del) && (add || del).closest('form'); if (!form) return;
+        if (add) addLevel(form).querySelector('input').focus(); else { del.closest('.ac-level').remove(); form.querySelector('[data-bulk-add]').focus(); }
+        levels(form); if (del) form.querySelector('[data-bulk-add]').focus();
+    });
+    document.addEventListener('input', (e) => { if (e.target.name === 'price' || /^bulk\[/.test(e.target.name)) levels(e.target.form); });
+    document.querySelectorAll('[data-bulk-rows]').forEach((n) => levels(n.closest('form')));
 
     // ── Add stock: count what was pasted
     function count(form) {
@@ -677,17 +712,17 @@
     function showErrors(sheet, form, wrong) {
         clearErrors(sheet); const rest = [];
         wrong.forEach(([k, msgs]) => {
-            const i = form && k && [...form.elements].find((x) => x.name === k && x.type !== 'hidden'), box = i && i.closest('.ac-f, .ac-photo, .ac-opts label, .ac-ways');
+            const i = form && k && [...form.elements].find((x) => x.name === k && x.type !== 'hidden'), box = i ? i.closest('.ac-f, .ac-photo, .ac-opts label, .ac-ways') : form && k && form.querySelector('[data-ac-err="' + CSS.escape(k) + '"]');
             if (!box) return rest.push(...msgs);
-            i.setAttribute('aria-invalid', 'true'); i.setAttribute('aria-describedby', 'ac-e-' + k);
+            const mark = i || box.querySelector('.ac-level input'); if (mark) { mark.setAttribute('aria-invalid', 'true'); mark.setAttribute('aria-describedby', 'ac-e-' + k); }
             const m = make('span', { className: 'ac-err', id: 'ac-e-' + k, textContent: msgs.join(' ') });
-            box.matches('.ac-f') ? box.append(m) : box.after(m);
+            box.matches('.ac-f, .ac-bulk') ? box.append(m) : box.after(m);
         });
         if (rest.length) {
             const n = make('div', { className: 'ac-bad' }, ...rest.map((x) => make('p', { textContent: x }))); n.setAttribute('role', 'alert');
             (form && !form.hidden ? form : sheet.querySelector('.ac-scroll:not([hidden])')).prepend(n); n.scrollIntoView({ block: 'center' });
         }
-        const first = form && form.querySelector('[aria-invalid]'); if (first) first.focus();
+        const first = form && form.querySelector('[aria-invalid]'); if (first) { first.focus({ preventScroll: true }); form.querySelector('.ac-err').scrollIntoView({ block: 'center' }); }
     }
 
     // ── After a failed new product: reopen that form, put back what was typed, show what to fix
@@ -695,6 +730,7 @@
     const wrong = Object.entries(P.errors || {});
     if (last && wrong.length) {
         const [id, name] = last.split(':'), sheet = open(id, name), form = sheet && sheet.querySelector('[data-ac-form="' + last + '"]');
+        if (form && P.old && P.old.bulk) { Object.values(P.old.bulk).forEach((x) => addLevel(form, x.min, x.price)); }
         if (form) Object.entries(P.old || {}).forEach(([k, v]) => {
             if (v !== null && typeof v === 'object') return;
             form.querySelectorAll('[name="' + CSS.escape(k) + '"]').forEach((i) => {
@@ -702,6 +738,7 @@
                 else if (i.type !== 'file' && i.type !== 'hidden') i.value = v === null ? '' : v;
             });
         });
+        if (form) levels(form);
         if (sheet) showErrors(sheet, form, wrong);
     }
 })();
