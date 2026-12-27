@@ -17,7 +17,7 @@ Route::get('/user', function (Request $request) {
 | URL: https://yourdomain.com/api/wallet/webhook
 */
 Route::post('/wallet/webhook', [WalletController::class, 'webhook'])->name('wallet.webhook');
-
+Route::post('/wallet/swiftkash', [\App\Http\Controllers\WalletController::class, 'swiftkashWebhook']);
 /*
 | PaymentPoint webhook — separate provider, own payload + signature header.
 | URL: https://yourdomain.com/api/wallet/paymentpoint

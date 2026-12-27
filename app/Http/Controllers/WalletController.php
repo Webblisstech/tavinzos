@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Gateway;
+use App\Support\SwiftKash;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -10,12 +13,13 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 /**
- * Wallet: shows the balance and ledger, and funds it through WebBlissPay.
+ * Wallet: shows the balance and top-ups, and adds money to it.
  *
- * The money rule: we create a PENDING top-up before sending the customer to
- * the hosted page, then only ever credit the wallet after a server-side
- * verify confirms `paid` and the amount matches. The callback's query string
- * is never trusted — it only tells us which reference to verify.
+ * The money rule: a PENDING top-up is saved before the customer pays, and the
+ * wallet is only credited after our server asks the payment company and hears
+ * "paid" for the same amount. What the browser or a link says is never trusted.
+ *
+ * Which company takes the payment is chosen in admin Settings (payment.provider).
  */
 class WalletController extends Controller
 {
@@ -39,6 +43,8 @@ class WalletController extends Controller
                 'ref'     => $t->gateway_ref ?? $t->reference,
             ]);
 
+        $providers = $this->providers();
+
         return view('wallet.index', [
             'balance'  => $this->money((float) $request->user()->wallet_balance),
             'ledger'   => $ledger,
@@ -47,7 +53,9 @@ class WalletController extends Controller
             'symbol'   => (string) $this->setting('numbers.currency.symbol', '₦'),
             'tutorial' => (string) $this->setting('site.deposit_tutorial_url', $this->setting('site.tutorial_url', '')),
             'deposits' => (bool) $this->setting('payment.deposits_enabled', true),
-            'gateway'  => (string) $this->setting('payment.gateway_name', 'WebBlissPay'),
+            'providers' => $providers,
+            'popup'    => isset($providers['swiftkash']) ? SwiftKash::script() : null,
+            'canMakeVa' => Gateway::webblissSecret() !== '',
             'note'     => (string) $this->setting('payment.min_topup_note', ''),
             'va'       => $request->user()->va_account_number ? [
                 'number' => $request->user()->va_account_number,
@@ -57,16 +65,51 @@ class WalletController extends Controller
         ]);
     }
 
-    /** Create a checkout and send the customer to the hosted page. */
+    /**
+     * The payment companies customers can use now: key => [name, smallest amount].
+     * One without a key is left out, so nobody is sent to a payment that cannot open.
+     */
+    private function providers(): array
+    {
+        $all = array_filter([
+            'webbliss'  => (string) Gateway::webblissSecret() !== '' ? ['name' => (string) $this->setting('payment.gateway_name', '') ?: 'WebBlissPay', 'min' => 0] : null,
+            'swiftkash' => SwiftKash::ready() ? ['name' => (string) $this->setting('payment.swiftkash_name', '') ?: 'SwiftKash', 'min' => SwiftKash::MIN] : null,
+        ]);
+
+        $choice = (string) $this->setting('payment.provider', 'webbliss');
+        $chosen = $choice === 'both' ? $all : array_intersect_key($all, [$choice => 1]);
+
+        // The chosen one has no key yet: keep the other one open instead of closing deposits.
+        return $chosen ?: $all;
+    }
+
+    /**
+     * Start a payment. SwiftKash opens as a popup on the page, so the page asks
+     * with JSON and gets a code back. Otherwise the customer goes to the payment page.
+     */
     public function deposit(Request $request)
     {
+        $stop = fn (string $message, int $status = 422) => $request->expectsJson()
+            ? response()->json(['success' => false, 'message' => $message], $status)
+            : back()->withInput()->withErrors(['amount' => $message]);
+
         // Admin can switch deposits off from payment settings.
         if (! (bool) $this->setting('payment.deposits_enabled', true)) {
-            return back()->with('error', __('Deposits are temporarily unavailable. Please try again later.'));
+            return $stop(__('Deposits are temporarily unavailable. Please try again later.'));
         }
 
-        $min = (float) $this->setting('wallet.min_topup', 500);
+        $providers = $this->providers();
+        $provider  = (string) ($request->input('provider') ?: array_key_first($providers));
+
+        if (! isset($providers[$provider])) {
+            return $stop(__('That payment option is closed. Reload the page and choose again.'));
+        }
+
+        $min = max((float) $this->setting('wallet.min_topup', 500), $providers[$provider]['min']);
         $max = (float) $this->setting('wallet.max_topup', 500000);
+
+        $typed = $request->input('amount');
+        $request->merge(['amount' => is_string($typed) ? str_replace([',', ' '], '', $typed) : $typed]);
 
         $data = $request->validate([
             'amount' => ['required', 'numeric', 'min:' . $min, 'max:' . $max],
@@ -75,25 +118,52 @@ class WalletController extends Controller
         $user   = $request->user();
         $amount = round((float) $data['amount'], 2);
 
-        // Our own reference — unique, and what we key the pending row on.
-        $reference = 'TOP-' . strtoupper(Str::random(10));
+        // A double tap opens one payment, not two.
+        $lock = Cache::lock('wallet:start:' . $user->id, 60);
+        if (! $lock->get()) {
+            return $stop(__('Your payment is already opening. Please wait a moment.'), 429);
+        }
 
-        // Record the intent as pending BEFORE any redirect. If the customer
-        // pays and we crash before crediting, verify() can still find this.
-        DB::table('wallet_transactions')->insert([
-            'user_id'       => $user->id,
-            'reference'     => $reference,
-            'gateway_ref'   => $reference,      // we send our ref as the gateway reference
-            'type'          => 'topup',
-            'status'        => 'pending',
-            'amount'        => $amount,
-            'balance_after' => (float) $user->wallet_balance,   // provisional; set on settle
-            'currency'      => (string) $this->setting('numbers.currency.code', 'NGN'),
-            'note'          => 'Wallet top-up',
-            'created_at'    => now(),
-            'updated_at'    => now(),
-        ]);
+        try {
+            // Our own reference. How it starts tells settle() which company to ask.
+            $reference = ($provider === 'swiftkash' ? SwiftKash::PREFIX : 'TOP-') . strtoupper(Str::random(10));
 
+            // Saved as pending BEFORE the customer pays. If they pay and anything
+            // fails after that, the payment can still be found and credited.
+            DB::table('wallet_transactions')->insert([
+                'user_id'       => $user->id,
+                'reference'     => $reference,
+                'gateway_ref'   => $reference,
+                'type'          => 'topup',
+                'status'        => 'pending',
+                'amount'        => $amount,
+                'balance_after' => (float) $user->wallet_balance,   // provisional; set on settle
+                'currency'      => (string) $this->setting('numbers.currency.code', 'NGN'),
+                'note'          => 'Wallet top-up',
+                'created_at'    => now(),
+                'updated_at'    => now(),
+            ]);
+
+            $start = $provider === 'swiftkash'
+                ? SwiftKash::start($amount, $reference, (string) $user->email, $user->name ?: 'Customer', route('wallet.callback'), (int) $user->id)
+                : $this->startWebbliss($amount, $reference, $user);
+        } finally {
+            $lock->release();
+        }
+
+        if (! $start) {
+            // The pending row stays: the payment may exist, and "Check" can still add it.
+            return $stop(__('Could not start the payment. Please try again.'), 502);
+        }
+
+        return $request->expectsJson()
+            ? response()->json(['success' => true, 'reference' => $reference, 'code' => $start['code'], 'url' => $start['url']])
+            : redirect()->away($start['url']);
+    }
+
+    /** @return array{url: string, code: string}|null */
+    private function startWebbliss(float $amount, string $reference, object $user): ?array
+    {
         $payload = [
             'amount'       => $amount,
             'name'         => $user->name ?: 'Customer',
@@ -104,95 +174,68 @@ class WalletController extends Controller
             'metadata'     => ['user_id' => $user->id],
         ];
 
-        $secret = (string) \App\Support\Gateway::webblissSecret();
-        $base   = rtrim((string) \App\Support\Gateway::webblissBase(), '/');
-        $root   = preg_replace('#/api/v\d+/?$#', '', $base);   // domain root
+        $base = rtrim((string) Gateway::webblissBase(), '/');
+        $root = preg_replace('#/api/v\d+/?$#', '', $base);   // domain root
 
-        // Try the configured base first; if that path 404s (provider moved the
-        // endpoint), retry once on the domain root before giving up.
+        // Try the saved address first. A 404 means a wrong path, so try the next one.
         $urls = array_values(array_unique([
             $base . '/checkout/initialize',
             $root . '/api/v1/checkout/initialize',
             $root . '/checkout/initialize',
         ]));
 
-        $response = null;
-        $triedUrl = null;
-        foreach ($urls as $url) {
-            $triedUrl = $url;
-            $response = Http::withToken($secret)->acceptJson()->post($url, $payload);
-            if ($response->status() !== 404) {
-                break;   // 404 means wrong path; anything else, stop and use it
+        $response = $tried = null;
+        try {
+            foreach ($urls as $tried) {
+                $response = Http::withToken((string) Gateway::webblissSecret())->acceptJson()->connectTimeout(8)->timeout(20)->post($tried, $payload);
+                if ($response->status() !== 404) {
+                    break;
+                }
             }
+        } catch (ConnectionException) {
+            Log::warning('WebBlissPay did not answer', ['ref' => $reference, 'url' => $tried]);
+
+            return null;
         }
 
         $body = $response->json();
+        $url  = $body['data']['checkout_url'] ?? null;
 
-        if (! $response->successful() || ! ($body['status'] ?? false) || empty($body['data']['checkout_url'])) {
+        if (! $response->successful() || ! ($body['status'] ?? false) || ! is_string($url) || $url === '') {
             Log::warning('WebBlissPay init failed', [
-                'ref'        => $reference,
-                'url'        => $triedUrl,
-                'http_status'=> $response->status(),
-                'secret_set' => $secret !== '',
-                'body'       => $body ?: mb_substr((string) $response->body(), 0, 400),
+                'ref' => $reference, 'url' => $tried, 'http_status' => $response->status(),
+                'message' => is_string($body['message'] ?? null) ? mb_substr($body['message'], 0, 200) : null,
             ]);
 
-            // Keep the pending row — the gateway may still have created the
-            // payment. The customer can retry, and "Check status" can settle it
-            // if they actually paid. We only remove truly-stale pendings elsewhere.
-            return back()->withErrors(['amount' => __('Could not start the payment. Please try again.')]);
+            return null;
         }
 
-        // Off to the hosted checkout.
-        return redirect()->away($body['data']['checkout_url']);
+        return ['url' => $url, 'code' => ''];
     }
 
     /** The customer returns here. We verify server-side, then credit. */
     public function callback(Request $request)
     {
-        // WebBlissPay may return the reference under any of these names.
-        $reference = $request->query('reference')
-            ?: $request->query('merchant_reference')
-            ?: $request->query('ref')
-            ?: $request->query('trxref')
-            ?: $request->query('transaction_reference')
-            ?: $request->query('tx_ref')
-            ?: $request->input('reference')
-            ?: $request->input('merchant_reference');
+        // The reference may come back under any of these names.
+        $reference = collect(['reference', 'merchant_reference', 'ref', 'trxref', 'transaction_reference', 'tx_ref'])
+            ->map(fn ($k) => $request->input($k))->first(fn ($v) => is_string($v) && $v !== '');
 
         if (! $reference) {
-            Log::warning('WebBlissPay callback: no reference', [
-                'query' => $request->query(),
-                'all'   => $request->all(),
-            ]);
             return redirect()->route('wallet.index')->withErrors(['amount' => __('Missing payment reference.')]);
         }
 
-        // The callback often fires the instant the user is redirected — a beat
-        // before the gateway has finished marking the payment paid. Retry the
-        // settle a few times with a short pause before giving up, so most
-        // payments confirm here without the customer needing "Check status".
-        $result = ['ok' => false, 'message' => ''];
-        for ($attempt = 1; $attempt <= 4; $attempt++) {
+        // Customers often come back a moment before the payment is marked paid.
+        // One short second try here, then the wallet page keeps checking by itself.
+        $result = $this->settle($reference, $request->user()->id);
+        if (! $result['ok'] && $result['state'] === 'waiting') {
+            sleep(2);
             $result = $this->settle($reference, $request->user()->id);
-            if ($result['ok']) {
-                break;
-            }
-            // Stop early on a hard failure (not-found, amount mismatch); only
-            // retry the "not confirmed yet" case.
-            if (! str_contains($result['message'], __('not confirmed yet'))) {
-                break;
-            }
-            if ($attempt < 4) {
-                sleep(2);   // brief pause, then re-verify
-            }
         }
 
         return redirect()->route('wallet.index')->with(
             $result['ok'] ? 'status' : 'error',
-            $result['ok']
-                ? $result['message']
-                : __('We received your return from payment. If you were charged, your wallet will update shortly — you can also tap "Check status".')
+            $result['ok'] || $result['state'] === 'mismatch' ? $result['message']
+                : __('Payment not confirmed yet. If you were charged, your wallet will update by itself shortly.')
         );
     }
 
@@ -210,15 +253,48 @@ class WalletController extends Controller
         );
     }
 
-    /** JSON status check — for the wallet page to poll pending payments silently. */
+    /** JSON: has this top-up been added? The wallet page asks while a payment is open. */
     public function status(Request $request, string $reference)
     {
-        $result = $this->settle($reference, $request->user()->id);
+        $userId = $request->user()->id;
+
+        // Many tabs or fast asking still means one question to the payment company every 2 seconds.
+        $result = Cache::add('wallet:ask:' . $userId . ':' . md5($reference), 1, 2)
+            ? $this->settle($reference, $userId)
+            : ['ok' => DB::table('wallet_transactions')->where('user_id', $userId)->where('type', 'topup')->where('gateway_ref', $reference)->where('status', 'settled')->exists(), 'message' => '', 'state' => 'waiting'];
 
         return response()->json([
             'settled' => $result['ok'],
             'message' => $result['message'],
+            'state'   => $result['ok'] ? 'paid' : $result['state'],
+            'balance' => $result['ok'] ? $this->money((float) DB::table('users')->where('id', $userId)->value('wallet_balance')) : null,
         ]);
+    }
+
+    /**
+     * SwiftKash webhook (HMAC-SHA512 of the raw body). Even a signed message only
+     * tells us which payment to ask about: settle() checks it and credits once.
+     */
+    public function swiftkashWebhook(Request $request)
+    {
+        if (! SwiftKash::signed($request->getContent(), (string) $request->header('X-SwiftKash-Signature'))) {
+            Log::warning('SwiftKash webhook refused', ['secret_saved' => SwiftKash::webhookSecret() !== '', 'signed' => $request->header('X-SwiftKash-Signature') !== null]);
+
+            return response()->json(['error' => 'invalid signature'], 401);
+        }
+
+        $reference = $request->input('data.reference');
+
+        if ($request->input('event') === 'charge.success' && is_string($reference) && str_starts_with($reference, SwiftKash::PREFIX)) {
+            $result = $this->settle($reference);
+
+            // No clear answer yet: ask them to send it again later.
+            if (! $result['ok'] && in_array($result['state'], ['unknown', 'waiting'], true)) {
+                return response()->json(['received' => false], 503);
+            }
+        }
+
+        return response()->json(['received' => true]);
     }
 
     /**
@@ -233,27 +309,20 @@ class WalletController extends Controller
             ?? $request->header('x-webbliss-signature')
             ?? $request->header('Webbliss-Signature')
             ?? '';
-        $secret    = (string) \App\Support\Gateway::webblissSecret();
+        $secret    = (string) Gateway::webblissSecret();
 
-        $expected = hash_hmac('sha256', $payload, $secret);
-        $expectedB64 = base64_encode(hash_hmac('sha256', $payload, $secret, true));
-
-        $match = $signature && (
-            hash_equals($expected, $signature) ||
-            hash_equals($expectedB64, $signature)
+        // An empty key would let anyone sign a fake payment, so it never matches.
+        $match = $secret !== '' && is_string($signature) && $signature !== '' && (
+            hash_equals(hash_hmac('sha256', $payload, $secret), $signature) ||
+            hash_equals(base64_encode(hash_hmac('sha256', $payload, $secret, true)), $signature)
         );
 
-        // hash_equals, not === : constant-time, no timing leak.
         if (! $match) {
+            // The right signature is never written in the log: it could be copied from there.
             Log::warning('WebBlissPay webhook: bad signature', [
-                'delivery'    => $request->header('X-Webbliss-Delivery'),
-                'sig_received'=> $signature ?: '(NONE — no signature header sent)',
-                'sig_expected'=> $expected,
-                'secret_set'  => $secret !== '',
-                'secret_len'  => strlen($secret),
-                'all_headers' => array_map(fn ($h) => is_array($h) ? ($h[0] ?? '') : $h, $request->headers->all()),
-                'body_sample' => mb_substr($payload, 0, 300),
+                'delivery' => $request->header('X-Webbliss-Delivery'), 'signed' => $signature !== '', 'secret_set' => $secret !== '',
             ]);
+
             return response()->json(['error' => 'invalid signature'], 401);
         }
 
@@ -261,14 +330,10 @@ class WalletController extends Controller
         $data    = $request->input('data', []);
         $channel = $data['channel'] ?? $request->input('channel') ?? null;
 
-        // Log every accepted webhook so we can see the exact event/channel/shape
-        // WebBlissPay sends — essential for diagnosing VA credits.
-        Log::info('WebBlissPay webhook received', [
-            'event'   => $event,
-            'channel' => $channel,
-            'keys'    => array_keys($data),
-            'data'    => $data,
-        ]);
+        $data = is_array($data) ? $data : [];
+
+        // The shape only. Names, emails and bank details stay out of the log.
+        Log::info('WebBlissPay webhook received', ['event' => $event, 'channel' => $channel, 'keys' => array_keys($data), 'ref' => $data['merchant_reference'] ?? $data['reference'] ?? null]);
 
         // Both checkout and virtual-account arrive as payment.success; the
         // channel tells them apart. Be tolerant of naming.
@@ -282,8 +347,16 @@ class WalletController extends Controller
 
         $isCheckout = $channel === 'checkout' || isset($data['merchant_reference']);
 
+        // One of our own checkouts, even when it was paid by bank transfer. It must go
+        // through settle(), or the same money could be added twice.
+        $own = DB::table('wallet_transactions')->where('type', 'topup')
+            ->whereIn('reference', array_filter([$data['merchant_reference'] ?? null, $data['reference'] ?? null], 'is_string'))
+            ->where('reference', 'like', 'TOP-%')->value('reference');
+
         if ($isSuccess) {
-            if ($isVA) {
+            if ($own) {
+                $this->settle($own);
+            } elseif ($isVA) {
                 $this->creditVirtualAccount($data);
             } elseif ($isCheckout) {
                 $reference = $data['merchant_reference'] ?? $data['reference'] ?? null;
@@ -331,11 +404,11 @@ class WalletController extends Controller
             ?? 0);
 
         if ($credit <= 0 || ! $ref || (! $accountNumber && ! $email)) {
-            Log::warning('VA webhook: incomplete payload', ['ref' => $ref, 'account' => $accountNumber, 'credit' => $credit, 'data' => $data]);
+            Log::warning('VA webhook: incomplete payload', ['ref' => $ref, 'has_account' => (bool) $accountNumber, 'credit' => $credit]);
             return;
         }
 
-        DB::transaction(function () use ($accountNumber, $email, $credit, $ref, $data) {
+        $funded = DB::transaction(function () use ($accountNumber, $email, $credit, $ref, $data) {
             // Find the customer by the account the money landed in; if that
             // doesn't match, fall back to their email — the payload carries both,
             // and the VA account may be stored differently (or not at all) here.
@@ -348,8 +421,8 @@ class WalletController extends Controller
             }
 
             if (! $user) {
-                Log::warning('VA webhook: no matching user', ['account' => $accountNumber, 'email' => $email, 'ref' => $ref]);
-                return;
+                Log::warning('VA webhook: no matching user', ['ref' => $ref]);
+                return null;
             }
 
             // If we matched by email and the account number wasn't on file yet,
@@ -365,7 +438,7 @@ class WalletController extends Controller
             // Idempotency: events are at-least-once, so dedupe on the transfer
             // reference — a retry finds it already recorded and stops.
             if (DB::table('wallet_transactions')->where('gateway_ref', $ref)->exists()) {
-                return;
+                return null;
             }
 
             $after = round((float) $user->wallet_balance + $credit, 2);
@@ -373,7 +446,7 @@ class WalletController extends Controller
 
             DB::table('wallet_transactions')->insert([
                 'user_id'       => $user->id,
-                'reference'     => 'VA' . strtoupper(\Illuminate\Support\Str::random(9)),
+                'reference'     => 'VA' . strtoupper(Str::random(9)),
                 'gateway_ref'   => $ref,
                 'type'          => 'topup',
                 'status'        => 'settled',
@@ -388,9 +461,13 @@ class WalletController extends Controller
             // Referral commission on the funded amount, same as any top-up.
             $this->creditReferralCommission($user->id, $credit);
 
-            // Email the customer their wallet was funded.
-            $this->sendFundedEmail($user->id, $credit, $after, __('Bank transfer'), $ref);
+            return [$user->id, $after];
         });
+
+        // Email only after the money is safely saved, so a slow mail server never holds the wallet.
+        if ($funded) {
+            $this->sendFundedEmail($funded[0], $credit, $funded[1], __('Bank transfer'), (string) $ref);
+        }
     }
 
     /**
@@ -412,34 +489,24 @@ class WalletController extends Controller
             ->first();
 
         if (! $pending) {
-            return ['ok' => false, 'message' => __('We could not find that payment.')];
+            return ['ok' => false, 'state' => 'missing', 'message' => __('We could not find that payment.')];
         }
 
         if ($pending->status === 'settled') {
-            return ['ok' => true, 'message' => __('This payment was already added to your wallet.')];
+            return ['ok' => true, 'state' => 'paid', 'message' => __('This payment was already added to your wallet.')];
         }
 
-        // Authoritative check — ask the gateway, never trust the redirect.
-        $response = Http::withToken((string) \App\Support\Gateway::webblissSecret())
-            ->acceptJson()
-            ->get(rtrim((string) \App\Support\Gateway::webblissBase(), '/') . '/checkout/verify/' . urlencode($reference));
+        // Ask the payment company itself, about the amount we saved.
+        $reference = (string) ($pending->gateway_ref ?: $pending->reference);
+        $amount    = round((float) $pending->amount, 2);
+        $state     = str_starts_with($reference, SwiftKash::PREFIX) ? SwiftKash::check($reference, $amount) : $this->checkWebbliss($reference, $amount);
 
-        $body = $response->json();
-        $tx   = $body['data'] ?? [];
-
-        $paid   = (bool) ($tx['paid'] ?? false);
-        $amount = (float) ($tx['amount'] ?? 0);
-
-        if (! $response->successful() || ! ($body['status'] ?? false) || ! $paid) {
-            return ['ok' => false, 'message' => __('Payment not confirmed yet. If you were charged, it will reflect shortly.')];
-        }
-
-        // The amount the gateway confirms must match what we asked for.
-        if (round($amount, 2) !== round((float) $pending->amount, 2)) {
-            Log::warning('WebBlissPay amount mismatch', [
-                'ref' => $reference, 'expected' => $pending->amount, 'got' => $amount,
-            ]);
-            return ['ok' => false, 'message' => __('Payment amount did not match. Contact support.')];
+        if ($state !== 'paid') {
+            return ['ok' => false, 'state' => $state, 'message' => match ($state) {
+                'mismatch' => __('Payment amount did not match. Contact support.'),
+                'closed'   => __('This payment was not completed. No money was added.'),
+                default    => __('Payment not confirmed yet. If you were charged, it will reflect shortly.'),
+            }];
         }
 
         // ── Credit once, under a row lock ────────────────────────────
@@ -473,20 +540,49 @@ class WalletController extends Controller
         });
 
         if (! $credited) {
-            return ['ok' => true, 'message' => __('This payment was already added to your wallet.')];
+            return ['ok' => true, 'state' => 'paid', 'message' => __('This payment was already added to your wallet.')];
         }
 
-        // Optional: pay the referrer their commission on this deposit.
-        $this->creditReferralCommission($pending->user_id, $amount);
+        // The money is in. A problem with the commission must not show the customer an error.
+        try {
+            $this->creditReferralCommission($pending->user_id, $amount);
+        } catch (\Throwable $e) {
+            Log::error('Referral commission failed', ['ref' => $reference, 'err' => $e->getMessage()]);
+        }
 
         // Email the customer their wallet was funded.
         $newBalance = (float) DB::table('users')->where('id', $pending->user_id)->value('wallet_balance');
-        $this->sendFundedEmail($pending->user_id, $amount, $newBalance, __('Card / Checkout'), $reference);
+        $this->sendFundedEmail($pending->user_id, $amount, $newBalance, __('Online payment'), $reference);
 
-        return ['ok' => true, 'message' => __('Wallet funded with :amt.', ['amt' => $this->money($amount)['formatted']])];
+        return ['ok' => true, 'state' => 'paid', 'message' => __('Wallet funded with :amt.', ['amt' => $this->money($amount)['formatted']])];
     }
 
-    /** If this user was referred, credit their referrer's affiliate commission. */
+    /** Same answers as SwiftKash::check(). */
+    private function checkWebbliss(string $reference, float $expected): string
+    {
+        try {
+            $response = Http::withToken((string) Gateway::webblissSecret())->acceptJson()->connectTimeout(8)->timeout(20)
+                ->get(rtrim((string) Gateway::webblissBase(), '/') . '/checkout/verify/' . rawurlencode($reference));
+        } catch (ConnectionException) {
+            return 'unknown';
+        }
+
+        $body = $response->json();
+        $tx   = is_array($body['data'] ?? null) ? $body['data'] : [];
+
+        if (! $response->successful() || ! ($body['status'] ?? false) || ! (bool) ($tx['paid'] ?? false)) {
+            return 'waiting';
+        }
+
+        if (round((float) ($tx['amount'] ?? 0), 2) !== $expected) {
+            Log::warning('WebBlissPay amount mismatch', ['ref' => $reference, 'expected' => $expected, 'got' => $tx['amount'] ?? null]);
+
+            return 'mismatch';
+        }
+
+        return 'paid';
+    }
+
     /**
      * Email the customer that their wallet was funded. Fired from every credit
      * path (checkout, virtual account, PaymentPoint). Never lets a mail failure
@@ -598,8 +694,29 @@ class WalletController extends Controller
             DB::table('users')->where('id', $user->id)->update(['phone' => $phone, 'updated_at' => now()]);
         }
 
-        $base  = rtrim((string) \App\Support\Gateway::webblissBase(), '/');
-        $token = (string) \App\Support\Gateway::webblissSecret();
+        // One account for each customer, even after a double tap.
+        $lock = Cache::lock('wallet:va:' . $user->id, 60);
+        if (! $lock->get()) {
+            return response()->json(['success' => false, 'message' => __('Your account is already being made. Please wait a moment.')], 429);
+        }
+
+        try {
+            return $this->makeVirtualAccount($user, $phone);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    private function makeVirtualAccount(object $user, string $phone)
+    {
+        // Another tap may have finished just before this one.
+        $mine = DB::table('users')->where('id', $user->id)->first(['va_account_number', 'va_account_name', 'va_bank_name']);
+        if ($mine && $mine->va_account_number) {
+            return response()->json(['success' => true, 'account' => ['number' => $mine->va_account_number, 'name' => $mine->va_account_name, 'bank' => $mine->va_bank_name]]);
+        }
+
+        $base  = rtrim((string) Gateway::webblissBase(), '/');
+        $token = (string) Gateway::webblissSecret();
 
         // The VA endpoint is POST /api/v1/virtual-accounts on the DOMAIN ROOT.
         // The base already ends in /api/v1, so strip any /api/vN suffix to get
@@ -621,8 +738,9 @@ class WalletController extends Controller
         }
 
         if (! $response->successful()) {
-            $msg = $response->json('message') ?: __('Could not create a virtual account right now.');
-            return response()->json(['success' => false, 'message' => $msg], 422);
+            Log::warning('Virtual account was not made', ['user_id' => $user->id, 'status' => $response->status(), 'message' => mb_substr((string) json_encode($response->json('message')), 0, 200)]);
+
+            return response()->json(['success' => false, 'message' => __('Could not make your account number right now. Please try again shortly.')], 422);
         }
 
         $data = $response->json('data') ?? [];
@@ -658,7 +776,7 @@ class WalletController extends Controller
     public function paymentPointWebhook(Request $request)
     {
         $payload = $request->getContent();
-        $secret  = (string) \App\Support\Gateway::paymentPointSecret();
+        $secret  = (string) Gateway::paymentPointSecret();
 
         // PaymentPoint's header casing/name can vary; check the common forms.
         $signature = $request->header('Paymentpoint-Signature')
@@ -667,26 +785,15 @@ class WalletController extends Controller
             ?? $request->header('http_paymentpoint_signature')
             ?? '';
 
-        $expected = hash_hmac('sha256', $payload, $secret);
-
-        // Also compute the base64 variant, in case they encode that way.
-        $expectedB64 = base64_encode(hash_hmac('sha256', $payload, $secret, true));
-
-        $match = $signature && (
-            hash_equals($expected, $signature) ||
-            hash_equals($expectedB64, $signature)
+        // An empty key never matches, and the right signature is never logged.
+        $match = $secret !== '' && is_string($signature) && $signature !== '' && (
+            hash_equals(hash_hmac('sha256', $payload, $secret), $signature) ||
+            hash_equals(base64_encode(hash_hmac('sha256', $payload, $secret, true)), $signature)
         );
 
         if (! $match) {
-            // Log enough to diagnose WITHOUT leaking the secret.
-            Log::warning('PaymentPoint webhook: bad signature', [
-                'secret_set'      => $secret !== '',
-                'secret_len'      => strlen($secret),
-                'sig_received'    => $signature ?: '(none)',
-                'sig_expected_hex'=> $expected,
-                'all_headers'     => array_keys($request->headers->all()),
-                'body_sample'     => mb_substr($payload, 0, 200),
-            ]);
+            Log::warning('PaymentPoint webhook: bad signature', ['secret_set' => $secret !== '', 'signed' => $signature !== '']);
+
             return response()->json(['error' => 'invalid signature'], 400);
         }
 
@@ -723,7 +830,7 @@ class WalletController extends Controller
             return;
         }
 
-        DB::transaction(function () use ($txId, $custId, $account, $email, $credit) {
+        $funded = DB::transaction(function () use ($txId, $custId, $account, $email, $credit) {
             // Prefer our own customer_id, then the VA account, then email.
             $q = DB::table('users');
             if ($custId && ctype_digit((string) $custId)) {
@@ -736,13 +843,13 @@ class WalletController extends Controller
             $user = $q->lockForUpdate()->first();
 
             if (! $user) {
-                Log::warning('PaymentPoint webhook: no matching user', compact('custId', 'account', 'email', 'txId'));
-                return;
+                Log::warning('PaymentPoint webhook: no matching user', ['tx' => $txId]);
+                return null;
             }
 
             // Idempotency: never credit the same transaction twice.
             if (DB::table('wallet_transactions')->where('gateway_ref', $txId)->exists()) {
-                return;
+                return null;
             }
 
             $after = round((float) $user->wallet_balance + $credit, 2);
@@ -750,23 +857,26 @@ class WalletController extends Controller
 
             DB::table('wallet_transactions')->insert([
                 'user_id'       => $user->id,
-                'reference'     => 'PP' . strtoupper(\Illuminate\Support\Str::random(9)),
+                'reference'     => 'PP' . strtoupper(Str::random(9)),
                 'gateway_ref'   => $txId,
                 'type'          => 'topup',
                 'status'        => 'settled',
                 'amount'        => $credit,
                 'balance_after' => $after,
                 'currency'      => (string) $this->setting('numbers.currency.code', 'NGN'),
-                'note'          => 'Bank transfer (PaymentPoint)',
+                'note'          => 'Bank transfer',
                 'created_at'    => now(),
                 'updated_at'    => now(),
             ]);
 
             $this->creditReferralCommission($user->id, $credit);
 
-            // Email the customer their wallet was funded.
-            $this->sendFundedEmail($user->id, $credit, $after, __('Bank transfer'), $txId);
+            return [$user->id, $after];
         });
+
+        if ($funded) {
+            $this->sendFundedEmail($funded[0], $credit, $funded[1], __('Bank transfer'), (string) $txId);
+        }
     }
 
     // ── Shared helpers ───────────────────────────────────────────────

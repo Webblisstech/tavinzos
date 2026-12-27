@@ -159,6 +159,7 @@ select.st-in{appearance:none;padding-right:40px;background-image:url("data:image
 .st-tab[aria-selected=true]{border-color:#d24417;background:#d24417;color:#fff}.st-tab b{margin-left:2px}.st-tab[aria-selected=true] b{background:#fff}}
 @media(max-width:639px){.st{--gut:16px}.st-h h2{font-size:22px}.st-row{padding:15px 16px}.st-box,.st-card{border-radius:22px}.st-card{padding:16px}.st-ph i{width:46px;height:46px;border-radius:16px}.st-ph h3{font-size:18px}.st-bar{padding-left:18px}.st-bar button{padding:0 13px}.st-bar .st-save{padding:0 20px}.st-card dl>div.is-price{flex-wrap:wrap;gap:0 10px;padding:7px 0}}
 @media(prefers-reduced-motion:reduce){.st *,.st *::after{animation:none!important;transition:none!important}}
+@media(max-width:359px){.st-pick span{padding-left:4px!important;padding-right:4px!important;font-size:11.5px!important;letter-spacing:-.02em}.st-pick label{flex:1 1 auto!important}}
 </style>
 
 <div class="st">
@@ -190,12 +191,20 @@ select.st-in{appearance:none;padding-right:40px;background-image:url("data:image
                         @if ($group === 'Payments')
                             {{-- Shown only. The key itself is never on this page. --}}
                             <div class="st-card" data-extra>
-                                <h4>{{ __('Payment connection') }}<span class="st-set {{ $gateway['has_secret'] && $gateway['base'] ? '' : 'is-no' }}">{{ $gateway['has_secret'] && $gateway['base'] ? __('Connected') : __('Not set up') }}</span></h4>
+                                <h4>WebBlissPay<span class="st-set {{ $gateway['has_secret'] && $gateway['base'] ? '' : 'is-no' }}">{{ $gateway['has_secret'] && $gateway['base'] ? __('Connected') : __('Not set up') }}</span></h4>
                                 <dl>
                                     <div><dt>{{ __('Address') }}</dt><dd>{{ $gateway['base'] ?: '—' }}</dd></div>
                                     <div><dt>{{ __('Webhook') }}</dt><dd><span>{{ $gateway['webhook'] }}</span><button type="button" class="st-copy" data-copy="{{ $gateway['webhook'] }}" aria-label="{{ __('Copy webhook address') }}">{{ $stIcon('copy') }}</button></dd></div>
                                 </dl>
                                 <p>{{ __('Paste the webhook address in your payment dashboard, so wallets update by themselves.') }}</p>
+                            </div>
+                            <div class="st-card" data-extra>
+                                <h4>SwiftKash<span class="st-set {{ $swiftkash['ready'] ? '' : 'is-no' }}">{{ $swiftkash['ready'] ? __('Connected') : __('Not set up') }}</span></h4>
+                                <dl>
+                                    <div><dt>{{ __('Webhook secret') }}</dt><dd>{{ $swiftkash['signed'] ? __('Saved') : __('Not set') }}</dd></div>
+                                    <div><dt>{{ __('Webhook') }}</dt><dd><span>{{ $swiftkash['webhook'] }}</span><button type="button" class="st-copy" data-copy="{{ $swiftkash['webhook'] }}" aria-label="{{ __('Copy webhook address') }}">{{ $stIcon('copy') }}</button></dd></div>
+                                </dl>
+                                <p>{{ __('Paste the webhook address under Developers in SwiftKash. The two secrets go in Private keys.') }}</p>
                             </div>
                         @endif
 
@@ -229,7 +238,7 @@ select.st-in{appearance:none;padding-right:40px;background-image:url("data:image
                                         <div>
                                             @if ($opts && count($opts) < 4)
                                                 <div class="st-pick" role="radiogroup" aria-labelledby="l-{{ $name }}">
-                                                    @foreach ($opts as $opt)<label><input type="radio" name="{{ $name }}" value="{{ $opt }}" @checked((string) $val === $opt)><span>{{ __(ucfirst($opt)) }}</span></label>@endforeach
+                                                    @foreach ($opts as $opt)<label><input type="radio" name="{{ $name }}" value="{{ $opt }}" @checked((string) $val === $opt)><span>{{ ['webbliss' => 'WebBlissPay', 'swiftkash' => 'SwiftKash'][$opt] ?? __(ucfirst($opt)) }}</span></label>@endforeach
                                                 </div>
                                             @elseif ($opts)
                                                 <select id="{{ $name }}" name="{{ $name }}" class="st-in {{ $bad ? 'is-bad' : '' }}">

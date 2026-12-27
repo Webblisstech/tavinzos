@@ -247,7 +247,7 @@ class NumberController extends Controller
                 return [
                     'quote'     => $token,
                     'label'     => $index === 0 ? __('Best price') : __('Option :n', ['n' => $index + 1]),
-                    'price'     => $this->money((float) $tier['price'], $input['service'], (string) $input['country']),
+                    'price'     => $this->money((float) $tier['price'], $input['service'], (string) $input['country'], 'global'),
                     'available' => (int) ($tier['available'] ?? 0),
                 ];
             })
@@ -307,7 +307,7 @@ class NumberController extends Controller
         }
 
         $cost  = (float) $intent['cost'];
-        $price = $this->sell($cost, $intent['price_service'] ?? null, $intent['price_country'] ?? null);
+        $price = $this->sell($cost, $intent['price_service'] ?? null, $intent['price_country'] ?? null, $mode);
 
         if ($price <= 0) {
             return $this->fail(['code' => 'INVALID_SERVICE', 'status' => 422]);
@@ -1045,7 +1045,7 @@ class NumberController extends Controller
             ->map(fn ($t, $i) => [
                 'index'     => $i,
                 'cost'      => (float) ($t['price'] ?? 0),
-                'price'     => $this->money((float) ($t['price'] ?? 0), $service, (string) $country)['formatted'],
+                'price'     => $this->money((float) ($t['price'] ?? 0), $service, (string) $country, 'global')['formatted'],
                 'available' => (int) ($t['available'] ?? 0),
                 'route'     => $t['route'] ?? null,
             ])
@@ -1169,13 +1169,21 @@ class NumberController extends Controller
         return $this->settingsCache[$key] ?? $default ?? config('services.' . $key);
     }
 
-    /** Upstream cost (USD) → retail price in the display currency. */
-    private function sell(float $cost, ?string $service = null, ?string $country = null): float
+    /** A server's own profit setting. Until it has one, the general numbers profit is used. */
+    private function profit(string $server, string $part): mixed
+    {
+        $own = $this->setting("numbers.$server.markup_$part");
+
+        return $own === null || $own === '' ? $this->setting('numbers.markup.' . $part) : $own;
+    }
+
+    /** Upstream cost (USD) → retail price in the display currency. $server: usa, usa2 or global. */
+    private function sell(float $cost, ?string $service = null, ?string $country = null, string $server = 'usa'): float
     {
         $local = $cost * (float) $this->setting('numbers.currency.usd_rate');
-        $value = (float) $this->setting('numbers.markup.value');
+        $value = (float) $this->profit($server, 'value');
 
-        $price = $this->setting('numbers.markup.mode') === 'flat'
+        $price = $this->profit($server, 'mode') === 'flat'
             ? $local + $value
             : $local * (1 + $value / 100);
 
@@ -1184,9 +1192,9 @@ class NumberController extends Controller
         return round($price, (int) $this->setting('numbers.currency.decimals'));
     }
 
-    private function money(float $cost, ?string $service = null, ?string $country = null): array
+    private function money(float $cost, ?string $service = null, ?string $country = null, string $server = 'usa'): array
     {
-        $price = $this->sell($cost, $service, $country);
+        $price = $this->sell($cost, $service, $country, $server);
 
         return ['amount' => $price, 'formatted' => $this->format($price)];
     }
@@ -1214,7 +1222,7 @@ class NumberController extends Controller
             ->map(fn ($s) => [
                 'code'  => (string) $s['code'],
                 'name'  => $s['name'],
-                'price' => $this->money((float) $s['price'], $s['name'] ?? null),
+                'price' => $this->money((float) $s['price'], $s['name'] ?? null, null, $mode),
             ] + ($mode === 'usa2' ? ['available' => $s['available']] : []))
             ->sortBy(fn ($s) => [mb_strtolower($s['name']), $s['price']['amount']])
             ->values();

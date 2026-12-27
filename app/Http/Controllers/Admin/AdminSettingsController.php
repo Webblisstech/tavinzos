@@ -7,6 +7,7 @@ use App\Support\GrowApi;
 use App\Support\GrowShop;
 use App\Support\PlayApi;
 use App\Support\PlayShop;
+use App\Support\SwiftKash;
 use App\Support\TelegramApi;
 use App\Support\TelegramShop;
 use Illuminate\Http\Request;
@@ -38,8 +39,14 @@ class AdminSettingsController extends Controller
         'numbers.currency.usd_rate'  => ['float',  'Currency', 'USD → local rate', 'How many local units per 1 USD of upstream cost.', 'number'],
 
         // ── Pricing ───────────────────────────────────────────────────
-        'numbers.markup.mode'        => ['string', 'Pricing', 'Markup mode', 'How your margin is added to upstream cost.', 'select:percent,flat'],
-        'numbers.markup.value'       => ['float',  'Pricing', 'Markup value', 'Percent (e.g. 35) or a flat amount, per mode.', 'number'],
+        'numbers.markup.mode'        => ['string', 'Pricing', 'General profit type', 'A server uses this until you give it its own below.', 'select:percent,flat'],
+        'numbers.markup.value'       => ['float',  'Pricing', 'General profit', 'A server uses this until you give it its own below.', 'number'],
+        'numbers.usa.markup_mode'  => ['string', 'Pricing', 'USA Server 1 profit type', 'percent: added to the cost. flat: the same naira amount on each number.', 'select:percent,flat'],
+        'numbers.usa.markup_value' => ['float',  'Pricing', 'USA Server 1 profit', 'e.g. 35 for 35 percent, or 500 for ₦500 on each number. Change this too when you change the type.', 'number'],
+        'numbers.usa2.markup_mode'  => ['string', 'Pricing', 'USA Server 2 profit type', 'percent: added to the cost. flat: the same naira amount on each number.', 'select:percent,flat'],
+        'numbers.usa2.markup_value' => ['float',  'Pricing', 'USA Server 2 profit', 'e.g. 35 for 35 percent, or 500 for ₦500 on each number. Change this too when you change the type.', 'number'],
+        'numbers.global.markup_mode'  => ['string', 'Pricing', 'All countries profit type', 'percent: added to the cost. flat: the same naira amount on each number.', 'select:percent,flat'],
+        'numbers.global.markup_value' => ['float',  'Pricing', 'All countries profit', 'e.g. 35 for 35 percent, or 500 for ₦500 on each number. Change this too when you change the type.', 'number'],
 
         // ── Wallet ────────────────────────────────────────────────────
         'wallet.min_topup'           => ['float',  'Wallet', 'Minimum top-up', 'Smallest amount a customer can add.', 'number'],
@@ -56,7 +63,9 @@ class AdminSettingsController extends Controller
         'numbers.global.enabled'     => ['bool',   'Numbers', 'All countries', 'Show the All countries server to customers.', 'toggle'],
 
         // ── Payments ──────────────────────────────────────────────────
-        'payment.gateway_name'       => ['string', 'Payments', 'Gateway name', 'Shown to customers on the wallet page.', 'text'],
+        'payment.provider'           => ['string', 'Payments', 'Online payments go through', 'Both lets customers choose. One without a saved key is not shown to them.', 'select:webbliss,swiftkash,both'],
+        'payment.gateway_name'       => ['string', 'Payments', 'WebBlissPay name', 'What customers see on the wallet page.', 'text'],
+        'payment.swiftkash_name'     => ['string', 'Payments', 'SwiftKash name', 'What customers see on the wallet page.', 'text'],
         'payment.deposits_enabled'   => ['bool',   'Payments', 'Deposits enabled', 'Allow customers to add funds.', 'toggle'],
         'payment.method_card'        => ['bool',   'Payments', 'Card payments', 'Accept debit/credit cards.', 'toggle'],
         'payment.method_transfer'    => ['bool',   'Payments', 'Bank transfer', 'Accept bank transfers.', 'toggle'],
@@ -74,6 +83,9 @@ class AdminSettingsController extends Controller
         // ── Gateways (API keys & URLs) ────────────────────────────────
         'gateway.webbliss_base'      => ['string', 'Gateways', 'WebBlissPay base URL', 'e.g. https://webblisspay.com/api/v1', 'text'],
         'gateway.webbliss_secret'    => ['secret', 'Gateways', 'WebBlissPay secret key', 'Used for checkout, virtual accounts and webhook signing.', 'secret'],
+        'gateway.swiftkash_secret'   => ['secret', 'Gateways', 'SwiftKash secret key', 'Starts with sk_live_. Do not paste the public key here.', 'secret'],
+        'gateway.swiftkash_webhook_secret' => ['secret', 'Gateways', 'SwiftKash webhook secret', 'Proves that payment messages really come from SwiftKash.', 'secret'],
+        'gateway.swiftkash_api_base' => ['string', 'Gateways', 'SwiftKash address', 'Leave it as it is, unless SwiftKash gives you a new one.', 'text'],
         'gateway.paymentpoint_base'  => ['string', 'Gateways', 'PaymentPoint base URL', 'e.g. https://api.paymentpoint.co', 'text'],
         'gateway.paymentpoint_token' => ['secret', 'Gateways', 'PaymentPoint token', 'Bearer token.', 'secret'],
         'gateway.paymentpoint_key'   => ['secret', 'Gateways', 'PaymentPoint API key', 'The api-key header value.', 'secret'],
@@ -197,9 +209,14 @@ class AdminSettingsController extends Controller
         return view('admin.settings.index', [
             'groups'  => $groups,
             'gateway' => [
-                'base'      => (string) config('services.webblisspay.base'),
-                'has_secret'=> filled(config('services.webblisspay.secret')),
+                'base'      => (string) \App\Support\Gateway::webblissBase(),
+                'has_secret'=> filled(\App\Support\Gateway::webblissSecret()),
                 'webhook'   => rtrim((string) config('app.url'), '/') . '/api/wallet/webhook',
+            ],
+            'swiftkash' => [
+                'ready'   => SwiftKash::ready(),
+                'signed'  => SwiftKash::webhookSecret() !== '',
+                'webhook' => rtrim((string) config('app.url'), '/') . '/api/wallet/swiftkash',
             ],
             'telegram' => [
                 'connected' => TelegramApi::base() !== '' && TelegramApi::key() !== '',
@@ -230,7 +247,9 @@ class AdminSettingsController extends Controller
 
             if ($type === 'secret') {
                 // A blank key means "keep the one that is saved".
-                if ($raw !== '') {
+                if ($raw !== '' && $key === 'gateway.swiftkash_secret' && ($problem = SwiftKash::keyProblem($raw))) {
+                    $wrong[$field] = $problem;
+                } elseif ($raw !== '') {
                     $change[$key] = $raw;
                 }
                 continue;
@@ -272,6 +291,20 @@ class AdminSettingsController extends Controller
             }
 
             $change[$key] = $raw;
+        }
+
+        // A server's profit type and amount belong together. Saving one keeps the other as the page
+        // showed it, so a later change of the general profit can never turn ₦500 into 500 percent.
+        foreach (['usa', 'usa2', 'global'] as $server) {
+            $pair = ["numbers.$server.markup_mode", "numbers.$server.markup_value"];
+            if (array_intersect($pair, array_keys($change))) {
+                foreach ($pair as $key) {
+                    $keep = (string) ($now[$key] ?? '') !== '' ? (string) $now[$key] : (string) $this->liveValue($key);
+                    if (! isset($change[$key]) && $keep !== '') {   // an empty amount would be read as no profit
+                        $change[$key] = $keep;
+                    }
+                }
+            }
         }
 
         // One wrong box: save nothing, so the site never runs on half of a change.
@@ -375,6 +408,13 @@ class AdminSettingsController extends Controller
      */
     private function liveValue(string $key): ?string
     {
+        // A server without its own profit shows the general one, because that is what it uses.
+        if (preg_match('/^numbers\.(?:usa|usa2|global)\.markup_(mode|value)$/', $key, $m)) {
+            $general = DB::table('settings')->where('key', 'numbers.markup.' . $m[1])->value('value');
+
+            return (string) ($general ?? '') !== '' ? (string) $general : (string) config('services.numbers.markup.' . $m[1]);
+        }
+
         return match ($key) {
             'telegram.enabled'      => TelegramApi::enabled() ? '1' : '0',
             'telegram.api_base'     => TelegramApi::base(),
@@ -382,6 +422,9 @@ class AdminSettingsController extends Controller
             'telegram.markup_value' => (string) TelegramShop::markupValue(),
             'followers.enabled'      => GrowApi::enabled() ? '1' : '0',
             'proxies.enabled'         => '1',
+            'payment.provider'        => 'webbliss',
+            'payment.swiftkash_name'  => 'SwiftKash',
+            'gateway.swiftkash_api_base' => SwiftKash::BASE,
             'numbers.usa2.enabled'    => '1',
             'playground.enabled'      => PlayApi::enabled() ? '1' : '0',
             'playground.markup_mode'  => PlayShop::markupMode(),
