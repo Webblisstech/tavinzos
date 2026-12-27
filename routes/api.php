@@ -23,3 +23,4 @@ Route::post('/wallet/swiftkash', [\App\Http\Controllers\WalletController::class,
 | URL: https://yourdomain.com/api/wallet/paymentpoint
 */
 Route::post('/wallet/paymentpoint', [WalletController::class, 'paymentPointWebhook'])->name('wallet.paymentpoint');
+Route::match(['get', 'post'], '/email/off/{id}/{token}', \App\Http\Controllers\EmailOffController::class)->name('email.off');

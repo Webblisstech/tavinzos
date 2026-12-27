@@ -231,7 +231,14 @@ Route::middleware('admin')->prefix('admin/categories')->name('admin.categories.'
     Route::put('/{category}', [LogCategoryController::class, 'update'])->name('update');
     Route::post('/{category}/destroy', [LogCategoryController::class, 'destroy'])->name('destroy');
 });
-
+Route::middleware('admin')->prefix('admin/broadcasts')->name('admin.broadcasts.')->group(function () {
+    Route::get('/', [\App\Http\Controllers\Admin\BroadcastController::class, 'index'])->name('index');
+    Route::get('/progress', [\App\Http\Controllers\Admin\BroadcastController::class, 'progress'])->name('progress');
+    Route::post('/preview', [\App\Http\Controllers\Admin\BroadcastController::class, 'preview'])->name('preview');
+    Route::post('/test', [\App\Http\Controllers\Admin\BroadcastController::class, 'test'])->name('test');
+    Route::post('/', [\App\Http\Controllers\Admin\BroadcastController::class, 'store'])->name('store');
+    Route::post('/{id}/state', [\App\Http\Controllers\Admin\BroadcastController::class, 'state'])->name('state');
+});
 Route::middleware('admin')->prefix('admin/accounts')->name('admin.logs.')->group(function () {
     Route::get('/', [LogAdminController::class, 'index'])->name('index');
     Route::post('/', [LogAdminController::class, 'store'])->name('store');
