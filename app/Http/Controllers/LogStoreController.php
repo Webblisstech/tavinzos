@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Exceptions\InsufficientFunds;
+use App\Support\BulkPrice;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -302,7 +303,9 @@ class LogStoreController extends Controller
             return $this->fail(__('Choose at least one.'), 422);
         }
 
-        $unit  = round((float) $product->price, 2);
+        // The bulk price for this many, or the normal price. Always worked out here
+        // from the database; what the page sent is only compared with it below.
+        $unit  = round(BulkPrice::unit((float) $product->price, $product->bulk_prices ?? null, $qty), 2);
         $total = round($unit * $qty, 2);
 
         if ($unit <= 0 || $total <= 0) {
@@ -501,6 +504,11 @@ class LogStoreController extends Controller
             'description'  => $p->description,
             'instructions' => $p->instructions,
             'price'        => $this->money((float) $p->price),
+            // Lower prices for bigger orders: [{ min, price }], smallest quantity first.
+            'bulk'         => array_map(
+                fn ($level) => ['min' => $level['min'], 'price' => $this->money($level['price'])],
+                array_values(array_filter(BulkPrice::levels($p->bulk_prices ?? null), fn ($level) => $level['price'] < (float) $p->price && $level['min'] <= (int) $p->max_per_order))
+            ),
             'max'          => (int) $p->max_per_order,
             'stock'        => $stock,
             // Pre-orders cannot be delivered yet: checkout always needs stock, so
