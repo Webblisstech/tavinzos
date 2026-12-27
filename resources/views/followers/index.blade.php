@@ -232,6 +232,10 @@
     .grd dt { flex-shrink:0; color:var(--muted); }
     .grd dd { min-width:0; margin:0; font-weight:700; text-align:right; overflow-wrap:anywhere; }
     #grd-pack { font-size:11.5px; font-weight:600; line-height:1.45; }
+    .grd-rules { display:grid; gap:9px; margin:14px 0 0; padding:0; list-style:none; counter-reset:n; text-align:left; }
+    .grd-rules li { display:flex; gap:10px; font-size:12.5px; line-height:1.5; color:var(--muted); counter-increment:n; }
+    .grd-rules li::before { content:counter(n); display:grid; place-items:center; width:21px; height:21px; flex-shrink:0; border-radius:50%; background:var(--peach); color:var(--accent); font-size:11px; font-weight:800; }
+    .grd-rules b { color:var(--ink); font-weight:700; }
     .grd-btn { width:100%; height:50px; margin-top:14px; border:0; border-radius:25px; background:var(--blue); color:#fff; font-size:14px; font-weight:700; transition:background .2s, transform .15s; }
     .grd-btn:hover { background:var(--blue-2); }
     .grd-btn:active { transform:scale(.98); }
@@ -410,6 +414,7 @@
         <div><dt>{{ __('Link') }}</dt><dd id="grd-to"></dd></div>
         <div><dt>{{ __('Total') }}</dt><dd class="gr-num" id="grd-total"></dd></div>
     </dl>
+    <ol class="grd-rules" id="grd-rules" hidden></ol>
     <button type="button" class="grd-btn" id="grd-go"></button>
     <button type="button" class="grd-alt" id="grd-alt"></button>
 </dialog>
@@ -444,6 +449,13 @@
             'confirm' => __('Check before you pay'), 'confirmText' => __('Keep the account public until it is done, and do not change the username or link.'),
             'pay' => __('Pay :p'), 'edit' => __('Go back'), 'busy' => __('Sending your order'), 'busyText' => __('Please keep this page open.'),
             'sent' => __('Order received'), 'sentText' => __('It is in progress. Speed depends on the service, and you can follow it under Your orders.'),
+            'rules' => [
+                [__('Keep the account public.'), __('A private account cannot receive anything.')],
+                [__('Do not change the username, and do not delete the post.'), __('The order goes to the exact link you gave.')],
+                [__('Do not buy for the same link again until this one is done.'), __('That includes other sites. The count gets mixed up.')],
+                [__('Some may drop later.'), __('Only a service that says Refill can replace them.')],
+                [__('Keep your password to yourself.'), __('We never need it.')],
+            ],
             'done' => __('Delivered'), 'doneText' => __('Your order is complete.'), 'no' => __('Order not completed'), 'back' => __('Your :p is back in your wallet.'),
             'review' => __('We are checking this order'), 'reviewText' => __('We did not get a clear answer yet, so our team is checking it. Please do not order it again.'),
             'net' => __('No connection. Tap to try again; you will not be charged twice.'), 'close' => __('Close'), 'again' => __('Done'),
@@ -827,6 +839,11 @@
         i.replaceChildren(o.spin ? el('div', 'grd-spin') : icon(o.icon));
         $('grd-title').textContent = o.title; $('grd-text').textContent = o.text || '';
         $('grd-list').hidden = !o.list;
+        $('grd-rules').hidden = !o.rules;
+        $('grd-rules').replaceChildren.apply($('grd-rules'), (o.rules || []).map(function (r) {
+            var li = document.createElement('li'), s = document.createElement('span'), b = document.createElement('b');
+            b.textContent = r[0]; s.append(b, ' ' + r[1]); li.append(s); return li;
+        }));
         $('grd-go').hidden = !o.go; $('grd-go').textContent = o.go || ''; $('grd-go').onclick = o.onGo || null;
         $('grd-alt').hidden = !o.alt; $('grd-alt').textContent = o.alt || ''; $('grd-alt').onclick = function () { dlg.close(); };
     }
@@ -869,7 +886,7 @@
         if (o.status === 'refunded') show({ icon: 'gr-i-no', title: t.no, text: (d.message ? d.message + ' ' : '') + fill(t.back, { p: o.refunded }), go: t.close, onGo: shut });
         else if (o.status === 'review') show({ icon: 'gr-i-no', title: t.review, text: t.reviewText, go: t.close, onGo: shut });
         else if (o.status === 'delivered') show({ icon: 'gr-i-ok', cls: 'is-ok', title: t.done, text: t.doneText, go: t.again, onGo: shut });
-        else show({ icon: 'gr-i-ok', cls: 'is-ok', title: t.sent, text: t.sentText, list: true, go: t.again, onGo: shut });
+        else show({ icon: 'gr-i-ok', cls: 'is-ok', title: t.sent, text: t.sentText, rules: t.rules, go: t.again, onGo: shut });
     }
     dlg.addEventListener('cancel', function (e) { if (busy) e.preventDefault(); });
     dlg.addEventListener('click', function (e) { if (e.target === dlg && !busy && !finished) dlg.close(); });

@@ -165,6 +165,10 @@
     .tgd dl div + div { border-top:1px solid var(--line); }
     .tgd dt { color:var(--muted); }
     .tgd dd { min-width:0; margin:0; font-weight:700; text-align:right; overflow-wrap:anywhere; }
+    .tgd-rules { display:grid; gap:9px; margin:14px 0 0; padding:0; list-style:none; counter-reset:n; text-align:left; }
+    .tgd-rules li { display:flex; gap:10px; font-size:12.5px; line-height:1.5; color:var(--muted); counter-increment:n; }
+    .tgd-rules li::before { content:counter(n); display:grid; place-items:center; width:21px; height:21px; flex-shrink:0; border-radius:50%; background:var(--peach); color:var(--accent); font-size:11px; font-weight:800; }
+    .tgd-rules b { color:var(--ink); font-weight:700; }
     .tgd .tg-btn { width:100%; height:50px; margin-top:14px; }
     .tgd-alt { display:block; width:100%; height:44px; margin-top:4px; border:0; border-radius:15px; background:transparent; color:var(--muted); font-size:13px; font-weight:700; cursor:pointer; }
 
@@ -322,6 +326,7 @@
         <div><dt>{{ __('Send to') }}</dt><dd id="tgd-to"></dd></div>
         <div><dt>{{ __('Total') }}</dt><dd class="tg-num" id="tgd-total"></dd></div>
     </dl>
+    <ol class="tgd-rules" id="tgd-rules" hidden></ol>
     <button type="button" class="tg-btn" id="tgd-go"></button>
     <button type="button" class="tgd-alt" id="tgd-alt"></button>
 </dialog>
@@ -348,6 +353,16 @@
             'confirm' => __('Check before you pay'), 'confirmText' => __('Make sure the username is right. Telegram gifts cannot be taken back once sent.'),
             'pay' => __('Pay :p'), 'edit' => __('Go back'), 'busy' => __('Sending your order'), 'busyText' => __('Please keep this page open.'),
             'sent' => __('Order received'), 'sentText' => __('It is on its way and usually takes a few minutes. You can close this; we will keep working on it.'),
+            'rulesSent' => [
+                [__('Do not change the username until it arrives.'), __('The gift goes to the name you typed.')],
+                [__('Do not order it again.'), __('Check this order first. We keep working on it even if you close the page.')],
+                [__('Keep your password and login code to yourself.'), __('Nobody from our team will ever ask for them.')],
+            ],
+            'rulesDone' => [
+                [__('Open Telegram now and check it.'), __('If it is not there, contact support with your order reference.')],
+                [__('It cannot be taken back.'), __('Telegram does not reverse a gift that has been sent.')],
+                [__('Keep your password and login code to yourself.'), __('Nobody from our team will ever ask for them.')],
+            ],
             'done' => __('Delivered'), 'doneText' => __(':item sent to :to.'), 'no' => __('Order not completed'), 'back' => __('Your :p is back in your wallet.'),
             'partial' => __('Partly delivered'), 'partialText' => __('Not all Stars could be sent. :p is back in your wallet.'),
             'review' => __('We are checking this order'), 'reviewText' => __('Our team is looking into it. Contact support if you need help.'),
@@ -539,6 +554,11 @@
         if (o.spin) { var s = document.createElement('div'); s.className = 'tgd-spin'; i.replaceChildren(s); } else i.replaceChildren(icon(o.icon));
         $('tgd-title').textContent = o.title; $('tgd-text').textContent = o.text || '';
         $('tgd-list').hidden = !o.list;
+        $('tgd-rules').hidden = !o.rules;
+        $('tgd-rules').replaceChildren.apply($('tgd-rules'), (o.rules || []).map(function (r) {
+            var li = document.createElement('li'), s = document.createElement('span'), b = document.createElement('b');
+            b.textContent = r[0]; s.append(b, ' ' + r[1]); li.append(s); return li;
+        }));
         $('tgd-go').hidden = !o.go; $('tgd-go').textContent = o.go || ''; $('tgd-go').onclick = o.onGo || null;
         $('tgd-alt').hidden = !o.alt; $('tgd-alt').textContent = o.alt || ''; $('tgd-alt').onclick = function () { dlg.close(); };
     }
@@ -589,11 +609,11 @@
     }
     function result(d) {
         var o = d.order; finished = true; setBalance(d.balance);
-        if (o.status === 'delivered') show({ icon: 'tg-i-ok', cls: 'is-ok', title: t.done, text: fill(t.doneText, { item: order.name, to: o.recipient }), go: t.again, onGo: function () { dlg.close(); } });
+        if (o.status === 'delivered') show({ icon: 'tg-i-ok', cls: 'is-ok', title: t.done, text: fill(t.doneText, { item: order.name, to: o.recipient }), rules: t.rulesDone, go: t.again, onGo: function () { dlg.close(); } });
         else if (o.status === 'refunded') show({ icon: 'tg-i-no', cls: 'is-no', title: t.no, text: (d.message ? d.message + ' ' : '') + fill(t.back, { p: o.refunded }), go: t.close, onGo: function () { dlg.close(); } });
         else if (o.status === 'partial') show({ icon: 'tg-i-no', cls: 'is-no', title: t.partial, text: fill(t.partialText, { p: o.refunded }), go: t.close, onGo: function () { dlg.close(); } });
         else if (o.status === 'review') show({ icon: 'tg-i-no', cls: 'is-no', title: t.review, text: t.reviewText, go: t.close, onGo: function () { dlg.close(); } });
-        else { show({ icon: order.stars ? 'tg-i-star' : 'tg-i-crown', title: t.sent, text: t.sentText, list: true, go: t.close, onGo: function () { dlg.close(); } }); watch(o.ref, 0); }
+        else { show({ icon: order.stars ? 'tg-i-star' : 'tg-i-crown', title: t.sent, text: t.sentText, rules: t.rulesSent, go: t.close, onGo: function () { dlg.close(); } }); watch(o.ref, 0); }
     }
     function watch(ref, n) {
         if (n > 40 || !dlg.open) return;

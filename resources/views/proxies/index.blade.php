@@ -212,6 +212,10 @@
     .px-how p { margin:13px 0 0 !important; padding:10px 13px; border-radius:14px; background:var(--bg); color:var(--muted); font-size:12px; line-height:1.5; }
     .px-how p a { color:var(--accent); font-weight:700; }
     .px-sub { margin:2px 0 7px 2px !important; font-size:12.5px; font-weight:700; }
+    .px-rules { display:grid; gap:9px; margin:0 0 14px; padding:0; list-style:none; counter-reset:n; text-align:left; }
+    .px-rules li { display:flex; gap:10px; font-size:12.5px; line-height:1.5; color:var(--muted); counter-increment:n; }
+    .px-rules li::before { content:counter(n); display:grid; place-items:center; width:21px; height:21px; flex-shrink:0; border-radius:50%; background:var(--peach); color:var(--accent); font-size:11px; font-weight:800; }
+    .px-rules b { color:var(--ink); font-weight:700; }
     .px-note { margin-bottom:10px !important; padding:11px 14px; border-radius:15px; background:rgba(245,165,36,.14); color:#92560a; font-size:12.5px; font-weight:600; line-height:1.45; }
     .dark .px-note { color:#fbbf24; }
     .px-acts { display:grid; gap:8px; margin-top:10px; }
@@ -465,12 +469,24 @@
         };
         draw(); return wrap;
     }
+    /* Shown once, right after the proxies are bought */
+    function rules(o) {
+        const ol = el('ol', 'px-rules');
+        [
+            left(o) ? ['Connect it now.', 'Your time is already counting.'] : null,
+            ['Test it straight away.', 'If it does not work, contact support with the reference below.'],
+            ['Keep it to yourself.', 'Sharing it can make it slow or get it blocked.'],
+            ['Do not use it for fraud, spam or attacks.', 'What you do with it is your responsibility.'],
+            ['It cannot be returned.', 'The details have already been given to you.'],
+        ].filter(Boolean).forEach(([a, b]) => { const li = el('li'), s = el('span'); s.append(el('b', null, a), ' ' + b); li.append(s); ol.append(li); });
+        return ol;
+    }
     function paint(d) {
         const o = d.order, dl = el('dl'), out = [], acts = el('div', 'px-acts'); keep(o); setBalance(d.balance); $('px-title').textContent = o.label;
         const row = (a, b) => { const x = el('div'); x.append(el('dt', null, a), el('dd', null, b)); dl.append(x); };
         if (o.status === 'open') out.push(el('p', 'px-note', 'We did not get a clear answer yet, so we are checking. You will get your proxies or your money back. Please do not order again.'));
         if (o.status === 'refunded') out.push(el('p', 'px-note', 'This order could not be completed. Your ' + o.total + ' is back in your wallet.'));
-        if (fresh && d.proxies.length) { const y = el('div', 'px-yes'), i = el('i'); i.append(icon('tick')); y.append(i, el('b', null, d.proxies.length > 1 ? 'Your proxies are ready' : 'Your proxy is ready'), el('span', null, 'See how to connect below. It also stays under My proxies.')); out.push(y); fresh = false; }
+        if (fresh && d.proxies.length) { const y = el('div', 'px-yes'), i = el('i'); i.append(icon('tick')); y.append(i, el('b', null, d.proxies.length > 1 ? 'Your proxies are ready' : 'Your proxy is ready'), el('span', null, 'See how to connect below. It also stays under My proxies.')); out.push(y, rules(o)); fresh = false; }
         if (d.proxies.length) {
             out.push(el('p', 'px-sub', d.proxies.length > 1 ? 'Copy one, or copy all' : 'Full address'));
             const many = el('div', d.proxies.length > 4 ? 'px-many' : null); out.push(many);

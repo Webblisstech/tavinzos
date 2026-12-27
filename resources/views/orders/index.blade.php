@@ -143,6 +143,8 @@
     .or-copy { display:grid; place-items:center; width:34px; height:34px; flex-shrink:0; border:0; border-radius:50%; background:var(--surface); color:var(--accent); }
     .or-copy:active { transform:scale(.9); }
     .ors-acts { display:grid; gap:8px; }
+    .ors-rule { display:grid; gap:3px; margin-bottom:9px; padding:11px 14px; border-radius:15px; background:var(--peach); color:var(--brown); font-size:12px; line-height:1.5; }
+    .ors-rule b { font-size:12.5px; font-weight:800; }
     .ors-bad { margin-bottom:9px !important; padding:10px 14px; border-radius:15px; background:var(--blue-t); color:var(--accent); font-size:12.5px; font-weight:600; line-height:1.45; }
 
     .or-toast { position:fixed; left:50%; bottom:calc(var(--tabbar) + env(safe-area-inset-bottom, 0px) + 14px); z-index:210; width:max-content; max-width:calc(100% - 32px); margin:0; padding:12px 18px; border:0; border-radius:22px; background:#18181b; color:#fff; font-size:12.5px; font-weight:600; text-align:center; transform:translateX(-50%); box-shadow:0 0 0 1px rgba(255,255,255,.1), 0 18px 40px -12px rgba(0,0,0,.5); animation:or-toast .3s var(--ease); }
@@ -385,6 +387,17 @@
         d.append(el('dt', null, name), dd); return d;
     }
 
+    // The rule that matters now for this order, or nothing
+    function rule(o) {
+        const say = (a, b) => { const d = el('div', 'ors-rule'); d.append(el('b', null, a), el('span', null, b)); return d; };
+        if (o.kind === 'numbers' && o.code) return Date.now() / 1000 - Number(o.bought_at) < 3600 ? say('Type the code and log in now', 'Then set your own PIN and email in the app, and do not log out. This number will not get another code.') : null;
+        if (o.bucket !== 'active') return null;
+        if (o.kind === 'numbers') return say('Log in now, do not wait', 'Type this number in the app and ask for the code. It works for a short time only.');
+        if (o.kind === 'followers') return say('Until this is done', 'Keep the account public. Do not change the username, delete the post or buy for the same link again.');
+        if (o.kind === 'telegram') return say('Until it arrives', 'Do not change the Telegram username, and do not order it again.');
+        return null;
+    }
+
     function paint() {
         const o = shown; if (!o) return;
         const dl = el('dl'), acts = el('div', 'ors-acts'), out = [];
@@ -407,6 +420,7 @@
                 out.push(way);
             }
         }
+        const now = rule(o); if (now) out.push(now);
         if (o.error) out.push(el('p', 'ors-bad', o.error));
 
         dl.append(line('Status', pill(o)));
