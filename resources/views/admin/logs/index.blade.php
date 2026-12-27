@@ -37,6 +37,8 @@
             'label' => __('Label or username'), 'link' => __('Preview link'), 'content' => __('Full account'),
             'replace' => __('Paste the full account. Saving replaces what is stored now.'), 'now' => __('Stored now:'),
             'askItem' => __('Delete this account?'), 'askItemText' => __('It leaves your stock and cannot be brought back.'),
+            'saved' => __('Saved'), 'big' => __('That file is too big for the server.'), 'expired' => __('You were signed out or the page got too old. Copy what you typed, then refresh.'),
+            'broke' => __('We could not confirm that it saved. What you typed is still here. Check the accounts list before you try again.'),
             'one' => __('account ready to add'), 'many' => __('accounts ready to add'),
         ],
     ];
@@ -211,6 +213,11 @@
 .ac-btns{display:flex;gap:10px}.ac-it .ac-btns>*{min-height:44px}.ac-btns .ac-go{flex:1}
 .ac-wait{padding:52px 0;text-align:center;color:var(--ad-m);font-weight:500}.ac-wait button{margin-top:14px}
 
+/* short message after a save */
+.ac-said{position:absolute;left:50%;bottom:98px;z-index:9;translate:-50% 0;width:max-content;max-width:calc(100% - 36px);padding:12px 20px;border-radius:22px;background:#241712;color:#fff;font-weight:600;text-align:center;box-shadow:0 14px 34px -14px rgba(20,10,5,.6);animation:ac-said .25s var(--ad-ease)}
+.dark .ac-said{background:#3a3a41}.ac>.ac-said{position:fixed;bottom:calc(26px + var(--ad-bar,0px) + env(safe-area-inset-bottom));z-index:50}
+@keyframes ac-said{from{opacity:0;transform:translateY(10px)}}
+
 /* are you sure */
 .ac-ask{width:min(390px,calc(100vw - 32px));margin:auto;padding:26px 24px 20px;border:0;border-radius:26px;background:var(--ad-s);text-align:center}
 .ac-ask h3{font-size:19px;font-weight:800;letter-spacing:-.03em}.ac-ask p{margin:6px 0 20px;color:var(--ad-m)}
@@ -239,6 +246,8 @@
 
 @section('content')
 <div class="ac">
+    {{-- Read by the script after a save in the background --}}
+    <div id="ac-state" hidden data-errors="{{ json_encode($acJs['errors']) }}"></div>
 
     @if ($errors->any())
         <div class="ac-bad" role="alert">@foreach ($errors->all() as $acE)<p>{{ $acE }}</p>@endforeach</div>
@@ -461,7 +470,7 @@
         if (!sheet.open) sheet.showModal();
         return sheet;
     }
-    document.querySelectorAll('[data-ac-open]').forEach((b) => b.addEventListener('click', () => open(b.dataset.acOpen, b.dataset.acTab)));
+    document.addEventListener('click', (e) => { const b = e.target.closest('[data-ac-open]'); if (b) open(b.dataset.acOpen, b.dataset.acTab); });
     document.querySelectorAll('.ac-sheet').forEach((sheet) => {
         // Only a press that starts on the dark area closes it, so selecting text never does.
         let down = false;
@@ -498,12 +507,51 @@
             return ask(f.dataset.ask, f.dataset.askText, f.dataset.askYes, () => { f.dataset.sure = 1; f.requestSubmit(); });
         }
         f.dataset.sent = 1;
-        try { f.dataset.acForm ? sessionStorage.setItem('ac-form', f.dataset.acForm) : sessionStorage.removeItem('ac-form'); } catch (x) {}
         const b = f.querySelector('.ac-go'); if (b) { b.dataset.was = b.textContent; b.textContent = T.saving; b.disabled = true; }
+        // A new product loads the page again, because it needs a row and a panel of its own.
+        if (f.dataset.acForm === 'ac-new') { try { sessionStorage.setItem('ac-form', 'ac-new'); } catch (x) {} return; }
+        e.preventDefault(); save(f);
     });
+
+    // ── Save without leaving: send the form, then read the fresh page that comes back
+    // and update only what changed. The controllers stay as they are.
+    async function save(f) {
+        const sheet = f.closest('.ac-sheet'), kind = (f.dataset.acForm || '').split(':')[1] || (sheet ? 'clear' : 'switch');
+        try {
+            let res; try { res = await fetch(f.getAttribute('action'), { method: 'POST', body: new FormData(f), headers: { 'Accept': 'text/html' } }); } catch (x) { throw T.broke; }
+            if (!res.ok) throw { 413: T.big, 419: T.expired, 401: T.expired }[res.status] || T.broke + ' (' + res.status + ')';
+            const page = new DOMParser().parseFromString(await res.text(), 'text/html'), state = page.getElementById('ac-state');
+            if (!state) throw T.expired;
+            const wrong = Object.entries(JSON.parse(state.dataset.errors || '{}'));
+            if (wrong.length) return sheet ? showErrors(sheet, f, wrong) : say(null, wrong[0][1].join(' '));
+            clearErrors(sheet);
+            refresh(page, sheet, kind);
+            if (kind === 'stock') { f.reset(); f.querySelectorAll('[data-was]').forEach((n) => { if (n.matches('b')) n.textContent = n.dataset.was; }); count(f); }
+            if (kind === 'stock' || kind === 'clear') { delete sheet.dataset.loaded; }
+            if (kind === 'items') await sheet.acList.update(f);
+            const said = page.querySelector('.ad-ok span'); say(sheet, said ? said.textContent.trim() : T.saved);
+        } catch (x) {
+            const text = typeof x === 'string' ? x : T.broke;
+            sheet ? showErrors(sheet, f, [['', [text]]]) : say(null, text);
+        } finally { free(f); }
+    }
+    function free(f) { delete f.dataset.sent; delete f.dataset.sure; const b = f.querySelector('.ac-go[data-was]'); if (b) { b.textContent = b.dataset.was; b.disabled = false; } }
+    function refresh(page, sheet, kind) {
+        ['.ac-sum', '.ac-list'].forEach((q) => { const now = document.querySelector(q), next = page.querySelector(q); if (now && next) now.replaceWith(document.importNode(next, true)); });
+        const next = sheet && page.getElementById(sheet.id); if (!next) return;
+        sheet.querySelector('header > div').replaceWith(document.importNode(next.querySelector('header > div'), true));
+        // The details are only redrawn after they were saved, so half-typed changes survive adding stock.
+        if (kind === 'edit' || kind === 'clear') sheet.querySelector('[data-panel=edit] .ac-form').replaceWith(document.importNode(next.querySelector('[data-panel=edit] .ac-form'), true));
+    }
+    let hush = 0;
+    function say(sheet, text) {
+        document.querySelectorAll('.ac-said').forEach((n) => n.remove()); clearTimeout(hush);
+        const n = make('div', { className: 'ac-said', textContent: text }); n.setAttribute('role', 'status');
+        (sheet && sheet.open ? sheet : document.querySelector('.ac')).append(n); hush = setTimeout(() => n.remove(), 4000);
+    }
     window.addEventListener('pageshow', (e) => {
         if (!e.persisted) return;
-        document.querySelectorAll('form[data-sent]').forEach((f) => { delete f.dataset.sent; delete f.dataset.sure; const b = f.querySelector('[data-was]'); if (b) { b.textContent = b.dataset.was; b.disabled = false; } });
+        document.querySelectorAll('form[data-sent]').forEach(free);
     });
 
     // ── Pictures and files
@@ -528,14 +576,17 @@
     document.querySelectorAll('[data-ac-form$=":stock"]').forEach((f) => f.addEventListener('input', () => count(f)));
 
     // ── Accounts inside a product: loaded the first time the tab opens
+    async function getItems(sheet) {
+        const res = await fetch(P.items + '/' + sheet.dataset.id + '/items', { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
+        if (!res.ok) throw new Error(res.status);
+        return (await res.json()).items || [];
+    }
     async function loadItems(sheet, again) {
         if (sheet.dataset.loaded && !again) return; sheet.dataset.loaded = 1;
         const list = sheet.querySelector('.ac-items');
         list.replaceChildren(make('p', { className: 'ac-wait', textContent: T.loading }));
         try {
-            const res = await fetch(P.items + '/' + sheet.dataset.id + '/items', { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
-            if (!res.ok) throw new Error(res.status);
-            showItems(sheet, (await res.json()).items || []);
+            showItems(sheet, await getItems(sheet));
         } catch (e) {
             const b = make('button', { type: 'button', className: 'ac-alt', textContent: T.retry }); b.onclick = () => loadItems(sheet, true);
             list.replaceChildren(make('div', { className: 'ac-wait' }, make('p', { textContent: T.failed }), b));
@@ -544,22 +595,39 @@
     function showItems(sheet, items) {
         const list = sheet.querySelector('.ac-items'), bar = sheet.querySelector('.ac-inbar'), seg = bar.querySelector('.ac-seg'), q = bar.querySelector('input');
         if (!items.length) {
+            bar.hidden = true;
             const b = make('button', { type: 'button', className: 'ac-go', textContent: T.add }); b.onclick = () => tab(sheet, 'stock');
             return list.replaceChildren(make('div', { className: 'ac-wait' }, make('p', { textContent: T.none }), b));
         }
-        const sold = items.filter((i) => i.sold).length, none = make('p', { className: 'ac-wait', textContent: T.nomatch, hidden: true }); let kind = 'all';
-        const rows = items.map((it) => row(it, sheet));
+        const none = make('p', { className: 'ac-wait', textContent: T.nomatch, hidden: true }); let kind = 'all';
+        let rows = items.map((it) => row(it, sheet));
         function sift() {
             const w = q.value.trim().toLowerCase(); let seen = 0;
             rows.forEach((r) => { r.hidden = !((kind === 'all' || r.dataset.kind === kind) && r.dataset.find.includes(w)); if (!r.hidden) seen++; });
             none.hidden = seen > 0;
         }
-        seg.replaceChildren(...[['all', T.all, items.length], ['sale', T.sale, items.length - sold], ['sold', T.sold, sold]].map(([k, label, n]) => {
-            const b = make('button', { type: 'button' }, label, make('small', { textContent: n.toLocaleString() }));
-            b.setAttribute('aria-pressed', k === kind);
-            b.onclick = () => { kind = k; [...seg.children].forEach((x) => x.setAttribute('aria-pressed', x === b)); sift(); };
-            return b;
-        }));
+        function chips() {
+            const n = (k) => rows.filter((r) => k === 'all' || r.dataset.kind === k).length;
+            seg.replaceChildren(...[['all', T.all], ['sale', T.sale], ['sold', T.sold]].map(([k, label]) => {
+                const b = make('button', { type: 'button' }, label, make('small', { textContent: n(k).toLocaleString() }));
+                b.setAttribute('aria-pressed', k === kind);
+                b.onclick = () => { kind = k; [...seg.children].forEach((x) => x.setAttribute('aria-pressed', x === b)); sift(); };
+                return b;
+            }));
+        }
+        // After an account is saved or deleted only its own row changes, so your search, your place
+        // in the list and any other open form stay as they were.
+        sheet.acList = { async update(f) {
+            const old = rows.find((r) => r.dataset.id === f.dataset.item); let fresh = null;
+            if (!f.dataset.gone) { try { fresh = (await getItems(sheet)).find((i) => String(i.id) === f.dataset.item); } catch (x) { return loadItems(sheet, true); } }
+            const next = fresh && row(fresh, sheet);
+            next ? old.replaceWith(next) : old.remove();
+            rows = rows.flatMap((r) => r === old ? (next ? [next] : []) : [r]);
+            if (f.dataset.gone) f.remove();
+            if (!rows.length) return showItems(sheet, []);
+            chips(); sift();
+        } };
+        chips(); q.value = '';
         q.oninput = sift; bar.hidden = false; list.replaceChildren(...rows, none);
     }
     // Everything is set as text, never as HTML, so an account with quotes or < in it is safe.
@@ -569,7 +637,7 @@
             ? make('a', { href: it.preview, target: '_blank', rel: 'noopener noreferrer', textContent: it.preview.replace(/^https?:\/\/(www\.)?/i, '') })
             : make('small', { textContent: it.preview }));
         const line = make('div', {}, name, make('em', { className: 'ac-tag' + (it.sold ? ' is-sold' : ''), textContent: it.sold ? T.sold : T.sale })), r = make('div', { className: 'ac-it' }, line);
-        r.dataset.kind = it.sold ? 'sold' : 'sale';
+        r.dataset.id = it.id; r.dataset.kind = it.sold ? 'sold' : 'sale';
         r.dataset.find = [it.label, it.preview, it.excerpt].join(' ').toLowerCase();
         if (!it.sold) {
             let form = null; const b = make('button', { type: 'button', className: 'ac-alt', textContent: T.edit });
@@ -586,10 +654,10 @@
     const hidden = (name, value) => make('input', { type: 'hidden', name, value });
     function editForm(it, sheet) {
         const f = make('form', { method: 'post', action: P.item + '/' + it.id }, hidden('_token', csrf), hidden('_method', 'PUT'));
-        f.dataset.acForm = sheet.id + ':items';
+        f.dataset.acForm = sheet.id + ':items'; f.dataset.item = it.id;
         const del = make('button', { type: 'button', className: 'ac-alt ac-warn', textContent: T.remove });
         del.onclick = () => ask(T.askItem, T.askItemText, T.remove, () => {
-            const d = make('form', { method: 'post', action: P.item + '/' + it.id + '/destroy' }, hidden('_token', csrf)); d.dataset.acForm = sheet.id + ':items'; sheet.append(d); d.requestSubmit();
+            const d = make('form', { method: 'post', action: P.item + '/' + it.id + '/destroy' }, hidden('_token', csrf)); d.dataset.acForm = sheet.id + ':items'; d.dataset.item = it.id; d.dataset.gone = 1; d.hidden = true; sheet.append(d); d.requestSubmit();
         });
         f.append(
             field(T.label, make('input', { name: 'label', type: 'text', value: it.label || '' })),
@@ -600,11 +668,33 @@
         return f;
     }
 
-    // ── After a failed save: reopen that form, put back what was typed, show what to fix
+    // ── Show what to fix, each message under its own field
+    function clearErrors(sheet) {
+        if (!sheet) return;
+        sheet.querySelectorAll('.ac-err, .ac-bad').forEach((n) => n.remove());
+        sheet.querySelectorAll('[aria-invalid]').forEach((n) => { n.removeAttribute('aria-invalid'); n.removeAttribute('aria-describedby'); });
+    }
+    function showErrors(sheet, form, wrong) {
+        clearErrors(sheet); const rest = [];
+        wrong.forEach(([k, msgs]) => {
+            const i = form && k && [...form.elements].find((x) => x.name === k && x.type !== 'hidden'), box = i && i.closest('.ac-f, .ac-photo, .ac-opts label, .ac-ways');
+            if (!box) return rest.push(...msgs);
+            i.setAttribute('aria-invalid', 'true'); i.setAttribute('aria-describedby', 'ac-e-' + k);
+            const m = make('span', { className: 'ac-err', id: 'ac-e-' + k, textContent: msgs.join(' ') });
+            box.matches('.ac-f') ? box.append(m) : box.after(m);
+        });
+        if (rest.length) {
+            const n = make('div', { className: 'ac-bad' }, ...rest.map((x) => make('p', { textContent: x }))); n.setAttribute('role', 'alert');
+            (form && !form.hidden ? form : sheet.querySelector('.ac-scroll:not([hidden])')).prepend(n); n.scrollIntoView({ block: 'center' });
+        }
+        const first = form && form.querySelector('[aria-invalid]'); if (first) first.focus();
+    }
+
+    // ── After a failed new product: reopen that form, put back what was typed, show what to fix
     let last = null; try { last = sessionStorage.getItem('ac-form'); sessionStorage.removeItem('ac-form'); } catch (x) {}
     const wrong = Object.entries(P.errors || {});
     if (last && wrong.length) {
-        const [id, name] = last.split(':'), sheet = open(id, name), form = sheet && sheet.querySelector('[data-ac-form="' + last + '"]'), rest = [];
+        const [id, name] = last.split(':'), sheet = open(id, name), form = sheet && sheet.querySelector('[data-ac-form="' + last + '"]');
         if (form) Object.entries(P.old || {}).forEach(([k, v]) => {
             if (v !== null && typeof v === 'object') return;
             form.querySelectorAll('[name="' + CSS.escape(k) + '"]').forEach((i) => {
@@ -612,16 +702,7 @@
                 else if (i.type !== 'file' && i.type !== 'hidden') i.value = v === null ? '' : v;
             });
         });
-        wrong.forEach(([k, msgs]) => {
-            const i = form && [...form.elements].find((x) => x.name === k && x.type !== 'hidden'), box = i && i.closest('.ac-f, .ac-photo, .ac-opts label, .ac-ways');
-            if (!box) return rest.push(...msgs);
-            i.setAttribute('aria-invalid', 'true'); i.setAttribute('aria-describedby', 'ac-e-' + k);
-            const m = make('span', { className: 'ac-err', id: 'ac-e-' + k, textContent: msgs.join(' ') });
-            box.matches('.ac-f') ? box.append(m) : box.after(m);
-        });
-        if (sheet && rest.length) (form || sheet.querySelector('.ac-scroll:not([hidden])')).prepend(make('div', { className: 'ac-bad' }, ...rest.map((x) => make('p', { textContent: x }))));
-        const first = form && form.querySelector('[aria-invalid]'); if (first) first.focus();
-        if (form && name === 'stock') count(form);
+        if (sheet) showErrors(sheet, form, wrong);
     }
 })();
 </script>
