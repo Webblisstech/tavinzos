@@ -332,69 +332,7 @@ class LogStoreController extends Controller
         $ref = $data['key'];
 
         try {
-            $result = DB::transaction(function () use ($userId, $product, $qty, $total, $unit, $chosen, $ref) {
-
-                // 1. Lock exactly the items being sold.
-                $query = DB::table('log_items')
-                    ->where('log_product_id', $product->id)
-                    ->where('status', 'available')
-                    ->orderBy('id')
-                    ->lockForUpdate();
-
-                $chosen ? $query->whereIn('token', $chosen) : $query->limit($qty);
-
-                $items = $query->get();
-
-                // Chosen: every token must still be available. Pool: enough stock.
-                if ($items->count() !== $qty) {
-                    throw new OutOfStock($chosen ? $items->count() : $this->stockOf($product->id));
-                }
-
-                // 2. Take the money.
-                $balanceAfter = $this->walletMove(
-                    $userId, -$total, 'purchase', 'LOG' . $ref, $product->name, 0.0
-                );
-
-                // 3. The order.
-                $orderId = DB::table('log_orders')->insertGetId([
-                    'user_id'        => $userId,
-                    'log_product_id' => $product->id,
-                    'reference'      => $ref,
-                    'product_name'   => $product->name,
-                    'quantity'       => $qty,
-                    'unit_price'     => $unit,
-                    'total'          => $total,
-                    'currency'       => $product->currency,
-                    'status'         => 'delivered',
-                    'created_at'     => now(),
-                    'updated_at'     => now(),
-                ]);
-
-                // 4. Mark sold. The status condition is a second guard: if any
-                //    row was somehow taken, the counts differ and we roll back.
-                $sold = DB::table('log_items')
-                    ->whereIn('id', $items->pluck('id'))
-                    ->where('status', 'available')
-                    ->update([
-                        'status'       => 'sold',
-                        'user_id'      => $userId,
-                        'log_order_id' => $orderId,
-                        'sold_at'      => now(),
-                        'updated_at'   => now(),
-                    ]);
-
-                if ($sold !== $qty) {
-                    throw new OutOfStock($this->stockOf($product->id));
-                }
-
-                // 5. A seller's product: their share is written down now and held.
-                //    Same transaction, so a sale can never exist without it.
-                if ($product->seller_id) {
-                    SellerMoney::recordSale((int) $product->seller_id, $orderId, $total);
-                }
-
-                return ['ref' => $ref, 'items' => $items, 'balance' => $balanceAfter];
-            });
+            $result = DB::transaction(fn () => $this->sellOne($userId, $product, $qty, $unit, $total, $chosen, $ref));
         } catch (OutOfStock $e) {
             return $this->fail(
                 $e->available === 0
@@ -424,6 +362,215 @@ class LogStoreController extends Controller
             'items'    => $result['items']->pluck('content')->all(),
             'seller'   => $product->seller_id ? ['name' => $product->seller_name, 'days' => (int) SellerMoney::rules()->hold_days] : null,
         ], 201);
+    }
+
+    /**
+     * Sells one product: locks the items, takes the money, writes the order, marks them
+     * sold. MUST be called inside a transaction; any problem throws and undoes all of it.
+     */
+    private function sellOne(int $userId, object $product, int $qty, float $unit, float $total, array $chosen, string $ref): array
+    {
+        // 1. Lock exactly the items being sold.
+        $query = DB::table('log_items')
+            ->where('log_product_id', $product->id)
+            ->where('status', 'available')
+            ->orderBy('id')
+            ->lockForUpdate();
+
+        $chosen ? $query->whereIn('token', $chosen) : $query->limit($qty);
+
+        $items = $query->get();
+
+        // Chosen: every token must still be available. Pool: enough stock.
+        if ($items->count() !== $qty) {
+            throw new OutOfStock($chosen ? $items->count() : $this->stockOf($product->id));
+        }
+
+        // 2. Take the money.
+        $balanceAfter = $this->walletMove(
+            $userId, -$total, 'purchase', 'LOG' . $ref, $product->name, 0.0
+        );
+
+        // 3. The order.
+        $orderId = DB::table('log_orders')->insertGetId([
+            'user_id'        => $userId,
+            'log_product_id' => $product->id,
+            'reference'      => $ref,
+            'product_name'   => $product->name,
+            'quantity'       => $qty,
+            'unit_price'     => $unit,
+            'total'          => $total,
+            'currency'       => $product->currency,
+            'status'         => 'delivered',
+            'created_at'     => now(),
+            'updated_at'     => now(),
+        ]);
+
+        // 4. Mark sold. The status condition is a second guard: if any
+        //    row was somehow taken, the counts differ and we roll back.
+        $sold = DB::table('log_items')
+            ->whereIn('id', $items->pluck('id'))
+            ->where('status', 'available')
+            ->update([
+                'status'       => 'sold',
+                'user_id'      => $userId,
+                'log_order_id' => $orderId,
+                'sold_at'      => now(),
+                'updated_at'   => now(),
+            ]);
+
+        if ($sold !== $qty) {
+            throw new OutOfStock($this->stockOf($product->id));
+        }
+
+        // 5. A seller's product: their share is written down now and held.
+        //    Same transaction, so a sale can never exist without it.
+        if ($product->seller_id) {
+            SellerMoney::recordSale((int) $product->seller_id, $orderId, $total);
+        }
+
+        return ['ref' => $ref, 'items' => $items, 'balance' => $balanceAfter];
+    }
+
+    // ═════════════════════════ The cart ══════════════════════
+
+    /**
+     * Several products, one payment. Every product becomes its own order, so downloads,
+     * reports and refunds work the same as for a single purchase. It is all or nothing:
+     * if one product cannot be delivered, nothing is sold and nothing is charged.
+     */
+    public function purchaseCart(Request $request): JsonResponse
+    {
+        if ((bool) $this->setting('store.maintenance', false)) {
+            return $this->fail(__('The store is under maintenance. Please check back soon.'), 503);
+        }
+
+        $data = $request->validate([
+            'items'            => ['required', 'array', 'min:1', 'max:20'],
+            'items.*.slug'     => ['required', 'string', 'max:120', 'distinct:ignore_case'],
+            'items.*.quantity' => ['nullable', 'integer', 'min:1', 'max:500'],
+            'items.*.tokens'   => ['nullable', 'array', 'max:500'],
+            'items.*.tokens.*' => ['string', 'size:20'],
+            'request_id'       => ['required', 'string', 'regex:/^[A-Za-z0-9-]{16,40}$/'],
+            'expected'         => ['required', 'numeric', 'min:0'],
+        ]);
+
+        $userId = (int) $request->user()->id;
+        $lock   = Cache::lock('store:buy:' . $userId, self::BUY_LOCK_SECONDS);
+
+        if (! $lock->get()) {
+            return $this->fail(__('A purchase is already being processed. Please wait a moment.'), 429, 'IN_PROGRESS');
+        }
+
+        try {
+            return $this->sellCart($userId, $data);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    private function sellCart(int $userId, array $data): JsonResponse
+    {
+        // Every line has a reference made from this request, so a double tap or a retry
+        // after a lost connection finds the first orders instead of buying again.
+        $refs = [];
+        foreach ($data['items'] as $item) {
+            $refs[$item['slug']] = $this->orderKey($userId, $data['request_id'] . '|' . $item['slug']);
+        }
+        if (DB::table('log_orders')->where('user_id', $userId)->whereIn('reference', array_values($refs))->exists()) {
+            return $this->cartResult($userId, array_values($refs));
+        }
+
+        $lines = [];
+        foreach ($data['items'] as $item) {
+            $product = $this->sellableProduct($item['slug']);
+            if (! $product) {
+                return $this->fail(__('Something in your cart is no longer sold. Reload the page to update your cart.'), 409, 'GONE');
+            }
+            if ($product->seller_id && (int) $product->seller_user_id === $userId) {
+                return $this->fail(__(':p is your own product, so you cannot buy it.', ['p' => $product->name]), 422, 'OWN_PRODUCT');
+            }
+
+            $chosen = array_values(array_unique($item['tokens'] ?? []));
+            $qty    = $chosen ? count($chosen) : (int) ($item['quantity'] ?? 0);
+            $max    = max(0, (int) $product->max_per_order);
+
+            if ($qty < 1 || $qty > $max) {
+                return $this->fail(__('You can buy up to :n of :p in one order.', ['n' => $max, 'p' => $product->name]), 422, 'TOO_MANY');
+            }
+
+            $unit  = round(BulkPrice::unit((float) $product->price, $product->bulk_prices ?? null, $qty), 2);
+            $total = round($unit * $qty, 2);
+            if ($unit <= 0 || $total <= 0) {
+                Log::error('Store: blocked a zero/negative price', ['slug' => $product->slug, 'price' => $product->price]);
+                return $this->fail(__(':p is temporarily unavailable.', ['p' => $product->name]), 422);
+            }
+
+            $lines[] = compact('product', 'qty', 'unit', 'total', 'chosen') + ['ref' => $refs[$product->slug] ?? $refs[$item['slug']]];
+        }
+
+        $sum = round(array_sum(array_column($lines, 'total')), 2);
+        if ($moved = $this->priceMoved($sum, $data)) {
+            return $moved;
+        }
+
+        // Always in the same order, so two carts can never wait for each other.
+        usort($lines, fn ($a, $b) => $a['product']->id <=> $b['product']->id);
+        $now = null;
+
+        try {
+            DB::transaction(function () use ($userId, $lines, $sum, &$now) {
+                $balance = (float) DB::table('users')->where('id', $userId)->lockForUpdate()->value('wallet_balance');
+                if (round($balance - $sum, 2) < 0) {
+                    throw new InsufficientFunds($balance);
+                }
+                foreach ($lines as $line) {
+                    $now = $line;
+                    $this->sellOne($userId, $line['product'], $line['qty'], $line['unit'], $line['total'], $line['chosen'], $line['ref']);
+                }
+            });
+        } catch (OutOfStock $e) {
+            $p = ['p' => $now['product']->name, 'n' => $e->available];
+            return $this->fail(
+                $now['chosen'] ? __('Some of the :p accounts you picked were just sold. Remove it and pick again. Nothing was charged.', $p)
+                    : ($e->available === 0 ? __(':p just sold out. Remove it to continue. Nothing was charged.', $p)
+                        : __('Only :n left of :p. Change the quantity. Nothing was charged.', $p)),
+                422, 'OUT_OF_STOCK'
+            );
+        } catch (InsufficientFunds $e) {
+            return $this->insufficient($sum, $e->balance);
+        }
+
+        foreach ($lines as $line) {
+            if (! $line['product']->seller_id) {
+                $this->recordSpend($userId, $line['total']);
+            }
+        }
+
+        return $this->cartResult($userId, array_column($lines, 'ref'), 201);
+    }
+
+    private function cartResult(int $userId, array $refs, int $status = 200): JsonResponse
+    {
+        $orders = DB::table('log_orders')->leftJoin('seller_earnings', 'seller_earnings.log_order_id', '=', 'log_orders.id')
+            ->leftJoin('sellers', 'sellers.id', '=', 'seller_earnings.seller_id')
+            ->where('log_orders.user_id', $userId)->whereIn('log_orders.reference', $refs)->orderBy('log_orders.id')
+            ->get(['log_orders.id', 'log_orders.reference', 'log_orders.product_name', 'log_orders.quantity', 'log_orders.total', 'sellers.shop_name']);
+        $items = DB::table('log_items')->whereIn('log_order_id', $orders->pluck('id'))->orderBy('id')->get(['log_order_id', 'content'])->groupBy('log_order_id');
+
+        return $this->ok([
+            'orders'  => $orders->map(fn ($o) => [
+                'ref'      => $o->reference,
+                'product'  => $o->product_name,
+                'quantity' => (int) $o->quantity,
+                'total'    => $this->money((float) $o->total),
+                'items'    => ($items[$o->id] ?? collect())->pluck('content')->all(),
+                'seller'   => $o->shop_name,
+            ])->all(),
+            'total'   => $this->money((float) $orders->sum('total')),
+            'balance' => $this->money((float) DB::table('users')->where('id', $userId)->value('wallet_balance')),
+            'days'    => $orders->contains(fn ($o) => $o->shop_name !== null) ? (int) SellerMoney::rules()->hold_days : null,
+        ], $status);
     }
 
     // ════════════════════════ Downloads ══════════════════════

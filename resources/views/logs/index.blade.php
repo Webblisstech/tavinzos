@@ -7,6 +7,8 @@
     $mset = \Illuminate\Support\Facades\Cache::get('settings') ?: [];
     $mGroupUrl = trim((string) ($mset['support.group'] ?? ''));
     $mGroupLabel = trim((string) ($mset['support.group_label'] ?? '')) ?: __('Join our group');
+    $lgCart = Route::has('logs.cart');
+    $lgIcon = fn (string $d) => new \Illuminate\Support\HtmlString('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $d . '</svg>');
     $productCount = collect($groups)->sum(fn ($g) => count($g['products']));
 @endphp
 
@@ -19,7 +21,7 @@
     .lg, .lg * { box-sizing:border-box; }
     .lg[hidden], .lg [hidden] { display:none !important; }
     .lg-num { font-variant-numeric:tabular-nums; letter-spacing:-.02em; }
-    .lg button:focus-visible, .lg a:focus-visible, .lg input:focus-visible + span, .lg-row:has(input:focus-visible) { outline:2px solid var(--accent); outline-offset:2px; }
+    .lg button:focus-visible, .lg a:focus-visible, .lg input:focus-visible + span, .lg-row:has(input:focus-visible), .lg-fab:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 
     /* ── Top card: same dark card and bars as the wallet ── */
     .lg-top { position:relative; isolation:isolate; overflow:hidden; padding:15px 14px 14px; border-radius:18px; background:var(--night); color:#fff; }
@@ -38,92 +40,58 @@
     .lg-search input { flex:1; min-width:0; height:100%; padding:0; border:0; outline:0; background:transparent; color:var(--ink); font-size:12.5px; font-weight:500; box-shadow:none !important; }
     .lg-search input::placeholder { color:var(--muted); opacity:1; }
 
-    /* ── Categories. Phones and tablets: tabs that stay on top. Computers: a list on the left. ── */
-    .lg-cats { position:sticky; top:0; z-index:5; display:flex; gap:18px; min-width:0; margin:4px -14px 14px; padding:0 14px; overflow-x:auto; border-bottom:1px solid var(--line); background:var(--page); scrollbar-width:none; }
+    /* ── Categories: one row of tabs that stays on top ── */
+    .lg-cats { position:sticky; top:0; z-index:5; display:flex; gap:8px; min-width:0; margin:14px -14px 4px; padding:8px 14px; overflow-x:auto; background:var(--page); scrollbar-width:none; }
     .lg-cats::-webkit-scrollbar { display:none; }
-    .lg-cat { display:inline-flex; align-items:center; gap:6px; flex-shrink:0; height:42px; padding:0; border:0; border-bottom:2px solid transparent; background:transparent; color:var(--muted); font-size:12px; font-weight:600; white-space:nowrap; cursor:pointer; transition:color .2s, border-color .2s, background .2s; }
-    .lg-cat:hover { color:var(--ink); }
-    .lg-cat[aria-pressed="true"] { border-color:var(--accent); color:var(--accent); font-weight:700; }
-    .lg .lg-cat:focus-visible { outline-offset:-2px; }
-    .lg-cat-ico { display:grid; place-items:center; width:16px; height:16px; flex-shrink:0; color:var(--accent); }
-    .lg-cat-ico svg, .lg-cat-ico img { width:15px; height:15px; }
-    .lg-cat-name { min-width:0; overflow:hidden; text-overflow:ellipsis; }
-    .lg-cat small { color:var(--muted); font-size:11px; font-weight:500; font-variant-numeric:tabular-nums; }
+    .lg-cat { display:inline-flex; align-items:center; gap:8px; flex-shrink:0; height:42px; padding:0 16px; border:1px solid var(--line); border-radius:21px; background:var(--surface); color:var(--ink); font-size:13px; font-weight:600; white-space:nowrap; cursor:pointer; transition:background .2s, border-color .2s, color .2s; }
+    .lg-cat:hover { border-color:var(--accent); }
+    .lg-cat[aria-pressed="true"] { border-color:transparent; background:var(--blue); color:#fff; font-weight:700; }
+    .lg-cat-ico { display:grid; place-items:center; width:17px; height:17px; flex-shrink:0; color:var(--accent); } .lg-cat[aria-pressed="true"] .lg-cat-ico { color:#fff; }
+    .lg-cat-ico :is(svg, img) { width:16px; height:16px; }
+    .lg-cat small { font-size:12px; font-weight:600; opacity:.75; font-variant-numeric:tabular-nums; }
     @media (max-width:374px) { .lg-cats { margin-left:-10px; margin-right:-10px; padding-left:10px; padding-right:10px; } }
     @media (min-width:640px) {
-        .lg-top { padding:20px 22px; border-radius:20px; }
-        .lg-top h2 { max-width:none; margin-bottom:13px; padding-right:180px; font-size:17px; }
-        .lg-search { max-width:400px; }
+        .lg-top { padding:22px 24px; border-radius:22px; } .lg-top h2 { max-width:none; margin-bottom:14px; padding-right:180px; font-size:19px; } .lg-search { max-width:420px; }
         .lg-top .app-bars { right:20px; bottom:-26px; width:160px !important; height:133px !important; }
-        .lg-cats { margin:10px 0 18px; padding:0; }
+        .lg-cats { margin:16px 0 4px; padding:8px 0; }
     }
 
-    /* ── Products: one panel per category, one line per product ── */
-    .lg-list { display:grid; grid-template-columns:minmax(0,1fr); align-content:start; gap:14px; min-width:0; scroll-margin-top:56px; container-type:inline-size; }
-    .lg-list.is-alone { margin-top:14px; }
-    .lg-section { min-width:0; overflow:hidden; border:1px solid var(--line); border-radius:16px; background:var(--surface); }
-    .lg-head { display:flex; align-items:center; gap:8px; height:38px; padding:0 12px; border-bottom:1px solid var(--line); background:var(--bg); }
-    .lg-head-ico { display:grid; place-items:center; width:16px; height:16px; flex-shrink:0; color:var(--accent); }
-    .lg-head-ico svg, .lg-head-ico img { width:16px; height:16px; }
-    .lg-head h3 { flex:1; min-width:0; margin:0; overflow:hidden; color:var(--ink); font-size:12.5px; font-weight:700; letter-spacing:-.01em; text-overflow:ellipsis; white-space:nowrap; }
-    .lg-count { flex-shrink:0; color:var(--muted); font-size:11px; font-weight:500; font-variant-numeric:tabular-nums; }
+    /* ── Products: one card each ── */
+    .lg-list { display:grid; grid-template-columns:minmax(0,1fr); gap:26px; min-width:0; scroll-margin-top:64px; } .lg-list.is-alone { margin-top:18px; }
+    .lg-section { min-width:0; }
+    .lg-head { display:flex; align-items:center; gap:9px; margin:0 2px 12px; } .lg-head-ico { display:grid; place-items:center; color:var(--accent); } .lg-head-ico :is(svg, img) { width:19px; height:19px; }
+    .lg-head h3 { flex:1; min-width:0; margin:0; overflow:hidden; font-size:17px; font-weight:800; letter-spacing:-.03em; text-overflow:ellipsis; white-space:nowrap; } .lg-count { color:var(--muted); font-size:13px; font-weight:600; }
+    .lg-cards { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap:14px; }
+    .lg-item { display:flex; flex-direction:column; min-width:0; padding:20px; border:1px solid var(--line); border-radius:24px; background:var(--surface); }
+    .lg-id { display:flex; align-items:flex-start; gap:14px; min-width:0; }
+    .lg-thumb { display:grid; place-items:center; width:50px; height:50px; flex-shrink:0; overflow:hidden; border:1px solid var(--line); border-radius:16px; background:var(--bg); color:var(--accent); }
+    .lg-thumb > img.lg-pic { width:100%; height:100%; max-width:none; object-fit:cover; } .lg-thumb :is(svg, img:not(.lg-pic)) { width:27px; height:27px; }
+    .lg-info { flex:1; min-width:0; }
+    .lg-name { display:-webkit-box; margin:0; overflow:hidden; font-size:15.5px; font-weight:700; line-height:1.38; letter-spacing:-.015em; overflow-wrap:anywhere; -webkit-line-clamp:3; -webkit-box-orient:vertical; }
+    .lg-kind { display:flex; flex-wrap:wrap; align-items:center; gap:2px 7px; margin:3px 0 0; color:var(--muted); font-size:13px; line-height:1.4; }   .lg-kind span + span::before { content:""; display:inline-block; width:3px; height:3px; margin-right:7px; border-radius:50%; background:currentColor; vertical-align:middle; } .lg-kind img { width:17px; height:12px; border-radius:2px; object-fit:cover; }
+    .lg-pills { display:flex; flex-wrap:wrap; gap:7px; margin:16px 0 14px; }
+    .lg-pill { display:inline-flex; align-items:center; gap:5px; font-size:12.5px; font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap; } .lg-pill.in { color:var(--mint); } .lg-pill.pre { color:var(--accent); } .lg-pill.out { color:var(--muted); }
+    .lg-pills .lg-pill { min-height:28px; padding:0 13px; border:1px solid color-mix(in srgb, currentColor 32%, transparent); border-radius:14px; background:color-mix(in srgb, currentColor 9%, transparent); } .lg-pills .lg-off { color:var(--accent); }
+    .lg-price { margin:auto 0 0; color:var(--mint); font-size:21px; font-weight:800; line-height:1.2; letter-spacing:-.03em; }
+    .lg-do { display:flex; gap:9px; margin-top:15px; }
+    .lg-buy { flex:1; min-width:0; height:50px; padding:0 14px; border:0; border-radius:17px; background:linear-gradient(100deg, #d24417, #b5390f); color:#fff; font-size:15px; font-weight:700; cursor:pointer; box-shadow:0 10px 20px -12px rgba(210,68,23,.85); transition:filter .2s, transform .15s; }
+    .lg-buy:hover:not(:disabled) { filter:brightness(1.08); } .lg-buy:active:not(:disabled), .lg-add:active { transform:scale(.97); } .lg-buy:disabled { background:var(--bg); color:var(--muted); box-shadow:none; cursor:not-allowed; }
+    .lg-add { position:relative; display:grid; place-items:center; width:56px; height:50px; flex-shrink:0; padding:0; border:1px solid var(--line); border-radius:17px; background:var(--bg); color:var(--ink); cursor:pointer; transition:border-color .2s, transform .15s; } .lg-add:hover { border-color:var(--accent); color:var(--accent); } .lg-add svg { width:23px; height:23px; }
+    .lg-add b { position:absolute; top:-7px; right:-6px; } .lg-add.is-in { border-color:var(--accent); background:var(--blue-t); color:var(--accent); }
+    .lg-badge { display:grid; place-items:center; min-width:22px; height:22px; padding:0 6px; border-radius:11px; background:var(--blue); color:#fff; font-size:12px; font-weight:800; line-height:1; box-shadow:0 0 0 2px var(--surface); font-variant-numeric:tabular-nums; }
+    .lg-item.is-out :is(.lg-thumb, .lg-name, .lg-price) { opacity:.6; }
 
-    .lg-item { position:relative; display:grid; grid-template-columns:34px minmax(0,1fr) auto; align-items:center; gap:0 11px; min-width:0; padding:10px 12px; transition:background .15s; }
-    .lg-item + .lg-item::before { content:""; position:absolute; top:0; left:57px; right:0; height:1px; background:var(--line); }
-    .lg-item:not(.is-out):active { background:var(--bg); }
-    @media (hover:hover) { .lg-item:not(.is-out):hover { background:var(--bg); } }
-    .lg-thumb { display:grid; place-items:center; width:34px; height:34px; overflow:hidden; border-radius:10px; background:var(--peach); color:var(--accent); }
-    .lg-thumb > img.lg-pic { width:100%; height:100%; object-fit:cover; }
-    .lg-thumb svg, .lg-thumb img:not(.lg-pic) { width:18px; height:18px; }
-    .lg-info { min-width:0; }
-    .lg-name { display:-webkit-box; margin:0; overflow:hidden; color:var(--ink); font-size:12.5px; font-weight:600; line-height:1.35; word-break:break-word; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
-    .lg-meta { display:flex; flex-wrap:wrap; align-items:center; gap:1px 9px; margin-top:3px; }
-    .lg-price { color:var(--ink); font-size:12.5px; font-weight:800; white-space:nowrap; }
-    .lg-country { display:inline-flex; align-items:center; gap:5px; min-width:0; color:var(--muted); font-size:11px; font-weight:500; }
-    .lg-country img { width:15px; height:11px; flex-shrink:0; border-radius:2px; object-fit:cover; }
-    .lg-pill { display:inline-flex; align-items:center; gap:5px; font-size:11px; font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap; }
-    .lg-pill i { width:5px; height:5px; border-radius:50%; background:currentColor; }
-    .lg-pill.in  { color:var(--mint); }
-    .lg-pill.pre { color:var(--accent); }
-    .lg-pill.out { color:var(--muted); }
-    .lg-buy { min-width:58px; height:30px; padding:0 13px; border:1px solid transparent; border-radius:999px; background:var(--blue-t); color:var(--accent); font-size:11.5px; font-weight:700; white-space:nowrap; cursor:pointer; transition:background .15s, color .15s; }
-    .lg-buy::after { content:""; position:absolute; inset:0; }   /* the whole line is tappable, not just the small button */
-    .lg-buy.is-pre { border-color:var(--line); background:var(--surface); }
-    .lg-buy:active:not(:disabled) { background:var(--blue); color:#fff; }
-    @media (hover:hover) { .lg-item:hover .lg-buy:not(:disabled) { background:var(--blue); border-color:transparent; color:#fff; } }
-    .lg-buy:disabled { padding:0; background:transparent; color:var(--muted); font-weight:600; cursor:not-allowed; }
-    .lg-item.is-out .lg-thumb, .lg-item.is-out .lg-name, .lg-item.is-out .lg-price { opacity:.6; }
-
-    .lg-off { color:var(--mint); font-size:11px; font-weight:700; }
-
-    /* Wide enough: every detail gets its own column, so prices and stock line up */
-    @container (min-width:640px) {
-        .lg-item { grid-template-columns:34px minmax(0,1fr) 112px 92px 96px 88px; padding:8px 14px; }
-        .lg-item + .lg-item::before { left:59px; }
-        .lg-head { padding:0 14px; }
-        .lg-info, .lg-meta { display:contents; }
-        .lg-item > *, .lg-info > *, .lg-meta > * { grid-row:1; }
-        .lg-name { grid-column:2; }
-        .lg-country { grid-column:3; }
-        .lg-pill { grid-column:4; }
-        .lg-price { grid-column:5; text-align:right; }
-        .lg-buy { grid-column:6; justify-self:end; }
-        .lg-item:has(.lg-off) > *, .lg-item:has(.lg-off) :is(.lg-country, .lg-pill, .lg-price) { grid-row:1 / span 2; }
-        .lg-meta > .lg-off { grid-column:2; grid-row:2; margin-top:1px; }
-    }
-
-    @media (min-width:1024px) {
-        .lg-shop { display:grid; grid-template-columns:184px minmax(0,1fr); align-items:start; gap:18px 24px; }
-        .lg-shop > .lg-top { grid-column:1 / -1; }
-        .lg-shop.is-single { grid-template-columns:minmax(0,1fr); }
-        .lg-cats { flex-direction:column; gap:2px; max-height:calc(100dvh - 106px); margin:0; overflow:hidden auto; border:0; }
-        .lg-cat { width:100%; height:34px; gap:9px; padding:0 11px; border:0; border-radius:10px; text-align:left; }
-        .lg-cat:hover { background:var(--bg); }
-        .lg-cat[aria-pressed="true"] { background:var(--blue-t); }
-        .lg-cat-name { flex:1; }
-        .lg-list { scroll-margin-top:14px; }
-        .lg-list.is-alone { margin-top:0; }
-    }
+    /* ── Cart. Its button takes the place of the WhatsApp button on this page. ── */
+    .app-wa { display:none !important; }
+    .lg-fab { position:fixed; right:14px; bottom:calc(var(--tabbar) + 14px + env(safe-area-inset-bottom, 0px)); z-index:46; display:grid; place-items:center; width:58px; height:58px; padding:0; border:0; border-radius:50%; background:linear-gradient(140deg, #ee7444, #b5390f); color:#fff; cursor:pointer; box-shadow:0 14px 28px -10px rgba(181,57,15,.8); transition:transform .2s; } .lg-fab:hover { transform:translateY(-2px); } .lg-fab svg { width:25px; height:25px; } .lg-fab .lg-badge { position:absolute; top:-3px; right:-3px; background:#fff; color:#b5390f; box-shadow:0 2px 6px rgba(0,0,0,.25); }
+    .lg-fab[hidden] { display:none; }
+    .has-chat .lg-fab { bottom:calc(var(--tabbar) + 82px + env(safe-area-inset-bottom, 0px)); }
+    @media (min-width:1024px) { .lg-fab { right:26px; bottom:26px; } .has-chat .lg-fab { bottom:94px; } }
+    #cart .lg-close svg { width:15px; height:15px; }
+    .lg-line { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 12px; padding:14px 0; } .lg-line + .lg-line { border-top:1px solid var(--line); } .lg-line > b { font-size:13.5px; font-weight:700; line-height:1.4; overflow-wrap:anywhere; } .lg-line > b + b { text-align:right; white-space:nowrap; } .lg-line small { align-self:center; color:var(--muted); font-size:12.5px; }
+    .lg-line-do { display:flex; align-items:center; justify-content:flex-end; gap:4px; } .lg-line-do button { display:grid; place-items:center; width:40px; height:40px; padding:0; border:1px solid var(--line); border-radius:50%; background:var(--surface); color:var(--ink); font-size:18px; font-weight:700; line-height:1; cursor:pointer; } .lg-line-do button:hover:not(:disabled) { border-color:var(--accent); color:var(--accent); } .lg-line-do button:disabled { opacity:.4; cursor:default; } .lg-line-do button.is-drop { border-color:transparent; color:var(--muted); } .lg-line-do span { min-width:30px; text-align:center; font-weight:800; font-variant-numeric:tabular-nums; } .lg-line-do svg { width:18px; height:18px; }
+    .lg-buttons { display:flex; gap:8px; } .lg-buttons .lg-cta { flex:1; } .lg-soft { flex:0 0 auto; min-height:46px; padding:0 18px; border:1px solid var(--line); border-radius:999px; background:var(--surface); color:var(--ink); font-size:13px; font-weight:700; cursor:pointer; } .lg-soft:hover:not(:disabled) { border-color:var(--accent); color:var(--accent); } .lg-soft:disabled { opacity:.5; cursor:default; } .lg-buttons .lg-cta { height:46px; }
+    .lg-got { margin:16px 0 8px; font-size:14px; font-weight:800; overflow-wrap:anywhere; } .lg-got:first-child { margin-top:0; } .lg-got small { display:block; color:var(--muted); font-size:12.5px; font-weight:500; }
 
     .lg-empty { padding:34px 20px; border:1px dashed var(--line); border-radius:16px; text-align:center; }
     .lg-empty b { display:block; font-size:12.5px; font-weight:700; }
@@ -263,7 +231,7 @@
 <div class="lg">
     @include('partials.banners', ['class' => 'mb-4'])
 
-    <div class="lg-shop {{ count($groups) > 1 ? '' : 'is-single' }}">
+    <div class="lg-shop">
         <div class="lg-top">
             <svg class="app-bars" viewBox="0 0 120 100" aria-hidden="true"><rect x="0" y="58" width="24" height="60" rx="12"/><rect x="32" y="36" width="24" height="80" rx="12"/><rect x="64" y="10" width="24" height="110" rx="12"/><circle class="app-bars-dot" cx="108" cy="8" r="17"/></svg>
             <h2>{{ __('Ready-made accounts, delivered the instant you buy.') }}</h2>
@@ -301,44 +269,45 @@
                         <span class="lg-count">{{ count($g['products']) }}</span>
                     </div>
 
+                    <div class="lg-cards">
                     @foreach ($g['products'] as $p)
                         @php
                             $pre  = $p['pre_order'] && $p['stock'] === 0;
                             $out  = ! $p['pre_order'] && $p['stock'] === 0;
                         @endphp
-                        <article class="lg-item {{ $out ? 'is-out' : '' }}" data-name="{{ Str::lower($p['name']) }}">
-                            <span class="lg-thumb">
-                                @if (! empty($p['image']))
-                                    <img class="lg-pic" src="{{ $p['image'] }}" alt="" loading="lazy">
-                                @else
-                                    @include('partials.brand-icon', ['icon' => $p['icon'] ?? '', 'class' => 'h-5 w-5'])
-                                @endif
-                            </span>
-
-                            <div class="lg-info">
-                                <p class="lg-name">{{ $p['name'] }}</p>
-                                <div class="lg-meta">
-                                    <span class="lg-price lg-num">{{ $p['price']['formatted'] }}</span>
-                                    @if (! $pre && ! $out)
-                                        <span class="lg-pill in"><i></i>{{ number_format($p['stock']) }} {{ __('in stock') }}</span>
+                        <article class="lg-item {{ $out ? 'is-out' : '' }}" data-name="{{ Str::lower($p['name'] . ' ' . ($p['seller'] ?? '')) }}">
+                            <div class="lg-id">
+                                <span class="lg-thumb">
+                                    @if (! empty($p['image']))
+                                        <img class="lg-pic" src="{{ $p['image'] }}" alt="" loading="lazy">
+                                    @else
+                                        @include('partials.brand-icon', ['icon' => $p['icon'] ?? '', 'class' => 'h-6 w-6'])
                                     @endif
-                                    @if ($p['flag'] || $p['country'])
-                                        <span class="lg-country">
-                                            @if ($p['flag'])<img src="https://flagcdn.com/w40/{{ $p['flag'] }}.png" alt="" loading="lazy">@endif
-                                            {{ $p['country'] }}
-                                        </span>
-                                    @endif
-                                    @if ($pBulk = $p['bulk'] ?? [])
-                                        <span class="lg-off">{{ $pBulk[0]['min'] }}+ {{ __('at') }} {{ $pBulk[0]['price']['formatted'] }} {{ __('each') }}</span>
-                                    @endif
+                                </span>
+                                <div class="lg-info">
+                                    <p class="lg-name">{{ $p['name'] }}</p>
+                                    <p class="lg-kind">
+                                        <span>{{ $p['category'] ?? $g['name'] }}</span>
+                                        @if ($p['flag'])<img src="https://flagcdn.com/w40/{{ $p['flag'] }}.png" alt="" loading="lazy">@endif
+                                        @if ($p['country'])<span>{{ $p['country'] }}</span>@endif
+                                        @if (! empty($p['seller']))<span>{{ __('sold by') }} {{ $p['seller'] }}</span>@endif
+                                    </p>
                                 </div>
                             </div>
-
-                            <button type="button" class="lg-buy {{ $pre ? 'is-pre' : '' }}" data-buy="{{ $p['slug'] }}" aria-label="{{ $pre ? __('Pre-order') : ($out ? __('Sold out') : __('Buy')) }}: {{ $p['name'] }}" @disabled($out)>
-                                {{ $pre ? __('Pre-order') : ($out ? __('Sold out') : __('Buy')) }}
-                            </button>
+                            <div class="lg-pills">
+                                <span class="lg-pill {{ $out ? 'out' : ($pre ? 'pre' : 'in') }}">{{ $out ? __('Sold out') : ($pre ? __('Pre-order') : number_format($p['stock']) . ' ' . __('in stock')) }}</span>
+                                @if ($pBulk = $p['bulk'] ?? [])<span class="lg-pill lg-off">{{ $pBulk[0]['min'] }}+ {{ __('at') }} {{ $pBulk[0]['price']['formatted'] }}</span>@endif
+                            </div>
+                            <p class="lg-price lg-num">{{ $p['price']['formatted'] }}</p>
+                            <div class="lg-do">
+                                <button type="button" class="lg-buy" data-buy="{{ $p['slug'] }}" aria-label="{{ $pre ? __('Pre-order') : __('Buy now') }}: {{ $p['name'] }}" @disabled($out)>{{ $out ? __('Sold out') : ($pre ? __('Pre-order') : __('Buy now')) }}</button>
+                                @if ($lgCart && ! $out && ! $pre)
+                                    <button type="button" class="lg-add" data-add="{{ $p['slug'] }}" aria-label="{{ __('Add to cart') }}: {{ $p['name'] }}" title="{{ __('Add to cart') }}">{{ $lgIcon('<path d="M2.500 5.500h2.200L7 16h9.500l1.700-5M5.400 8.500h7.100M8.500 20h.01M15.500 20h.01M18.500 2.500v5M16 5h5"/>') }}<b class="lg-badge" hidden></b></button>
+                                @endif
+                            </div>
                         </article>
                     @endforeach
+                    </div>
                 </section>
             @empty
                 <div class="lg-empty">
@@ -411,7 +380,7 @@
         <div class="lg-sheet-foot">
             <p id="m-hint" class="lg-hint" role="status" hidden></p>
             <div class="lg-total"><span>{{ __('Total') }}</span><b id="m-total" class="lg-num"></b></div>
-            <button type="button" id="m-buy" class="lg-cta"></button>
+            <div class="lg-buttons"><button type="button" id="m-add" class="lg-soft" hidden>{{ __('Add to cart') }}</button><button type="button" id="m-buy" class="lg-cta"></button></div>
         </div>
     </div>
 </div>
@@ -450,10 +419,34 @@
                 </label>
             </div>
             <p id="pk-error" class="lg-error is-foot" hidden></p>
-            <button type="button" id="pk-buy" class="lg-cta" disabled>{{ __('Select accounts') }}</button>
+            <div class="lg-buttons"><button type="button" id="pk-add" class="lg-soft" hidden>{{ __('Add to cart') }}</button><button type="button" id="pk-buy" class="lg-cta" disabled>{{ __('Select accounts') }}</button></div>
         </div>
     </div>
 </div>
+
+{{-- ═══════════════ Cart ═══════════════ --}}
+@if ($lgCart)
+<button type="button" id="cart-open" class="lg-fab" aria-label="{{ __('Open cart') }}" hidden>{{ $lgIcon('<path d="M3 5h2.200l2.300 10.500h9.800L19.500 8H6M9 19.500h.01M16 19.500h.01"/>') }}<b class="lg-badge" id="cart-count"></b></button>
+<div id="cart" class="lg lg-modal" hidden>
+    <div class="lg-scrim" id="cart-scrim"></div>
+    <div class="lg-sheet is-wide" role="dialog" aria-modal="true" aria-labelledby="c-title">
+        <div class="lg-sheet-head" style="align-items:center">
+            <div style="min-width:0;flex:1"><h3 id="c-title" tabindex="-1" style="outline:0">{{ __('Your cart') }}</h3></div>
+            <button type="button" id="c-close" class="lg-close" aria-label="{{ __('Close') }}">{{ $lgIcon('<path d="m6 6 12 12M18 6 6 18"/>') }}</button>
+        </div>
+        <div class="lg-sheet-body"><div id="c-lines"></div></div>
+        <div class="lg-sheet-foot">
+            <div class="lg-deliv is-foot">
+                <label><input type="radio" name="c-delivery" value="screen" checked><span>{{ __('Show on screen') }}</span></label>
+                <label><input type="radio" name="c-delivery" value="file"><span>{{ __('Download files') }}</span></label>
+            </div>
+            <p id="c-error" class="lg-error is-foot" role="alert" hidden></p>
+            <div class="lg-total"><span>{{ __('Total') }}</span><b id="c-total" class="lg-num"></b></div>
+            <button type="button" id="c-buy" class="lg-cta" style="height:48px"></button>
+        </div>
+    </div>
+</div>
+@endif
 
 {{-- ═══════════════ Receipt ═══════════════ --}}
 <div id="receipt" class="lg lg-modal" hidden>
@@ -503,12 +496,14 @@
 @push('scripts')
 <script>
     window.LOGS = {
+        user: @json(auth()->id()),
         products: @json(collect($groups)->flatMap(fn ($g) => $g['products'])->values()),
         routes: {
             show:     @json(url('/services/item')),
             items:    @json(url('/services/item')),
             purchase: @json(route('logs.store')),
             download: @json(url('/services/download')),
+            cart:     @json($lgCart ? route('logs.cart') : null),
             chat:     @json(Route::has('chats.index') ? url('/chats/product') : null),
         },
     };
@@ -524,7 +519,7 @@
 
     // Overlays live in <body>: inside the scrolling page iOS would trap them
     // under the bottom nav.
-    ['modal', 'picker', 'receipt', 'toast'].forEach((id) => { const n = $(id); if (n) document.body.appendChild(n); });
+    ['modal', 'picker', 'cart', 'cart-open', 'receipt', 'toast'].forEach((id) => { const n = $(id); if (n) document.body.appendChild(n); });
 
     function el(tag, cls, text) {
         const node = document.createElement(tag);
@@ -566,14 +561,14 @@
     /* One id per order. It is kept only while we do not know what happened
        (no connection, server error), so trying again can never buy twice. */
     let attempt = null;
-    async function buyOnce(payload) {
+    async function buyOnce(payload, url) {
         const same = JSON.stringify(payload);
         if (!attempt || attempt.same !== same) {
             const a = crypto.getRandomValues(new Uint8Array(16));
             attempt = { same, id: Array.from(a, (x) => x.toString(16).padStart(2, '0')).join(''), again: false };
         }
         const mine = attempt;
-        const res = await api(cfg.routes.purchase, { method: 'POST', body: JSON.stringify({ ...payload, request_id: mine.id, again: mine.again }) });
+        const res = await api(url || cfg.routes.purchase, { method: 'POST', body: JSON.stringify({ ...payload, request_id: mine.id, again: mine.again }) });
         if (res.status >= 500) { res.body.message = 'We could not confirm this order. Tap Buy to check again; you will not be charged twice.'; return res; }
         if (res.body.code === 'IN_PROGRESS' || res.body.code === 'CHECKING') return res;   // the first tap is still running: keep its id
         attempt = null;
@@ -816,6 +811,7 @@
             btn.textContent = current.pre_order && current.stock === 0 ? 'Pre-order ' + q : 'Buy ' + q + (q > 1 ? ' accounts' : ' account');
         }
         if (buying) btn.textContent = 'Processing…';
+        if ($('m-add')) { show($('m-add'), !!cfg.routes.cart && !(current.pre_order && current.stock === 0)); $('m-add').disabled = btn.disabled; }
         $('m-total').textContent = money(current, q);
         $('m-price').textContent = levelOf(current, q).price.formatted + ' each';
         drawLevels('m', current, q, buyMode === 'quantity' && !buying ? (n) => { $('m-qty').value = n; recalc(); } : null);
@@ -877,6 +873,7 @@
         $('pk-total').textContent = pkProduct ? money(pkProduct, n) : '';
         if (pkProduct) drawLevels('pk', pkProduct, n, null);
         $('pk-buy').disabled = n === 0 || pkBuying;
+        if ($('pk-add')) { show($('pk-add'), !!cfg.routes.cart); $('pk-add').disabled = n === 0 || pkBuying; }
         $('pk-buy').textContent = pkBuying ? 'Processing…' : (n === 0 ? 'Select accounts' : 'Buy ' + n + (n > 1 ? ' accounts' : ' account'));
     }
 
@@ -918,8 +915,141 @@
         openReceipt(res.body.data, delivery, pkProduct);
     });
 
+    /* ── Cart: kept on this device until it is paid ─────────────── */
+    // slug -> a quantity, or the list of accounts that were picked by hand.
+    const cart = new Map(), CART_KEY = 'lg-cart-' + (cfg.user || 0);
+    let paying = false;
+    const howMany = (v) => (Array.isArray(v) ? v.length : v);
+    const inCart  = () => [...cart].map(([slug, v]) => ({ p: bySlug.get(slug), v, n: howMany(v) }));
+    const plural  = (n, one) => n + ' ' + one + (n === 1 ? '' : 's');
+
+    function readCart() {
+        cart.clear();
+        let saved = []; try { saved = JSON.parse(localStorage.getItem(CART_KEY)) || []; } catch (e) {}
+        let changed = false;
+        (Array.isArray(saved) ? saved : []).forEach(([slug, v]) => {
+            const p = bySlug.get(slug), top = p ? ceilingOf(p) : 0;
+            if (!p || top < 1 || !howMany(v)) { changed = true; return; }          // gone or sold out since
+            const now = Array.isArray(v) ? v.slice(0, top) : Math.min(Math.max(1, Number(v) || 1), top);
+            if (howMany(now) !== howMany(v)) changed = true;
+            cart.set(slug, now);
+        });
+        return changed;
+    }
+    function saveCart() {
+        try { localStorage.setItem(CART_KEY, JSON.stringify([...cart])); } catch (e) {}
+        drawCart();
+    }
+    /* Adds a number of accounts, or accounts picked by hand. Says so, and never goes over the limit. */
+    function addToCart(p, what) {
+        const top = Math.min(ceilingOf(p), 500), had = cart.get(p.slug);
+        if (!cart.has(p.slug) && cart.size >= 20) return toast('A cart holds up to 20 products. Check out first.', 'error'), false;
+        let next;
+        if (Array.isArray(what)) next = [...new Set([...(Array.isArray(had) ? had : []), ...what])];
+        else if (Array.isArray(had)) return toast('You picked accounts of this one by hand. Open it to pick more.', 'error'), false;
+        else next = (had || 0) + what;
+        if (howMany(next) > top) return toast('You can take up to ' + top + ' of this one', 'error'), false;
+        cart.set(p.slug, next); saveCart();
+        toast('Added. ' + howMany(next) + ' in your cart');
+        return true;
+    }
+    function drawCart() {
+        if (!cfg.routes.cart) return;
+        const rows = inCart(), count = rows.reduce((a, r) => a + r.n, 0);
+        show($('cart-open'), count > 0); $('cart-count').textContent = count > 99 ? '99+' : count;
+        $('cart-open').setAttribute('aria-label', 'Open cart, ' + plural(count, 'item'));
+        document.querySelectorAll('[data-add]').forEach((b) => {
+            const n = howMany(cart.get(b.dataset.add) || 0), s = b.querySelector('b');
+            b.classList.toggle('is-in', n > 0); show(s, n > 0); s.textContent = n;
+        });
+
+        const lines = $('c-lines'); lines.replaceChildren();
+        rows.forEach(({ p, v, n }) => {
+            const line = el('div', 'lg-line'), act = el('div', 'lg-line-do'), unit = levelOf(p, n), off = unit.min > 1;
+            const btn = (text, label, on, cls) => { const b = el('button', cls, text); b.type = 'button'; b.setAttribute('aria-label', label + ': ' + p.name); b.disabled = paying; b.addEventListener('click', on); return b; };
+            const set = (x) => { x < 1 ? cart.delete(p.slug) : cart.set(p.slug, x); show($('c-error'), false); saveCart(); };
+            const drop = btn('', 'Remove', () => set(0), 'is-drop'); drop.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M10 7V4.500h4V7M7 7l1 13h8l1-13"/></svg>';
+            act.append(drop);
+            if (Array.isArray(v)) act.append(el('span', null, String(n)));
+            else {
+                const less = btn('−', 'One less', () => set(n - 1)), more = btn('+', 'One more', () => set(n + 1));
+                less.disabled = paying || n <= 1; more.disabled = paying || n >= Math.min(ceilingOf(p), 500);
+                act.append(less, el('span', null, String(n)), more);
+            }
+            line.append(el('b', null, p.name), el('b', 'lg-num', money(p, n)), el('small', null, unit.price.formatted + ' each' + (off ? ', bulk price' : '') + (Array.isArray(v) ? ', picked by you' : '')), act);
+            lines.append(line);
+        });
+        if (!rows.length) { const e = el('div', 'lg-empty'); e.append(el('b', null, 'Your cart is empty'), el('p', null, 'Press the cart button on a product to add it.')); lines.append(e); }
+
+        const sum = cartTotal(rows), buy = $('c-buy');
+        $('c-total').textContent = rows.length ? rows[0].p.price.formatted.replace(/\d[\d.,]*/, (m) => { const d = (m.match(/\.(\d{1,2})$/) || ['', ''])[1].length; return sum.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: Math.max(d, 2) }); }) : '';
+        buy.disabled = !rows.length || paying; buy.classList.toggle('is-busy', paying);
+        buy.textContent = paying ? 'Processing…' : rows.length ? 'Pay for ' + plural(count, 'item') : 'Nothing to pay';
+    }
+    const cartTotal = (rows) => Math.round(rows.reduce((a, r) => a + priceOf(r.p, r.n), 0) * 100) / 100;
+
+    if (cfg.routes.cart) {
+        const openCart = () => { drawCart(); show($('c-error'), false); show($('cart'), true); lockScroll(true); $('c-title').focus({ preventScroll: true }); };
+        const closeCart = () => { if (paying) return; show($('cart'), false); lockScroll(false); };
+        $('cart-open').addEventListener('click', openCart);
+        $('c-close').addEventListener('click', closeCart); $('cart-scrim').addEventListener('click', closeCart);
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('receipt').hidden) closeCart(); });
+
+        // On a card: adds one. Products whose accounts are picked by hand open the list first.
+        document.querySelectorAll('[data-add]').forEach((b) => b.addEventListener('click', () => { const p = bySlug.get(b.dataset.add); if (p) p.previewable ? openPicker(p) : addToCart(p, 1); }));
+        $('m-add').addEventListener('click', () => { if (current && !buying && addToCart(current, buyMode === 'select' ? [...modalTokens] : parseInt($('m-qty').value, 10) || 1)) closeModal(); });
+        $('pk-add').addEventListener('click', () => { if (pkProduct && !pkBuying && addToCart(pkProduct, [...pkSelected])) closePicker(); });
+
+        $('c-buy').addEventListener('click', async () => {
+            const rows = inCart(); if (!rows.length || paying) return;
+            const delivery = document.querySelector('input[name="c-delivery"]:checked').value;
+            paying = true; show($('c-error'), false); drawCart();
+            let res = null;
+            try { res = await buyOnce({ items: rows.map(({ p, v }) => (Array.isArray(v) ? { slug: p.slug, tokens: v } : { slug: p.slug, quantity: v })), expected: cartTotal(rows) }, cfg.routes.cart); }
+            catch (e) { /* handled below */ }
+            paying = false;
+            if (!res || !res.ok) {
+                drawCart(); $('c-error').textContent = res ? res.body.message || 'Purchase failed.' : 'No connection. Press Pay to try again; you will not be charged twice.';
+                return show($('c-error'), true);
+            }
+            cart.clear(); saveCart(); setBalance(res.body.data.balance);
+            show($('cart'), false); openCartReceipt(res.body.data, delivery);
+        });
+        // The same cart in another tab
+        window.addEventListener('storage', (e) => { if (e.key === CART_KEY && !paying) { readCart(); drawCart(); } });
+        if (readCart()) { saveCart(); toast('Your cart was updated: something in it sold out.'); } else drawCart();
+    }
+
+    function openCartReceipt(data, delivery) {
+        const list = $('r-items'); list.replaceChildren(); show(list, true); show($('r-file'), false);
+        receiptItems = data.orders.flatMap((o) => o.items);
+        $('r-sub').textContent = plural(data.orders.length, 'product') + ', ' + data.total.formatted;
+        show($('r-care'), !!data.days); show($('r-ask'), false);
+        if (data.days) $('r-care').querySelector('span').textContent = 'Some of these came from other sellers. Check them now: you have ' + plural(data.days, 'day') + ' to report a problem and ask for your money back.';
+        data.orders.forEach((o) => {
+            const t = el('p', 'lg-got', o.product); t.append(el('small', null, o.quantity + ' for ' + o.total.formatted + (o.seller ? ', sold by ' + o.seller : ''))); list.append(t);
+            if (delivery === 'file') {
+                const pair = el('div', 'lg-pair'), url = cfg.routes.download + '/' + encodeURIComponent(o.ref);
+                [['.txt file', url, 'lg-ghost'], ['PDF', url + '?format=pdf', 'lg-primary']].forEach(([text, href, cls]) => { const a = el('a', cls, text); a.href = href; pair.append(a); });
+                list.append(pair);
+            } else o.items.forEach((content, i) => list.append(accountBox(content, i)));
+        });
+        show($('receipt'), true); lockScroll(true);
+    }
+
     /* ── Receipt ────────────────────────────────────────────────── */
     let receiptItems = [];
+
+    function accountBox(content, i) {
+        const box = el('div', 'lg-acc'), head = el('div', 'lg-acc-head'), copy = el('button', null, 'Copy');
+        copy.type = 'button';
+        copy.addEventListener('click', async () => {
+            try { await navigator.clipboard.writeText(content); toast('Copied'); copy.textContent = 'Copied'; }
+            catch (e) { toast('Could not copy', 'error'); }
+        });
+        head.append(el('span', null, 'Account ' + (i + 1)), copy); box.append(head, el('pre', null, content));
+        return box;
+    }
 
     function openReceipt(data, delivery, product) {
         receiptItems = data.items || [];
@@ -939,19 +1069,7 @@
         } else {
             show($('r-file'), false);
             show(list, true);
-            receiptItems.forEach((content, i) => {
-                const box = el('div', 'lg-acc');
-                const head = el('div', 'lg-acc-head');
-                const copy = el('button', null, 'Copy');
-                copy.type = 'button';
-                copy.addEventListener('click', async () => {
-                    try { await navigator.clipboard.writeText(content); toast('Copied'); copy.textContent = 'Copied ✓'; }
-                    catch (e) { toast('Could not copy', 'error'); }
-                });
-                head.append(el('span', null, 'ACCOUNT ' + (i + 1)), copy);
-                box.append(head, el('pre', null, content));
-                list.append(box);
-            });
+            receiptItems.forEach((content, i) => list.append(accountBox(content, i)));
         }
         show($('receipt'), true);
         lockScroll(true);

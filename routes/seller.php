@@ -6,6 +6,7 @@
  */
 
 use App\Http\Controllers\Admin\SellerAdminController;
+use App\Http\Controllers\LogStoreController;
 use App\Http\Controllers\SellerChatController;
 use App\Http\Controllers\SellerController;
 use Illuminate\Support\Facades\Route;
@@ -13,6 +14,9 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('auth')->group(function () {
     Route::get('/sell', [SellerController::class, 'index'])->name('seller.index');
     Route::get('/reports', [SellerController::class, 'reports'])->name('seller.reports');
+
+    // Buy Logs: pay for everything in the cart at once
+    Route::post('/cart/checkout', [LogStoreController::class, 'purchaseCart'])->middleware('throttle:20,1')->name('logs.cart');
 
     // Chat between buyers and sellers
     Route::get('/chats', [SellerChatController::class, 'index'])->name('chats.index');
