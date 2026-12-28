@@ -9,7 +9,7 @@
     ], fn ($t, $r) => Route::has($r), ARRAY_FILTER_USE_BOTH);
 @endphp
 <style>
-.hi{position:relative;isolation:isolate;overflow:hidden;padding:20px 18px 18px;border-radius:22px;background:var(--night);color:#fff}.hi h1{max-width:15ch;margin:0;font-size:23px;font-weight:800;letter-spacing:-.04em;line-height:1.18;text-wrap:balance}.hi p{max-width:40ch;margin:8px 0 0;color:#ecdcd4;font-size:12.5px;line-height:1.55}
+.hi{position:relative;isolation:isolate;overflow:hidden;padding:20px 18px 18px;border-radius:22px;background:var(--night);color:#fff}.hi h1{max-width:15ch;margin:0;color:#fff!important;font-size:23px;font-weight:800;letter-spacing:-.04em;line-height:1.18;text-wrap:balance}.hi p{max-width:40ch;margin:8px 0 0;color:#ecdcd4;font-size:12.5px;line-height:1.55}
 .hi-do{display:flex;flex-wrap:wrap;gap:8px;margin-top:15px}.hi-do a{display:inline-flex;align-items:center;height:39px;padding:0 17px;border:1px solid rgba(255,255,255,.35);border-radius:99px;color:#fff;font-size:12.5px;font-weight:700;text-decoration:none}.hi-do a:first-child{border-color:var(--blue);background:var(--blue)}.hi-do a:hover{border-color:#fff}
 .hi a:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .hi-more{display:flex;gap:7px;margin:0 -14px;padding:0 14px;overflow-x:auto;scrollbar-width:none}.hi-more::-webkit-scrollbar{display:none}.hi-more a{flex:none;padding:8px 13px;border-radius:99px;background:var(--peach);color:var(--brown);font-size:12px;font-weight:700;text-decoration:none;white-space:nowrap}.hi-more a:hover{background:var(--peach-2)}.hi-more a:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
