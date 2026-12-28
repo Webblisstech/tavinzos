@@ -66,7 +66,7 @@
         .gs-top { position:sticky; top:0; z-index:30; border-bottom:1px solid var(--line); background:var(--page); } .gs-top > div { display:flex; align-items:center; gap:8px; box-sizing:border-box; height:60px; max-width:1240px; margin:0 auto; padding:0 14px; } .gs-top .app-brand { flex:1; }
         .gs-in, .gs-join { display:inline-flex; align-items:center; height:38px; padding:0 15px; border-radius:99px; font-size:12.5px; font-weight:700; text-decoration:none; white-space:nowrap; } .gs-in { border:1px solid var(--line); color:var(--ink); } .gs-in:hover { border-color:var(--accent); color:var(--accent); } .gs-join { background:var(--blue); color:#fff; } .gs-join:hover { background:var(--blue-2); }
         .gs-top a:focus-visible, .gs-top button:focus-visible, .gs-foot a:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
-        .gs-main { flex:1; box-sizing:border-box; width:100%; max-width:1240px; margin:0 auto; padding:14px 14px 40px; min-width:0; } .gs-h { margin:4px 0 16px; font-size:20px; font-weight:800; letter-spacing:-.035em; }
+        .gs-main { flex:1; box-sizing:border-box; width:100%; max-width:1240px; margin:0 auto; padding:14px 14px 40px; min-width:0; } .gs-h { margin:4px 0 16px; color:var(--ink) !important; font-size:20px; font-weight:800; letter-spacing:-.035em; }
         .gs-foot { border-top:1px solid var(--line); color:var(--muted); font-size:12px; } .gs-foot > div { display:flex; flex-wrap:wrap; gap:8px 18px; box-sizing:border-box; max-width:1240px; margin:0 auto; padding:18px 14px calc(22px + env(safe-area-inset-bottom,0px)); } .gs-foot span { flex:1 1 160px; } .gs-foot a { color:inherit; font-weight:600; text-decoration:none; } .gs-foot a:hover { color:var(--accent); }
         @media (max-width:519px) { .gs-join { display:none; } .gs-in { border-color:var(--blue); background:var(--blue); color:#fff; } .gs-in:hover { color:#fff; background:var(--blue-2); } }
         @media (max-width:374px) { .gs-main { padding-left:10px; padding-right:10px; } }
@@ -85,7 +85,7 @@
 </div></header>
 
 <main class="gs-main">
-    @if (request()->routeIs('shop.index'))<h1 class="gs-h">@yield('title')</h1>@endif
+    @unless (request()->routeIs('shop.show'))<h1 class="gs-h">@yield('title')</h1>@endunless
     @yield('content')
 </main>
 

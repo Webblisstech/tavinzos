@@ -17,6 +17,7 @@
 .mk-f{position:relative;display:grid;place-items:center;width:42px;height:42px;flex:none;padding:0;border:0;border-radius:50%;background:var(--ink);color:var(--page)}.mk-f svg{width:18px;height:18px}.mk-f b{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:var(--blue);color:#fff;font-size:11px;line-height:18px}
 .mk-cats{position:sticky;top:var(--mk-top,0px);z-index:5;display:flex;gap:7px;margin:-4px -14px;padding:7px 14px;overflow-x:auto;background:var(--page);scrollbar-width:none}.mk-cats::-webkit-scrollbar{display:none}
 .mk-cats button{display:inline-flex;align-items:center;gap:6px;flex:none;height:34px;padding:0 13px;border:1px solid var(--line);border-radius:11px;background:var(--surface);color:var(--ink);font-size:12px;font-weight:600;white-space:nowrap}.mk-cats button span{display:grid;color:var(--accent)}.mk-cats svg,.mk-cats img{width:15px;height:15px}.mk-cats small{color:var(--muted);font-size:11px}.mk-cats button[aria-pressed=true]{border-color:var(--blue);background:var(--blue);color:#fff}.mk-cats button[aria-pressed=true] :is(span,small){color:#fff}
+.mk-slide{grid-column:1/-1;min-width:0;margin:3px 0}#product-list{grid-auto-flow:dense}
 .mk-none{padding:34px 20px;border:1px dashed var(--line);border-radius:16px;color:var(--muted);font-size:12px;text-align:center}.mk-none b{display:block;color:var(--ink);font-size:13px}.mk-none button{margin-top:12px;padding:8px 15px;border:1px solid var(--line);border-radius:99px;background:var(--surface);color:var(--ink);font-size:12px;font-weight:700}
 .mk-set{display:grid;gap:16px;padding:0 0 4px}.mk-set fieldset{min-width:0;margin:0;padding:0;border:0}.mk-set legend{margin-bottom:8px;padding:0;font-size:12px;font-weight:700}.mk-opt{display:flex;flex-wrap:wrap;gap:7px}.mk-opt label{position:relative}.mk-opt input[type=radio],.mk-opt input[type=checkbox]{position:absolute;opacity:0}.mk-opt label span{display:block;padding:8px 13px;border:1px solid var(--line);border-radius:11px;font-size:12px;font-weight:600;cursor:pointer}.mk-opt input:checked+span{border-color:var(--accent);background:var(--blue-t);color:var(--accent)}.mk-opt input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
 .mk-two{display:grid;grid-template-columns:1fr 1fr;gap:9px}.mk-two input{width:100%;height:42px;padding:0 13px;border:1px solid var(--line);border-radius:11px;background:var(--surface);color:var(--ink);font-size:16px;box-shadow:none}
@@ -26,7 +27,6 @@
 </style>
 
 <div class="mk">
-    @guest @include('shop._hello') @endguest
     @if ($sellers->isNotEmpty())
         <section>
             <div class="pc-h"><h3>{{ $mkIcon('<path d="M12 4c.900 5 3 7.100 8 8-5 .900-7.100 3-8 8-.900-5-3-7.100-8-8 5-.900 7.100-3 8-8z" fill="currentColor"/>') }}{{ __('Top sellers') }}</h3><a href="{{ route('shop.index') }}">{{ __('View all') }}{{ $mkIcon('<path d="m9 5 7 7-7 7"/>') }}</a></div>
@@ -51,11 +51,14 @@
     @endif
 
     <div class="pc-list" id="product-list">
+        @php $mkShown = 0; $mkAfter = min(3, $products->count()); @endphp
         @foreach ($groups as $id => $g) @foreach ($g['products'] as $p)
             <div data-cat="{{ $id }}" data-name="{{ Str::lower($p['name'] . ' ' . ($p['seller'] ?? '') . ' ' . $g['name'] . ' ' . $p['country']) }}" style="display:grid;min-width:0">@include('shop._card')</div>
+            {{-- The sliding cards come after the first 3 products --}}
+            @if (++$mkShown === $mkAfter)<div class="mk-slide" id="mk-slide">@include('shop._hello')</div>@endif
         @endforeach @endforeach
     </div>
-    @if ($products->isEmpty())<div class="mk-none"><b>{{ __('Nothing on sale right now') }}</b>{{ __('Check back soon. Stock is added often.') }}</div>@endif
+    @if ($products->isEmpty())@include('shop._hello')<div class="mk-none"><b>{{ __('Nothing on sale right now') }}</b>{{ __('Check back soon. Stock is added often.') }}</div>@endif
     <div id="no-match" class="mk-none" hidden><b>{{ __('No products match') }}</b>{{ __('Try a shorter word or clear the filters.') }}<br><button type="button" id="mk-clear">{{ __('Clear all') }}</button></div>
 </div>
 
@@ -93,7 +96,7 @@
 <script>
 (function () {
     const $ = (id) => document.getElementById(id), list = $('product-list'), search = $('product-search'), box = $('mk-box'), form = box.querySelector('form'), cats = document.querySelectorAll('.mk-cats button');
-    const by = new Map(window.LOGS.products.map((p) => [p.slug, p])), cards = [...list.children].map((n, i) => ({ n, i, p: by.get(n.firstElementChild.dataset.slug) }));
+    const by = new Map(window.LOGS.products.map((p) => [p.slug, p])), slide = $('mk-slide'), cards = [...list.children].filter((n) => n !== slide).map((n, i) => ({ n, i, p: by.get(n.firstElementChild.dataset.slug) }));
     let cat = '';
     document.body.appendChild(box);
     const sorts = { sold: (a, b) => b.p.sold - a.p.sold, rating: (a, b) => (b.p.rating || 0) - (a.p.rating || 0) || b.p.reviews - a.p.reviews, low: (a, b) => a.p.price.amount - b.p.price.amount, high: (a, b) => b.p.price.amount - a.p.price.amount, new: (a, b) => b.p.id - a.p.id };
@@ -104,6 +107,12 @@
             node.style.display = on ? 'grid' : 'none'; if (on) n++;
         });
         list.append(...cards.slice().sort((a, b) => (sorts[sort] ? sorts[sort](a, b) : 0) || a.i - b.i).map((c) => c.n));
+        if (slide) {                                             // keep the sliding cards after the first 3 that show
+            const run = $('hi-run'), at = run.scrollLeft, on = [...list.children].filter((c) => c !== slide && c.style.display !== 'none');
+            slide.hidden = !!search.value.trim() || !on.length;
+            if (on.length) on[Math.min(3, on.length) - 1].after(slide);
+            run.scrollTo({ left: at, behavior: 'instant' });
+        }
         const used = (sort ? 1 : 0) + (isNaN(min) && isNaN(max) ? 0 : 1) + ['saved', 'good', 'bulk', 'ours'].filter((k) => f[k] && f[k].checked).length;
         $('mk-count').hidden = !used; $('mk-count').textContent = used; $('no-match').hidden = n > 0 || !cards.length;
         $('mk-show').textContent = n ? 'Show ' + n + (n === 1 ? ' product' : ' products') : 'Nothing matches';

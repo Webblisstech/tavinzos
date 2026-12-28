@@ -1,8 +1,9 @@
-{{-- Sliding cards for people who are not logged in. To change a card, edit its words here. --}}
+{{-- Sliding cards at the top of Buy Logs, for visitors and members. To change a card, edit its words here. --}}
 @php
+    $hiIn   = auth()->check();
     $hiJoin = Route::has('register') ? route('register', request()->only(['ref', 'r', 'referral'])) : null;
     $hiCards = [
-        ['bars', 'logs.index', __('Accounts, VPN and codes, delivered at once'), __('Look around freely. Create an account when you want to buy, and pay from your wallet.'), null],
+        ['bars', 'logs.index', __('Accounts, VPN and codes, delivered at once'), $hiIn ? __('Choose a product and pay from your wallet.') : __('Look around freely. Create an account when you want to buy, and pay from your wallet.'), null],
         ['phone', 'numbers.index', __('Virtual numbers for your codes'), __('Pick a country and an app, get a number, and read the code right here.'), __('Get a number')],
         ['net', 'proxies.index', __('Proxies, ready to use'), __('Choose the one you need and pay from your wallet.'), __('See proxies')],
         ['plane', 'telegram.index', __('Telegram Stars and Premium'), __('Buy them for a Telegram account and pay from your wallet.'), __('Buy for Telegram')],
@@ -21,7 +22,7 @@
 @endphp
 <style>
 .hi{position:relative;min-width:0}
-.hi-run{display:flex;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none;border-radius:22px}.hi-run::-webkit-scrollbar{display:none}
+.hi-run{display:flex;overflow-x:auto;overscroll-behavior-x:contain;scroll-behavior:auto;scroll-snap-type:x mandatory;scrollbar-width:none;border-radius:22px}.hi-run::-webkit-scrollbar{display:none}
 .hi-card{--c1:var(--night);--a:#8c3b20;--b:#f08a63;--c:#4a2418;position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:flex-start;flex:0 0 100%;box-sizing:border-box;min-width:0;min-height:216px;overflow:hidden;padding:20px 18px 42px;background:var(--c1);color:#fff;scroll-snap-align:start;scroll-snap-stop:always}
 .hi-card :is(h1,h2){max-width:15ch;margin:0;color:#fff!important;font-size:23px;font-weight:800;letter-spacing:-.04em;line-height:1.18;text-wrap:balance}.hi-card p{max-width:34ch;margin:8px 0 15px;color:#ecdcd4;font-size:12.5px;line-height:1.55}
 .hi-do{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}.hi-do a{display:inline-flex;align-items:center;gap:7px;height:39px;padding:0 17px;border:1px solid rgba(255,255,255,.4);border-radius:99px;color:#fff;font-size:12.5px;font-weight:700;text-decoration:none}.hi-do a:hover{border-color:#fff}.hi-do a.is-main{border-color:var(--blue);background:var(--blue)}.hi-do a.is-main:hover{border-color:var(--blue-2);background:var(--blue-2)}.hi-do svg{width:14px;height:14px}
@@ -37,10 +38,11 @@
         @foreach ($hiCards as [$art, $to, $head, $text, $button])
             <article class="hi-card" role="group" aria-label="{{ $loop->iteration }} / {{ $loop->count }}">
                 <svg class="hi-art" viewBox="0 0 120 120" aria-hidden="true">{!! $hiArt[$art] !!}</svg>
-                @if ($loop->first)<h1>{{ $head }}</h1>@else<h2>{{ $head }}</h2>@endif
+                <h2>{{ $head }}</h2>
                 <p>{{ $text }}</p>
                 <div class="hi-do">
                     @if ($button)<a href="{{ route($to) }}" class="is-main">{{ $button }}{{ $hiIco('<path d="m9 5 7 7-7 7"/>') }}</a>
+                    @elseif ($hiIn)<a href="{{ route('wallet.index') }}" class="is-main">{{ __('Add funds') }}{{ $hiIco('<path d="m9 5 7 7-7 7"/>') }}</a>
                     @else
                         @if ($hiJoin)<a href="{{ $hiJoin }}" class="is-main">{{ __('Create account') }}</a>@endif
                         <a href="{{ route('login') }}">{{ __('Log in') }}</a>
