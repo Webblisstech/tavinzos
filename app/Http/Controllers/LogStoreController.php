@@ -133,7 +133,7 @@ class LogStoreController extends Controller
         }
 
         $data = $request->validate([
-            'slug'     => ['required', 'string', 'max:120'],
+            'slug'     => ['required', 'string', 'max:255'],
             'quantity' => ['nullable', 'integer', 'min:1', 'max:500'],
             'tokens'   => ['nullable', 'array', 'max:500'],
             'tokens.*' => ['string', 'size:20'],
@@ -426,7 +426,7 @@ class LogStoreController extends Controller
 
         $data = $request->validate([
             'items'            => ['required', 'array', 'min:1', 'max:20'],
-            'items.*.slug'     => ['required', 'string', 'max:120', 'distinct:ignore_case'],
+            'items.*.slug'     => ['required', 'string', 'max:255', 'distinct:ignore_case'],
             'items.*.quantity' => ['nullable', 'integer', 'min:1', 'max:500'],
             'items.*.tokens'   => ['nullable', 'array', 'max:500'],
             'items.*.tokens.*' => ['string', 'size:20'],
