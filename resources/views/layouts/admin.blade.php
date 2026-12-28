@@ -162,15 +162,14 @@
             ['Orders', 'admin.orders.index', 'bag'],
             ['Transactions', 'admin.transactions.index', 'wallet'],
             ['Customers', 'admin.customers.index', 'users'],
-            ['Sellers', 'admin.sellers.index', 'store'],
         ],
         'Products' => [
             ['Accounts', 'admin.logs.index', 'layers'],
             ['Categories', 'admin.categories.index', 'tag'],
-            ['External catalog', 'admin.external.index', 'link'],
             ['Numbers catalog', 'admin.numbers.index', 'hash'],
         ],
         'Website' => [
+            ['Broadcast email', 'admin.broadcasts.index', 'mail'],
             ['Banners', 'admin.banners.index', 'image'],
             ['Settings', 'admin.settings.index', 'cog'],
             ['System logs', 'admin.system-logs.index', 'alert'],
@@ -196,6 +195,7 @@
     ], fn ($i) => Route::has($i[1])));
 
     $adIcons = [
+        'mail'   => '<rect x="3" y="5.500" width="18" height="13.500" rx="3"/><path d="m4 8 8 5.500L20 8"/>',
         'home'   => '<path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>',
         'note'   => '<path d="M5 4h10l4 4v12H5zM9 10h6M9 14h6"/>',
         'bag'    => '<path d="M6 8h12l-1 12H7zM9 8V6.500a3 3 0 0 1 6 0V8"/>',
