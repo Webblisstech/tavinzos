@@ -20,7 +20,7 @@ use Illuminate\Validation\Rule;
  */
 class SellerAdminController extends Controller
 {
-    private const TABS = ['check', 'chats', 'reports', 'payouts', 'sellers', 'rules'];
+    private const TABS = ['check', 'chats', 'reports', 'payouts', 'sellers', 'reviews', 'rules'];
 
     public function index(Request $request)
     {
@@ -55,6 +55,10 @@ class SellerAdminController extends Controller
             'payouts' => ['payouts' => DB::table('seller_withdrawals')->join('sellers', 'sellers.id', '=', 'seller_withdrawals.seller_id')
                 ->orderByRaw("seller_withdrawals.status = 'pending' DESC")->orderByDesc('seller_withdrawals.id')->limit(100)
                 ->get(['seller_withdrawals.*', 'sellers.shop_name', 'sellers.full_name'])],
+            'reviews' => ['reviews' => DB::table('product_reviews')->join('log_orders', 'log_orders.id', '=', 'product_reviews.log_order_id')
+                ->leftJoin('log_products', 'log_products.id', '=', 'product_reviews.log_product_id')->leftJoin('sellers', 'sellers.id', '=', 'product_reviews.seller_id')->leftJoin('users', 'users.id', '=', 'product_reviews.user_id')
+                ->orderByDesc('product_reviews.updated_at')->limit(100)
+                ->get(['product_reviews.*', 'log_products.name as product', 'sellers.shop_name', 'users.email', 'log_orders.reference'])],
             'sellers' => ['sellers' => DB::table('sellers')->leftJoin('users', 'users.id', '=', 'sellers.user_id')->whereNot('sellers.status', 'pending')
                 ->orderBy('shop_name')->limit(300)->get(['sellers.*', 'users.email'])
                 ->each(function ($s) {
@@ -78,6 +82,24 @@ class SellerAdminController extends Controller
         return $this->done(DB::table('sellers')->where('id', $seller)->where('status', $from)
             ->update(['status' => $to, 'note' => $data['note'], 'updated_at' => now()]) === 1,
             ['approve' => 'Seller approved.', 'refuse' => 'Application refused.', 'stop' => 'Seller stopped. Their products are off sale.', 'restore' => 'Seller can sell again.'][$data['do']]);
+    }
+
+    /** Takes a store's picture and text away. The seller can add new ones. */
+    public function store(int $seller)
+    {
+        $photo = DB::table('sellers')->where('id', $seller)->value('photo');
+        $ok    = DB::table('sellers')->where('id', $seller)->update(['photo' => null, 'bio' => null, 'updated_at' => now()]) === 1;
+        ChatMedia::drop($photo);
+
+        return $this->done($ok, 'Store picture and text removed.');
+    }
+
+    public function review(Request $request, int $review)
+    {
+        $hidden = $request->validate(['hidden' => ['required', 'boolean']])['hidden'];
+        DB::table('product_reviews')->where('id', $review)->update(['hidden' => (bool) $hidden]);
+
+        return $this->done(true, $hidden ? 'Review hidden. It no longer counts.' : 'Review is showing again.');
     }
 
     public function product(Request $request, int $product)

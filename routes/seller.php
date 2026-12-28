@@ -9,9 +9,21 @@ use App\Http\Controllers\Admin\SellerAdminController;
 use App\Http\Controllers\LogStoreController;
 use App\Http\Controllers\SellerChatController;
 use App\Http\Controllers\SellerController;
+use App\Http\Controllers\ShopController;
 use Illuminate\Support\Facades\Route;
 
+// A seller's picture. Open, so the admin pages can show it too.
+Route::get('/shop-photo/{seller}', [ShopController::class, 'photo'])->whereNumber('seller')->name('shop.photo');
+
 Route::middleware('auth')->group(function () {
+    // Store pages, ratings and saved products
+    Route::get('/sellers', [ShopController::class, 'index'])->name('shop.index');
+    Route::get('/store/{shop}', [ShopController::class, 'show'])->where('shop', '[0-9]+(-[a-z0-9-]*)?')->name('shop.show');
+    Route::post('/store/profile', [ShopController::class, 'profile'])->middleware('throttle:10,1')->name('shop.profile');
+    Route::post('/store/review/{order}', [ShopController::class, 'review'])->whereNumber('order')->middleware('throttle:20,1')->name('shop.review');
+    Route::post('/store/reply/{review}', [ShopController::class, 'reply'])->whereNumber('review')->middleware('throttle:20,1')->name('shop.reply');
+    Route::post('/store/save/{slug}', [ShopController::class, 'save'])->middleware('throttle:60,1')->name('shop.save');
+
     Route::get('/sell', [SellerController::class, 'index'])->name('seller.index');
     Route::get('/reports', [SellerController::class, 'reports'])->name('seller.reports');
 
@@ -54,6 +66,8 @@ Route::middleware('auth:admin')->prefix('admin/sellers')->name('admin.sellers.')
     Route::post('/chat/{chat}', [SellerAdminController::class, 'chatAction'])->whereNumber('chat')->name('chat.action');
     Route::post('/rules', [SellerAdminController::class, 'rules'])->name('rules');
     Route::post('/seller/{seller}', [SellerAdminController::class, 'seller'])->whereNumber('seller')->name('seller');
+    Route::post('/store/{seller}', [SellerAdminController::class, 'store'])->whereNumber('seller')->name('store');
+    Route::post('/review/{review}', [SellerAdminController::class, 'review'])->whereNumber('review')->name('review');
     Route::post('/product/{product}', [SellerAdminController::class, 'product'])->whereNumber('product')->name('product');
     Route::post('/stock/{upload}', [SellerAdminController::class, 'stock'])->whereNumber('upload')->name('stock');
     Route::post('/report/{report}', [SellerAdminController::class, 'report'])->whereNumber('report')->name('report');

@@ -18,7 +18,7 @@ final class ChatMedia
     private const MAX_SIDE = 1600;
 
     /** @return array{file: string, w: int, h: int}|null null when it is not a usable picture */
-    public static function photo(UploadedFile $upload, int $chatId): ?array
+    public static function photo(UploadedFile $upload, int|string $folder, int $side = self::MAX_SIDE): ?array
     {
         [$w, $h, $kind] = @getimagesize($upload->getRealPath()) ?: [0, 0, 0];
         $ext = [IMAGETYPE_JPEG => 'jpg', IMAGETYPE_PNG => 'png', IMAGETYPE_WEBP => 'webp'][$kind] ?? null;
@@ -40,14 +40,14 @@ final class ChatMedia
                 [$w, $h] = [imagesx($from), imagesy($from)];
             }
 
-            $scale = min(1, self::MAX_SIDE / max($w, $h));
+            $scale = min(1, $side / max($w, $h));
             $nw    = max(1, (int) round($w * $scale));
             $nh    = max(1, (int) round($h * $scale));
             $to    = imagecreatetruecolor($nw, $nh);
             imagefill($to, 0, 0, imagecolorallocate($to, 255, 255, 255));
             imagecopyresampled($to, $from, 0, 0, 0, 0, $nw, $nh, $w, $h);
 
-            $file = self::place($chatId, 'jpg');
+            $file = self::place($folder, 'jpg');
             if (! imagejpeg($to, self::path($file), 84)) {
                 return null;
             }
@@ -55,7 +55,7 @@ final class ChatMedia
             return ['file' => $file, 'w' => $nw, 'h' => $nh];
         }
 
-        $file = self::place($chatId, $ext);
+        $file = self::place($folder, $ext);
 
         return copy($upload->getRealPath(), self::path($file)) ? ['file' => $file, 'w' => $w, 'h' => $h] : null;
     }
@@ -92,7 +92,7 @@ final class ChatMedia
         }
     }
 
-    private static function place(int $chatId, string $ext): string
+    private static function place(int|string $chatId, string $ext): string
     {
         $dir = storage_path('app/chat-media/' . $chatId);
         if (! is_dir($dir) && ! @mkdir($dir, 0755, true) && ! is_dir($dir)) {

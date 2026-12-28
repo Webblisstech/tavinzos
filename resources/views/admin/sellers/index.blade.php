@@ -6,7 +6,7 @@
     use App\Support\SellerMoney as Money;
 
     $seWhen = fn ($t) => \Illuminate\Support\Carbon::parse($t)->diffForHumans();
-    $seTabs = ['check' => __('To check'), 'chats' => __('Chats'), 'reports' => __('Reports'), 'payouts' => __('Payouts'), 'sellers' => __('All sellers'), 'rules' => __('Rules')];
+    $seTabs = ['check' => __('To check'), 'chats' => __('Chats'), 'reports' => __('Reports'), 'payouts' => __('Payouts'), 'sellers' => __('All sellers'), 'reviews' => __('Reviews'), 'rules' => __('Rules')];
 @endphp
 
 @section('header')
@@ -174,15 +174,33 @@
             <ul class="se-list" style="margin-top:22px">
                 @foreach ($sellers as $s)
                     <li>
-                        <div class="se-top"><div><b>{{ $s->shop_name }}</b><small>{{ $s->full_name }}, {{ $s->phone }}, {{ $s->email }}</small></div><span class="se-tag {{ $s->status === 'approved' ? 'is-ok' : 'is-bad' }}">{{ ['approved' => __('Selling'), 'stopped' => __('Stopped'), 'refused' => __('Refused')][$s->status] }}</span></div>
+                        <div class="se-top">@if ($s->photo)<img src="{{ \App\Support\Shop::photo($s) }}" alt="{{ __('Store picture') }}" width="56" height="56" style="width:56px;height:56px;flex:none;border-radius:50%;object-fit:cover">@endif<div style="flex:1;min-width:0"><b>{{ $s->shop_name }}</b><small>{{ $s->full_name }}, {{ $s->phone }}, {{ $s->email }}</small></div><span class="se-tag {{ $s->status === 'approved' ? 'is-ok' : 'is-bad' }}">{{ ['approved' => __('Selling'), 'stopped' => __('Stopped'), 'refused' => __('Refused')][$s->status] }}</span></div>
                         <dl class="se-facts"><div><dt>{{ __('Sales') }}</dt><dd>{{ number_format($s->sales) }}</dd></div><div><dt>{{ __('Reports') }}</dt><dd>{{ number_format($s->reports) }}</dd></div><div><dt>{{ __('Tried to move chats') }}</dt><dd>{{ number_format($s->tries) }}</dd></div><div><dt>{{ __('Being held') }}</dt><dd>{{ Money::format($s->money['waiting'] + $s->money['disputed']) }}</dd></div><div><dt>{{ __('Can withdraw') }}</dt><dd>{{ Money::format($s->money['ready']) }}</dd></div><div><dt>{{ __('Paid out') }}</dt><dd>{{ Money::format($s->money['paid']) }}</dd></div></dl>
                         @if ($s->note)<p class="se-dim" style="margin-top:8px">{{ $s->note }}</p>@endif
+                        @if ($s->bio)<p style="margin-top:8px">{{ $s->bio }}</p>@endif
+                        @if ($s->photo || $s->bio)<form method="POST" action="{{ route('admin.sellers.store', $s->id) }}" class="se-act">@csrf<button class="is-no">{{ __('Remove store picture and text') }}</button></form>@endif
                         @if ($s->status !== 'refused')
                             <form method="POST" action="{{ route('admin.sellers.seller', $s->id) }}" class="se-act">@csrf
                                 @if ($s->status === 'approved')<input name="note" maxlength="500" placeholder="{{ __('Reason to stop them') }}" aria-label="{{ __('Reason') }}"><button name="do" value="stop" class="is-no">{{ __('Stop selling') }}</button>
                                 @else<button name="do" value="restore">{{ __('Let them sell again') }}</button>@endif
                             </form>
                         @endif
+                    </li>
+                @endforeach
+            </ul>
+        @endif
+
+    {{-- ═════════ Reviews ═════════ --}}
+    @elseif ($tab === 'reviews')
+        @if ($reviews->isEmpty())<div class="se-none"><b>{{ __('No reviews yet') }}</b>{{ __('Buyers can rate each order from the order page.') }}</div>
+        @else
+            <ul class="se-list" style="margin-top:22px">
+                @foreach ($reviews as $v)
+                    <li>
+                        <div class="se-top"><div><b>{{ $v->stars }}/5, {{ $v->product ?? __('Deleted product') }}</b><small>{{ $v->shop_name ?? __('Your own product') }}, {{ __('by') }} {{ $v->email }}, {{ __('order') }} {{ $v->reference }}, {{ $seWhen($v->created_at) }}</small></div><span class="se-tag {{ $v->hidden ? 'is-bad' : 'is-ok' }}">{{ $v->hidden ? __('Hidden') : __('Showing') }}</span></div>
+                        @if ($v->body)<p style="margin-top:8px;white-space:pre-line;overflow-wrap:anywhere">{{ $v->body }}</p>@endif
+                        @if ($v->reply)<p class="se-dim" style="margin-top:6px;overflow-wrap:anywhere">{{ __('Seller') }}: {{ $v->reply }}</p>@endif
+                        <form method="POST" action="{{ route('admin.sellers.review', $v->id) }}" class="se-act">@csrf<button name="hidden" value="{{ $v->hidden ? 0 : 1 }}" class="{{ $v->hidden ? '' : 'is-no' }}">{{ $v->hidden ? __('Show again') : __('Hide') }}</button></form>
                     </li>
                 @endforeach
             </ul>

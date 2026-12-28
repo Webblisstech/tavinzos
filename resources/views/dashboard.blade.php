@@ -28,19 +28,9 @@
     ];
     $recentOrders = collect($recentOrders ?? []);
 
-    // In-stock products from your own store, in your admin sort order.
-    $picks ??= rescue(fn () => \Illuminate\Support\Facades\DB::table('log_products as p')
-        ->leftJoin('log_categories as c', 'c.id', '=', 'p.log_category_id')
-        ->where('p.is_active', true)->where('p.price', '>', 0)
-        // Sellers' products only when they may be sold: approved, not paused, from an active seller.
-        ->when(Route::has('seller.index'), fn ($q) => $q->leftJoin('sellers as v', 'v.id', '=', 'p.seller_id')
-            ->where(fn ($q) => $q->whereNull('p.seller_id')
-                ->orWhere(fn ($q) => $q->where('p.review_status', 'approved')->where('p.seller_paused', false)->where('v.status', 'approved'))))
-        ->where(fn ($q) => $q->whereNull('p.log_category_id')->orWhere('c.is_active', true))
-        ->whereExists(fn ($q) => $q->selectRaw('1')->from('log_items as i')->whereColumn('i.log_product_id', 'p.id')->where('i.status', 'available'))
-        ->select('p.name', 'p.price', 'p.image', 'p.category', 'c.name as cat_name', 'c.icon as cat_icon')
-        ->selectSub(fn ($q) => $q->from('log_items as s')->selectRaw('COUNT(*)')->whereColumn('s.log_product_id', 'p.id')->where('s.status', 'available'), 'stock')
-        ->orderBy('p.sort')->orderBy('p.name')->limit(4)->get(), collect());
+    // Sellers in circles, and the best-selling products of the last two weeks.
+    $topSellers = rescue(fn () => \App\Support\Shop::top(15), collect());
+    $trending   = rescue(fn () => \App\Support\Shop::trending((int) auth()->id(), 6), collect());
 
     // Colour icons, same family as the phone bar
     $art = [
@@ -135,7 +125,7 @@
     .dash .dash-bank a.dash-round { width:40px; height:40px; background:#fff; color:#2a1710; transition:transform .15s; }
     .dash .dash-bank a.dash-round:active { transform:scale(.92); }
     .dash .dash-bank a.app-bank-add { height:40px; color:#fff; }
-    @media (max-width:359px) { .dash-bank a.dash-round { display:none; } }
+    @media (max-width:419px) { .dash .dash-bank a.dash-round { display:none; } }
 
     /* Peach cards */
     .dash-duo { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:10px; margin-top:-4px; }
@@ -148,14 +138,14 @@
     @media (min-width:900px) { .dash-hero { grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); } .dash-duo { margin-top:0; } .dash-tile { display:flex; flex-direction:column; } .dash-tile .dash-round { margin-bottom:auto; } .dash-hero > nav { grid-column:1 / -1; } }
 
     /* Shortcuts */
-    .dash-apps { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:11px 6px; }
-    @media (min-width:768px) { .dash-apps { grid-template-columns:repeat(6, minmax(0,1fr)); gap:14px 6px; } }
+    .dash-apps { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:8px; }
+    @media (min-width:768px) { .dash-apps { grid-template-columns:repeat(6, minmax(0,1fr)); gap:9px; } }
     .dash .dash-app { display:flex; flex-direction:column; align-items:center; gap:5px; min-width:0; padding:0; border:0; background:transparent; color:var(--d-ink); font-size:11.5px; font-weight:600; text-align:center; cursor:pointer;
         animation:dash-pop .5s var(--d-ease) backwards; animation-delay:calc(var(--i) * 40ms + 120ms); -webkit-tap-highlight-color:transparent; }
-    .dash-app-ico { display:grid; place-items:center; width:54px; height:54px; border-radius:50%; background:var(--peach, #fae8e0); transition:transform .25s var(--d-ease), box-shadow .25s; }
-    .dash-app-ico svg { width:29px; height:29px; filter:drop-shadow(0 3px 3px rgba(15,15,20,.16)); transition:transform .3s var(--d-ease); }
-    .dash-app:hover .dash-app-ico { transform:translateY(-3px); box-shadow:0 12px 18px -12px var(--c); }
-    .dash-app:hover .dash-app-ico svg { transform:scale(1.1) rotate(-5deg); }
+    .dash .dash-app { padding:10px 4px 9px; border:1px solid var(--d-line); border-radius:14px; background:var(--d-card); transition:border-color .15s; } .dash .dash-app:hover { border-color:var(--d-text); }
+    .dash-app-ico { display:grid; place-items:center; width:32px; height:32px; transition:transform .25s var(--d-ease); }
+    .dash-app-ico svg { width:27px !important; height:27px !important; }
+    .dash-find { position:relative; margin:0; } .dash-find svg { position:absolute; left:15px; top:13px; width:17px; height:17px; color:var(--d-muted); } .dash .dash-find input { width:100%; height:43px; padding:0 16px 0 41px; border:1px solid var(--d-line); border-radius:99px; background:var(--d-card); color:var(--d-ink); font-size:16px; box-shadow:none; } .dash-find input:focus { border-color:var(--d-text); outline:0; } .dash-find input::placeholder { color:var(--d-muted); font-size:13px; } @media (min-width:900px) { .dash-hero > .dash-find { grid-column:1 / -1; max-width:520px; width:100%; } .dash .dash-find input { font-size:13px; } }
     .dash-app:active .dash-app-ico { transform:scale(.9); }
     .dash-app > span:last-child { max-width:100%; }
     .dash .dash-app.is-soon { position:relative; color:var(--d-muted); cursor:default; }
@@ -199,23 +189,6 @@
     .dash-none { padding:14px; font-size:12.5px; color:var(--d-muted); }
     .dash .dash-none a { font-weight:700; color:var(--d-text); }
 
-    /* Quick picks */
-    .dash-picks { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:9px; }
-    @media (min-width:900px) { .dash-picks { grid-template-columns:repeat(4, minmax(0,1fr)); } }
-    .dash .dash-pick { display:flex; flex-direction:column; min-width:0; border:1px solid var(--d-line); border-radius:18px; background:var(--d-card); overflow:hidden; transition:transform .25s var(--d-ease), box-shadow .25s; }
-    .dash-pick:hover { transform:translateY(-3px); box-shadow:0 20px 28px -22px rgba(15,15,20,.5); }
-    .dash-pick:active { transform:scale(.98); }
-    .dash-pic { position:relative; display:grid; place-items:center; aspect-ratio:4/3; overflow:hidden; color:var(--d-text); background:linear-gradient(140deg, var(--d-tint), transparent), var(--d-soft); }
-    .dash-pic > img { width:100%; height:100%; object-fit:cover; transition:transform .5s var(--d-ease); }
-    .dash-pick:hover .dash-pic > img { transform:scale(1.06); }
-    .dash-pic-ico { display:grid; place-items:center; }
-    .dash-pic-ico svg, .dash-pic-ico img { width:42px; height:42px; }
-    .dash-stock { position:absolute; top:8px; right:8px; padding:3px 9px; border-radius:999px; background:var(--d-card); color:var(--d-ink); font-size:10.5px; font-weight:700; box-shadow:0 4px 10px -4px rgba(15,15,20,.35); }
-    .dash-pick-text { display:flex; flex-direction:column; flex:1; gap:6px; padding:9px 11px 10px; }
-    .dash-pick-text b { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; font-size:12.5px; font-weight:600; line-height:1.35; color:var(--d-ink); word-break:break-word; }
-    .dash-pick-text span { display:flex; align-items:center; justify-content:space-between; gap:6px; margin-top:auto; font-size:13.5px; font-weight:800; color:var(--d-text); }
-    .dash-pick-text i { display:grid; place-items:center; width:27px; height:27px; flex-shrink:0; border-radius:50%; background:var(--d-red); color:#fff; }
-
     /* Your week */
     .dash-week { display:grid; grid-template-columns:minmax(0,1fr); }
     .dash-stats { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:1px; background:var(--d-line); }
@@ -243,7 +216,7 @@
     .dash-medal { display:grid; place-items:center; width:26px; height:26px; margin:0 4px; flex-shrink:0; border-radius:50%; color:#fff; font-size:11px; font-weight:800; background:var(--c); }
 
     .dash a:focus-visible, .dash button:focus-visible { outline:3px solid var(--d-text); outline-offset:2px; }
-    @media (max-width:374px) { .dash-app-ico { width:48px; height:48px; } .dash .dash-app { font-size:10.5px; } }
+    @media (max-width:374px) { .dash .dash-app { font-size:10.5px; } }
 
     @keyframes dash-rise  { from { opacity:0; transform:translateY(14px); } }
     @keyframes dash-pop   { from { opacity:0; transform:scale(.7); } }
@@ -271,7 +244,16 @@
     @endforeach
 </defs></svg>
 
+@include('shop._look')
 <div class="dash">
+
+    {{-- ═══════════ Top sellers ═══════════ --}}
+    @if ($topSellers->isNotEmpty())
+        <section style="--o:0">
+            <div class="pc-h"><h3><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 4c.900 5 3 7.100 8 8-5 .900-7.100 3-8 8-.900-5-3-7.100-8-8 5-.900 7.100-3 8-8z"/></svg>{{ __('Top sellers') }}</h3><a href="{{ route('shop.index') }}">{{ __('View all') }} {!! $arrow !!}</a></div>
+            @include('shop._sellers', ['sellers' => $topSellers])
+        </section>
+    @endif
 
     {{-- ═══════════ Greeting + wallet ═══════════ --}}
     <section style="--o:0">
@@ -300,6 +282,7 @@
             </div>
 
     {{-- ═══════════ Shortcuts ═══════════ --}}
+            <form action="{{ route('logs.index') }}" method="GET" role="search" class="dash-find"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 4.500 4.500"/></svg><input type="search" name="q" autocomplete="off" placeholder="{{ __('Search accounts, VPN, codes') }}" aria-label="{{ __('Search products') }}"></form>
     <nav class="dash-apps" aria-label="{{ __('Shortcuts') }}">
         @foreach ($shortcuts as $i => $a)
             @if ($a['route'] && ! Route::has($a['route']))
@@ -328,6 +311,14 @@
     </nav>
         </div>
     </section>
+
+    {{-- ═══════════ Trending ═══════════ --}}
+    @if ($trending->isNotEmpty())
+        <section style="--o:1">
+            <div class="pc-h"><h3>@if ($trending->sum('trend'))<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c.500 3.500 5.500 5.500 5.500 11a5.500 5.500 0 0 1-11 0c0-2 .900-3.300 2-4.500.300 1.500 1 2.200 1.800 2.500C10 9 10.500 5.500 12 3z"/></svg>{{ __('Trending now') }}@else{{ __('On sale now') }}@endif</h3><a href="{{ route('logs.index') }}">{{ __('View all') }} {!! $arrow !!}</a></div>
+            <div class="pc-list">@foreach ($trending as $p) @include('shop._card', ['link' => true]) @endforeach</div>
+        </section>
+    @endif
 
     @if ($canAnimate || $canProxy || $canSell)
         <section class="dash-promo" style="--o:1">
@@ -423,34 +414,6 @@
             </div>
         </section>
     </div>
-
-    {{-- ═══════════ Quick picks ═══════════ --}}
-    @if ($picks->isNotEmpty())
-        <section style="--o:3">
-            <div class="dash-head">
-                <h3>{{ __('Quick picks') }}</h3>
-                <a href="{{ route('logs.index') }}">{{ __('Browse all') }} {!! $arrow !!}</a>
-            </div>
-            <div class="dash-picks">
-                @foreach ($picks as $p)
-                    <a href="{{ route('logs.index') }}#cat-{{ \Illuminate\Support\Str::slug($p->cat_name ?? $p->category ?? __('Other')) }}" class="dash-pick">
-                        <span class="dash-pic">
-                            @if ($p->image)
-                                <img src="{{ route('media.show', $p->image) }}" alt="" loading="lazy">
-                            @else
-                                <span class="dash-pic-ico">@include('partials.brand-icon', ['icon' => $p->cat_icon ?? '', 'class' => 'h-10 w-10'])</span>
-                            @endif
-                            <span class="dash-stock">{{ __(':n in stock', ['n' => number_format($p->stock)]) }}</span>
-                        </span>
-                        <span class="dash-pick-text">
-                            <b>{{ $p->name }}</b>
-                            <span class="dash-num">{{ $cash($p->price) }} <i>{!! $arrow !!}</i></span>
-                        </span>
-                    </a>
-                @endforeach
-            </div>
-        </section>
-    @endif
 
     {{-- ═══════════ Your week ═══════════ --}}
     <section style="--o:4">

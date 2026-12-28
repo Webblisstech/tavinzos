@@ -14,7 +14,12 @@
 @endphp
 
 <div class="sv">
-    <div class="sv-h"><h2>{{ $seller->shop_name }}</h2><p>{{ __('Your products, sales and money.') }}</p></div>
+    @php $svFace = \App\Support\Shop::photo($seller); @endphp
+    <div class="sv-h" style="display:flex;align-items:center;gap:13px">
+        <span style="display:grid;place-items:center;overflow:hidden;width:52px;height:52px;flex:none;border-radius:50%;background:var(--peach);color:var(--brown);font-size:19px;font-weight:800">@if ($svFace)<img src="{{ $svFace }}" alt="" style="width:100%;height:100%;object-fit:cover">@else{{ mb_strtoupper(mb_substr($seller->shop_name, 0, 1)) }}@endif</span>
+        <div style="flex:1;min-width:0"><h2 style="font-size:19px">{{ $seller->shop_name }}</h2><p style="margin-top:2px"><a href="{{ \App\Support\Shop::url($seller) }}" style="color:var(--accent);font-weight:700">{{ __('See your store page') }}</a></p></div>
+        <button type="button" class="sv-alt" data-open="sv-store">{{ $svFace ? __('Edit store') : __('Add a picture') }}</button>
+    </div>
 
     @if ($errors->any() && ! $svOpen)<div class="sv-no" role="alert">@foreach ($errors->all() as $e)<p>{{ $e }}</p>@endforeach</div>@endif
 
@@ -175,6 +180,23 @@
         </dialog>
     @endforeach
 
+    {{-- ───────── Store page: picture and short text ───────── --}}
+    <dialog class="sv-dlg" id="sv-store" aria-labelledby="sv-store-h" style="max-width:440px">
+        <header><h3 id="sv-store-h">{{ __('Your store page') }}</h3>{{ $svClose }}</header>
+        <form method="POST" action="{{ route('shop.profile') }}" enctype="multipart/form-data" data-once>
+            @csrf<input type="hidden" name="_open" value="sv-store">
+            <div class="sv-body">
+                @if ($svOpen === 'sv-store' && $errors->any())<div class="sv-no" role="alert">@foreach ($errors->all() as $e)<p>{{ $e }}</p>@endforeach</div>@endif
+                <div class="sv-form">
+                    <label class="sv-f w"><span>{{ __('Picture or logo') }} <i>{{ __('optional') }}</i></span><input type="file" name="photo" accept="image/png,image/jpeg,image/webp"><small>{{ __('A square picture looks best. No phone numbers or other apps in it.') }}</small></label>
+                    @if ($svFace)<label class="sv-tick w"><input type="checkbox" name="remove" value="1"><span>{{ __('Remove the picture I have now') }}</span></label>@endif
+                    <label class="sv-f w"><span>{{ __('About your store') }} <i>{{ __('optional') }}</i></span><textarea name="bio" rows="3" maxlength="300">{{ $svOpen === 'sv-store' ? old('bio') : $seller->bio }}</textarea><small>{{ __('Buyers see this. Say what you sell and how fast you reply.') }}</small></label>
+                </div>
+            </div>
+            <footer><button type="submit" class="sv-go">{{ __('Save') }}</button></footer>
+        </form>
+    </dialog>
+
     @foreach (['sv-bank', 'sv-withdraw'] as $svId)
         @php $v = fn ($key, $now) => $svOpen === $svId ? old($key, $now) : $now; @endphp
         <dialog class="sv-dlg" id="{{ $svId }}" aria-labelledby="{{ $svId }}-h">
@@ -206,7 +228,7 @@
 @push('scripts')
 <script>
 (function () {
-    var again = {{ \Illuminate\Support\Js::from($errors->any() ? old('_open') : null) }}, earn = {{ \Illuminate\Support\Js::from(__('You earn')) }};
+    var again = {{ \Illuminate\Support\Js::from($errors->any() ? old('_open') : (request('edit') === 'store' ? 'sv-store' : null)) }}, earn = {{ \Illuminate\Support\Js::from(__('You earn')) }};
     document.addEventListener('click', function (e) {
         var o = e.target.closest('[data-open]'), d = e.target.closest('.sv-dlg');
         if (o) document.getElementById(o.dataset.open).showModal();

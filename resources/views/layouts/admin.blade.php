@@ -162,6 +162,7 @@
             ['Orders', 'admin.orders.index', 'bag'],
             ['Transactions', 'admin.transactions.index', 'wallet'],
             ['Customers', 'admin.customers.index', 'users'],
+            ['Sellers', 'admin.sellers.index', 'store'],
         ],
         'Products' => [
             ['Accounts', 'admin.logs.index', 'layers'],

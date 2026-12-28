@@ -44,6 +44,9 @@
     .ov-none { padding:44px 20px; border:1px dashed var(--line); border-radius:20px; text-align:center; color:var(--muted); } .ov-none b { display:block; color:var(--ink); font-size:15.5px; font-weight:800; }
     .ov-toast { position:fixed; left:50%; bottom:calc(var(--tabbar) + env(safe-area-inset-bottom, 0px) + 14px); z-index:210; padding:12px 18px; border-radius:22px; background:#241712; color:#fff; font-size:13px; font-weight:600; transform:translateX(-50%); } .ov-toast[hidden] { display:none; }
     @media (min-width:1024px) { .ov { grid-template-columns:minmax(0,1fr) 340px; gap:12px 24px; align-items:start; } .ov-back { grid-column:1 / -1; } .ov-side { grid-column:2; grid-row:2; position:sticky; top:0; } .ov-main { grid-column:1; grid-row:2; } .ov-bar h3 { flex:1; } .ov-bar .is-main { flex:0 0 auto; } .ov .ov-q { font-size:14px; } }
+.ov-rate{margin-top:14px;padding:15px 16px;border:1px solid var(--line);border-radius:18px;background:var(--surface);color:var(--ink)}.ov-rate>b{font-size:13.5px}.ov-rate form{display:grid;justify-items:start;gap:10px;margin:4px 0 0}.ov-rate fieldset{display:inline-flex;flex-direction:row-reverse;margin:0 0 0 -5px;padding:0;border:0}.ov-rate legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.ov-rate input{position:absolute;width:1px;height:1px;opacity:0}
+.ov-rate label{display:grid;place-items:center;width:38px;height:38px;border-radius:10px;color:var(--line);cursor:pointer}.dark .ov-rate label{color:#44444c}.ov-rate label span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.ov-rate label svg{width:27px;height:27px;fill:currentColor}.ov-rate input:checked~label{color:#e8a31c}@media(hover:hover){.ov-rate fieldset:hover label{color:var(--line)}.ov-rate fieldset label:hover,.ov-rate fieldset label:hover~label{color:#e8a31c}}.ov-rate input:focus-visible+label{outline:2px solid var(--accent)}
+.ov-rate textarea{width:100%;box-sizing:border-box;padding:10px 13px;border:1px solid var(--line);border-radius:13px;background:var(--surface);color:var(--ink);font-family:inherit;font-size:16px;resize:vertical;box-shadow:none}@media(min-width:1024px){.ov-rate textarea{font-size:13px}}.ov-rate-no{margin:6px 0 0;color:#b91c1c;font-size:12.5px;font-weight:600}.dark .ov-rate-no{color:#fca5a5}
 </style>
 
 <div class="ov">
@@ -74,6 +77,23 @@
                     <a href="{{ $sold['chat'] }}" class="ov-btn">{{ __('Message seller') }}</a>
                     @if ($sold['report'])<a href="{{ $sold['report'] }}" class="ov-btn">{{ __('Report a problem') }}</a>@endif
                 </div>
+            </section>
+        @endif
+
+        {{-- Rate it: only the buyer sees this, and it can be changed later --}}
+        @if (Route::has('shop.review') && $order->status === 'delivered')
+            @php $ovRate = rescue(fn () => \Illuminate\Support\Facades\DB::table('product_reviews')->where('log_order_id', $order->id)->first(), null, false); $ovNow = (int) old('stars', $ovRate->stars ?? 0); @endphp
+            <section class="ov-rate" id="rate">
+                <b>{{ $ovRate ? __('Your rating') : __('How was it?') }}</b>
+                @if ($errors->has('body') || $errors->has('stars'))<p class="ov-rate-no" role="alert">{{ $errors->first('stars') ?: $errors->first('body') }}</p>@endif
+                <form method="POST" action="{{ route('shop.review', ['order' => $order->id]) }}">
+                    @csrf
+                    <fieldset><legend>{{ __('Stars') }}</legend>
+                        @foreach ([5, 4, 3, 2, 1] as $n)<input type="radio" name="stars" id="ov-s{{ $n }}" value="{{ $n }}" required @checked($ovNow === $n)><label for="ov-s{{ $n }}" title="{{ [1 => __('Bad'), 2 => __('Poor'), 3 => __('Okay'), 4 => __('Good'), 5 => __('Very good')][$n] }}"><span>{{ $n }} {{ $n === 1 ? __('star') : __('stars') }}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.800 5.800 6.200.900-4.500 4.400 1.100 6.300L12 17.400l-5.600 3 1.100-6.300L3 9.700l6.200-.900z"/></svg></label>@endforeach
+                    </fieldset>
+                    <textarea name="body" maxlength="500" rows="2" placeholder="{{ __('Write a few words (optional)') }}" aria-label="{{ __('Write a few words (optional)') }}">{{ old('body', $ovRate->body ?? '') }}</textarea>
+                    <button type="submit" class="ov-btn is-main">{{ $ovRate ? __('Change rating') : __('Send rating') }}</button>
+                </form>
             </section>
         @endif
     </div>

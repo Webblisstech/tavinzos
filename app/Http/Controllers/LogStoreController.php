@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Exceptions\InsufficientFunds;
 use App\Support\BulkPrice;
+use App\Support\Shop;
 use App\Support\SellerMoney;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -51,34 +52,8 @@ class LogStoreController extends Controller
             ]);
         }
 
-        $stock = DB::table('log_items')
-            ->selectRaw('COUNT(*)')
-            ->whereColumn('log_items.log_product_id', 'log_products.id')
-            ->where('log_items.status', 'available');
-
-        $products = DB::table('log_products')
-            ->where('log_products.is_active', true)
-            ->leftJoin('log_categories', 'log_categories.id', '=', 'log_products.log_category_id')
-            ->where(function ($q) {
-                $q->whereNull('log_categories.id')
-                  ->orWhere('log_categories.is_active', true);
-            })
-            ->leftJoin('sellers', 'sellers.id', '=', 'log_products.seller_id')
-            ->where(fn ($q) => $this->allowedSeller($q))
-            ->select('log_products.*')
-            ->selectRaw('sellers.shop_name AS seller_name')
-            ->selectSub($stock, 'stock')
-            ->selectRaw('COALESCE(log_products.previewable, 0) AS previewable')
-            ->selectRaw('EXISTS (SELECT 1 FROM log_items WHERE log_items.log_product_id = log_products.id AND log_items.status = ? AND log_items.preview_url IS NOT NULL) AS has_previews', ['available'])
-            ->selectRaw('log_categories.icon AS cat_icon')
-            ->orderBy('log_products.sort')
-            ->orderBy('log_products.category')
-            ->orderBy('log_products.name')
-            ->get()
-            ->map(fn ($p) => $this->present($p))
-            // Sold out: hidden until stock is added again. Pre-order products stay.
-            ->reject(fn ($p) => $p['stock'] < 1 && ! $p['pre_order'])
-            ->values();
+        // Products on sale with their rating and seller. Sold-out ones are left out.
+        $products = Shop::products((int) $request->user()->id);
 
         $catRows = DB::table('log_categories')
             ->where('is_active', true)
@@ -106,6 +81,7 @@ class LogStoreController extends Controller
 
         return view('logs.index', [
             'groups'  => $groups,
+            'sellers' => Shop::top(15),
             'balance' => $this->money((float) $request->user()->wallet_balance),
         ]);
     }
@@ -253,7 +229,7 @@ class LogStoreController extends Controller
 
     private function askAgain(): JsonResponse
     {
-        return $this->fail(__('You bought this a moment ago and it is in My orders. Tap Buy again only if you want another one.'), 409, 'DUPLICATE');
+        return $this->fail(__('You bought this a moment ago and it is in My orders. Tap Pay again only if you want another one.'), 409, 'DUPLICATE');
     }
 
     /** The customer only ever pays the price they saw. */
@@ -662,44 +638,14 @@ class LogStoreController extends Controller
     /** Your own products, or a seller's: approved, not paused, from a seller in good standing. */
     private function allowedSeller($q): void
     {
-        $q->whereNull('log_products.seller_id')
-          ->orWhere(fn ($q) => $q->where('log_products.review_status', 'approved')
-              ->where('log_products.seller_paused', false)
-              ->where('sellers.status', 'approved'));
+        Shop::onSale($q);
     }
 
     // ═══════════════════════ Presenters ══════════════════════
 
     private function present(object $p, ?int $stock = null): array
     {
-        $stock ??= (int) ($p->stock ?? $this->stockOf($p->id));
-
-        return [
-            'slug'         => $p->slug,
-            'name'         => $p->name,
-            'seller'       => $p->seller_name ?? null,
-            'category'     => $p->category,
-            'category_id'  => $p->log_category_id ?? 0,
-            'icon'         => $p->cat_icon ?? null,
-            'image'        => $p->image ? route('media.show', $p->image) : null,
-            'country'      => $p->country,
-            'flag'         => $p->flag,
-            'description'  => $p->description,
-            'instructions' => $p->instructions,
-            'price'        => $this->money((float) $p->price),
-            // Lower prices for bigger orders: [{ min, price }], smallest quantity first.
-            'bulk'         => array_map(
-                fn ($level) => ['min' => $level['min'], 'price' => $this->money($level['price'])],
-                array_values(array_filter(BulkPrice::levels($p->bulk_prices ?? null), fn ($level) => $level['price'] < (float) $p->price && $level['min'] <= (int) $p->max_per_order))
-            ),
-            'max'          => (int) $p->max_per_order,
-            'stock'        => $stock,
-            // Pre-orders cannot be delivered yet: checkout always needs stock, so
-            // showing the button only led to an error. Shows "Sold out" instead.
-            'pre_order'    => false,
-            'previewable'  => (bool) ($p->previewable ?? false),
-            'has_previews' => (bool) ($p->has_previews ?? false),
-        ];
+        return Shop::card($p, $stock ?? (int) ($p->stock ?? $this->stockOf($p->id)));
     }
 
     private function stockOf(int $productId): int
