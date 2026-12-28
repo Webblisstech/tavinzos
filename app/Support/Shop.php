@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -55,6 +56,12 @@ final class Shop
         $sellers = self::sellers($rows->pluck('seller_id')->filter()->unique()->all())->keyBy('id');
 
         return $rows->map(fn ($p) => self::card($p, (int) $p->stock) + ['shop' => $sellers[$p->seller_id] ?? null]);
+    }
+
+    /** For people who are not logged in. Kept for 30 seconds, so many visitors at once do not slow the site. */
+    public static function forVisitors(): array
+    {
+        return Cache::remember('shop.visitors', 30, fn () => self::products(0)->all());
     }
 
     /** One product in the shape that the pages and the buy sheet use. */

@@ -55,6 +55,34 @@ class LogStoreController extends Controller
         // Products on sale with their rating and seller. Sold-out ones are left out.
         $products = Shop::products((int) $request->user()->id);
 
+        $groups = $this->grouped($products);
+
+        return view('logs.index', [
+            'groups'  => $groups,
+            'sellers' => Shop::top(15),
+            'balance' => $this->money((float) $request->user()->wallet_balance),
+        ]);
+    }
+
+    /** The first page of the site. Anyone can look; buying asks them to log in. */
+    public function welcome(Request $request)
+    {
+        if ($request->user()) {
+            return redirect()->route('logs.index');
+        }
+        if ((bool) $this->setting('store.maintenance', false)) {
+            return view('welcome');
+        }
+
+        return view('logs.index', [
+            'groups'  => $this->grouped(collect(Shop::forVisitors())),
+            'sellers' => Shop::top(15),
+        ]);
+    }
+
+    /** Puts products under their category, in your admin order. */
+    private function grouped($products): array
+    {
         $catRows = DB::table('log_categories')
             ->where('is_active', true)
             ->orderBy('sort')->orderBy('name')
@@ -79,11 +107,7 @@ class LogStoreController extends Controller
         $order = $catRows->keys()->push(0)->all();
         uksort($groups, fn ($a, $b) => array_search($a, $order) <=> array_search($b, $order));
 
-        return view('logs.index', [
-            'groups'  => $groups,
-            'sellers' => Shop::top(15),
-            'balance' => $this->money((float) $request->user()->wallet_balance),
-        ]);
+        return $groups;
     }
 
     /** The buy modal's live detail — fresh stock, in case it moved. */

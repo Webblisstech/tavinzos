@@ -24,6 +24,7 @@ class ShopController extends Controller
     {
         $seller = DB::table('sellers')->where('id', (int) $shop)->where('status', 'approved')->first();
         abort_unless($seller, 404);
+        $user = $request->user();          // empty for a visitor
 
         $reviews = DB::table('product_reviews')->where('product_reviews.seller_id', $seller->id)->where('product_reviews.hidden', false);
         $count   = (clone $reviews)->count();
@@ -31,9 +32,9 @@ class ShopController extends Controller
         return view('shop.show', [
             'seller'   => $seller,
             'info'     => Shop::sellers([$seller->id])->first(),
-            'mine'     => (int) $seller->user_id === (int) $request->user()->id,
-            'products' => Shop::products((int) $request->user()->id, $seller->id)->sortByDesc('sold')->values(),
-            'balance'  => ['amount' => (float) $request->user()->wallet_balance, 'formatted' => SellerMoney::format((float) $request->user()->wallet_balance)],
+            'mine'     => $user && (int) $seller->user_id === (int) $user->id,
+            'products' => Shop::products((int) ($user->id ?? 0), $seller->id)->sortByDesc('sold')->values(),
+            'balance'  => ['amount' => (float) ($user->wallet_balance ?? 0), 'formatted' => SellerMoney::format((float) ($user->wallet_balance ?? 0))],
             'joined'   => Carbon::parse($seller->created_at ?? $seller->agreed_at),
             'good'     => $count ? (int) round((clone $reviews)->where('stars', '>=', 4)->count() / $count * 100) : null,
             'refunded' => DB::table('seller_earnings')->where('seller_id', $seller->id)->where('status', 'refunded')->count(),

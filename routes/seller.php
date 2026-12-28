@@ -15,10 +15,12 @@ use Illuminate\Support\Facades\Route;
 // A seller's picture. Open, so the admin pages can show it too.
 Route::get('/shop-photo/{seller}', [ShopController::class, 'photo'])->whereNumber('seller')->name('shop.photo');
 
+// Anyone can look at sellers and their stores, so a shared link works.
+Route::get('/sellers', [ShopController::class, 'index'])->name('shop.index');
+Route::get('/store/{shop}', [ShopController::class, 'show'])->where('shop', '[0-9]+(-[a-z0-9-]*)?')->name('shop.show');
+
 Route::middleware('auth')->group(function () {
-    // Store pages, ratings and saved products
-    Route::get('/sellers', [ShopController::class, 'index'])->name('shop.index');
-    Route::get('/store/{shop}', [ShopController::class, 'show'])->where('shop', '[0-9]+(-[a-z0-9-]*)?')->name('shop.show');
+    // Store settings, ratings and saved products
     Route::post('/store/profile', [ShopController::class, 'profile'])->middleware('throttle:10,1')->name('shop.profile');
     Route::post('/store/review/{order}', [ShopController::class, 'review'])->whereNumber('order')->middleware('throttle:20,1')->name('shop.review');
     Route::post('/store/reply/{review}', [ShopController::class, 'reply'])->whereNumber('review')->middleware('throttle:20,1')->name('shop.reply');
@@ -57,8 +59,7 @@ Route::middleware('auth')->group(function () {
     });
 });
 
-// Use the same middleware here as your other admin pages.
-Route::middleware('auth:admin')->prefix('admin/sellers')->name('admin.sellers.')->group(function () {
+Route::middleware('admin')->prefix('admin/sellers')->name('admin.sellers.')->group(function () {
     Route::get('/', [SellerAdminController::class, 'index'])->name('index');
     Route::get('/stock/{upload}', [SellerAdminController::class, 'viewStock'])->whereNumber('upload')->name('stock.view');
     Route::get('/chat/{chat}', [SellerAdminController::class, 'chat'])->whereNumber('chat')->name('chat');

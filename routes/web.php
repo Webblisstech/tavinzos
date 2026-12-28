@@ -32,9 +32,11 @@ use App\Http\Controllers\TransactionController;
 use App\Http\Controllers\SupportController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
-});
+// First page: products and sellers, open to everyone
+Route::get('/', [LogStoreController::class, 'welcome'])->name('home');
+
+// Your old first page
+Route::view('/about', 'welcome')->name('about');
 
 Route::post('/stop-impersonating', [ImpersonationController::class, 'stop'])->middleware('auth')->name('impersonate.stop');
 

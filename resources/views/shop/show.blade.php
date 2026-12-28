@@ -1,6 +1,10 @@
-@extends('layouts.app')
+@extends(auth()->check() ? 'layouts.app' : 'layouts.store')
 
 @section('title', $seller->shop_name)
+
+{{-- What WhatsApp, Facebook and others show when the store link is shared --}}
+@section('share_text', $seller->bio ?: __('See what :shop sells, with ratings from real buyers.', ['shop' => $seller->shop_name]))
+@if ($info['photo']) @section('share_image', $info['photo']) @endif
 
 @section('content')
 @php
@@ -76,7 +80,7 @@
         @endif
     </section>
 </div>
-@include('shop._buy')
+@auth @include('shop._buy') @endauth
 @endsection
 
 @push('scripts')
