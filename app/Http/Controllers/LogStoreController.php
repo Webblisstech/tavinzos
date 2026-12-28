@@ -75,7 +75,10 @@ class LogStoreController extends Controller
             ->orderBy('log_products.category')
             ->orderBy('log_products.name')
             ->get()
-            ->map(fn ($p) => $this->present($p));
+            ->map(fn ($p) => $this->present($p))
+            // Sold out: hidden until stock is added again. Pre-order products stay.
+            ->reject(fn ($p) => $p['stock'] < 1 && ! $p['pre_order'])
+            ->values();
 
         $catRows = DB::table('log_categories')
             ->where('is_active', true)
