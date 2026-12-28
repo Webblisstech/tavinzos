@@ -26,10 +26,10 @@
                 };
 
                 return [
-                    'ref' => $v->reference, 'service' => $v->service ?: __('Number'), 'country' => $v->country, 'number' => $v->phone_number, 'code' => $v->code,
+                    'ref' => $v->reference, 'mode' => $v->gateway ?? null, 'service' => $v->service ?: __('Number'), 'country' => $v->country, 'number' => $v->phone_number, 'code' => $v->code,
                     'paid' => config('services.numbers.currency.symbol', '₦') . number_format($price, floor($price) == $price ? 0 : 2),
                     'tone' => $tone, 'label' => $label, 'owed' => $tone === 'cancelled' && $label === __('Cancelled'),
-                    'again' => ($v->gateway ?? '') === 'global2' && $tone === 'completed' && $v->code && $when->getTimestamp() > time() - 432000,
+                    'again' => in_array($v->gateway ?? '', ['usa3', 'global2'], true) && $tone === 'completed' && $v->code && $when->getTimestamp() > time() - 432000,
                     'day' => $when->isToday() ? __('Today') : ($when->isYesterday() ? __('Yesterday') : $when->format('j M Y')), 'time' => $when->format('g:i A'),
                 ];
             })->all();
@@ -376,9 +376,9 @@
     <div class="nm-code" id="ru-codebox" role="status" hidden><p>{{ __('Your code') }}</p><div class="nm-line" id="ru-codeline" style="margin:4px 0 0;padding:0;background:transparent"><span class="nm-mono" id="ru-code"></span></div></div>
     <ol>
         <li><span><b>{{ __('Use it straight away.') }}</b> {{ __('It works for a short time only. Do not keep it for later.') }}</span></li>
-        <li><span><b>{{ __('Type the code as soon as it shows.') }}</b> {{ $server['mode'] === 'global2' ? __('A second code may not come.') : __('This number gets one code. It will not get another.') }}</span></li>
+        <li><span><b>{{ __('Type the code as soon as it shows.') }}</b> {{ in_array($server['mode'], ['usa3', 'global2'], true) ? __('A second code may not come.') : __('This number gets one code. It will not get another.') }}</span></li>
         <li><span><b>{{ __('Set your own PIN and email in the app.') }}</b> {{ __('Do it right after you log in, so you can get back in without this number.') }}</span></li>
-        <li><span><b>{{ __('Do not log out.') }}</b> {{ $server['mode'] === 'global2' ? __('The app may ask for a new code, and this number may not get it.') : __('The app may ask for a new code, and this number cannot get it.') }}</span></li>
+        <li><span><b>{{ __('Do not log out.') }}</b> {{ in_array($server['mode'], ['usa3', 'global2'], true) ? __('The app may ask for a new code, and this number may not get it.') : __('The app may ask for a new code, and this number cannot get it.') }}</span></li>
         <li><span><b>{{ __('Do not use it for your bank or main account.') }}</b> {{ __('The number is not yours to keep.') }}</span></li>
     </ol>
     <button type="button" class="nm-go" id="ru-ok">{{ __('I understand') }}</button>
@@ -387,7 +387,7 @@
 <dialog class="nmd" id="again" aria-labelledby="ag-title">
     <div class="nmd-ico">{!! $line('<path d="M20 11.500A8 8 0 1 0 18 17"/><path d="M20.500 5.500v6h-6"/>', 26) !!}</div>
     <h2 id="ag-title">{{ __('Get another code?') }}</h2>
-    <p>{{ __('First ask for a new code in the app. Then we wait for it on the same number.') }}</p>
+    <p id="ag-how">{{ __('First ask for a new code in the app. Then we wait for it on the same number.') }}</p>
     <dl>
         <div><dt>{{ __('Number') }}</dt><dd class="nm-num" id="ag-num"></dd></div>
         <div><dt>{{ __('Total') }}</dt><dd class="nm-num" id="ag-price"></dd></div>
@@ -806,8 +806,8 @@
         return { card, fslot, title, status, num, codeBox, code, now, nowHead, nowText, paid, cancel, note };
     }
 
-    /* Only All countries 2 can ask the same number for one more code */
-    const canAsk = (d) => cfg.routes.again && d.mode === 'global2' && d.status === 'Completed' && !!d.code;
+    /* Only All countries 2 and USA Server 3 can ask the same number for one more code */
+    const canAsk = (d) => cfg.routes.again && (d.mode === 'global2' || d.mode === 'usa3') && d.status === 'Completed' && !!d.code;
 
     function paint(entry) {
         const d = entry.data, nd = entry.nodes;
@@ -836,6 +836,11 @@
         nd.nowText.textContent = fresh
             ? 'Then set your own PIN and email in the app, and do not log out. ' + (canAsk(d) ? 'A second code may not come.' : 'This number will not get another code.')
             : 'Type this number in ' + (d.service || 'the app') + ' and ask for the code. It works for a short time only.';
+        // An old number that is being switched on for another code
+        if (d.status === 'Waiting' && d.wake && d.wake > Date.now() / 1000) {
+            nd.nowHead.textContent = 'The number is waking up';
+            nd.nowText.textContent = 'It is ready by ' + new Date(d.wake * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '. Ask for the new code in ' + (d.service || 'the app') + ' only after that.';
+        }
         if (rulesFor === d.ref) paintRules(d);
 
         nd.cancel.classList.remove('is-claim');
@@ -886,6 +891,7 @@
             return res.body.data;
         };
         const offer = await go(); if (!offer || !offer.ask) return;
+        $('ag-how').textContent = d.mode === 'usa3' ? 'We switch the number on first. Its card tells you when to ask for the new code in the app.' : 'First ask for a new code in the app. Then we wait for it on the same number.';
         $('ag-num').textContent = d.number || '—';
         $('ag-price').textContent = offer.free ? 'Free' : offer.price.formatted;
         $('ag-ok').textContent = offer.free ? 'Wait for a new code' : 'Pay ' + offer.price.formatted;
@@ -989,7 +995,7 @@
     let sweeping = false;
 
     function gap(mode) {
-        const base = (mode === 'usa' ? cfg.pollUsa : mode === 'usa2' || mode === 'global2' ? 5 : cfg.pollGlobal) * 1000;
+        const base = (mode === 'usa' ? cfg.pollUsa : mode === 'usa2' || mode === 'usa3' || mode === 'global2' ? 5 : cfg.pollGlobal) * 1000;
         return Math.max(base, waiting() * 1300);
     }
 

@@ -30,12 +30,12 @@ class NumberOverrideController extends Controller
             'price'   => (float) $s['price'],
             'blocked' => isset($hiddenServices[mb_strtolower(trim((string) $s['code']))]),
         ]);
-        // Server 2 codes carry its own word in front, so hiding one here never touches server 1.
-        $services2 = collect($numbers->catalogServiceNames('usa2'))->map(fn ($s) => [
-            'code'    => 'usa2:' . $s['code'],
+        // Server 2 and 3 codes carry their own word in front, so hiding one never touches another server.
+        $extra = fn (string $server) => collect($numbers->catalogServiceNames($server))->map(fn ($s) => [
+            'code'    => $server . ':' . $s['code'],
             'name'    => (string) $s['name'],
             'price'   => (float) $s['price'],
-            'blocked' => isset($hiddenServices[mb_strtolower('usa2:' . $s['code'])]),
+            'blocked' => isset($hiddenServices[mb_strtolower($server . ':' . $s['code'])]),
         ]);
         $countries = collect($numbers->catalogCountryNames())->map(fn ($name) => [
             'name'    => (string) $name,
@@ -44,7 +44,8 @@ class NumberOverrideController extends Controller
 
         return view('admin.numbers.index', [
             'services'    => $services,
-            'services2'   => $services2,
+            'services2'   => $extra('usa2'),
+            'services3'   => $extra('usa3'),
             'countries'   => $countries,
             'countryList' => $numbers->catalogCountries(),
             'hiddenTiers' => count($hidden('block_tier')),
