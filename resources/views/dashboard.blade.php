@@ -47,6 +47,7 @@
         'key'    => '<path d="M17.500 14.500 5.800 26.200M9.300 22.700l3.300 3.300M13 19l2.600 2.600" fill="none" stroke="#d9682e" stroke-width="3.600" stroke-linecap="round" stroke-linejoin="round"/><circle cx="21" cy="11" r="8" fill="url(#dz-amber)"/><circle cx="22.700" cy="9.300" r="2.700" fill="#fff"/>',
         'gift'   => '<rect x="5.500" y="14" width="21" height="14.500" rx="3.500" fill="url(#dz-red)"/><rect x="3.500" y="9.500" width="25" height="7" rx="2.500" fill="#f49b76"/><path d="M13.700 9.500h4.600v19h-4.600z" fill="url(#dz-amber)"/><path d="M16 9.500c-1.500-4-4-6-6.300-5.200-2.400 1-1.700 5.200 6.300 5.200zM16 9.500c1.500-4 4-6 6.300-5.200 2.400 1 1.700 5.200-6.300 5.200z" fill="none" stroke="#e8894f" stroke-width="2.200" stroke-linejoin="round"/>',
         'shop'   => '<path d="M6 13h20v12.500a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3z" fill="#fbd9ca"/><rect x="9" y="19" width="6" height="5" rx="1.400" fill="#fff"/><path d="M18 28.500V21a2 2 0 0 1 2-2h1a2 2 0 0 1 2 2v7.500z" fill="#b5390f"/><path d="M7.500 4h17a2 2 0 0 1 1.900 1.400L29 13H3l2.600-7.600A2 2 0 0 1 7.500 4z" fill="url(#dz-red)"/><path d="M3 13a3.250 3.250 0 0 0 6.500 0zM16 13a3.250 3.250 0 0 0 6.500 0z" fill="#c93f12"/><path d="M9.500 13a3.250 3.250 0 0 0 6.500 0zM22.500 13a3.250 3.250 0 0 0 6.500 0z" fill="#ffb989"/>',
+        'web'    => '<rect x="3" y="5" width="26" height="22" rx="5" fill="url(#dz-red)"/><path d="M3 12h26v10a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5z" fill="#fff"/><circle cx="7.500" cy="8.500" r="1.300" fill="#fff"/><circle cx="11.500" cy="8.500" r="1.300" fill="#fff"/><rect x="7" y="15" width="8.500" height="8.500" rx="2" fill="#f49b76"/><path d="M18.500 16.500H25M18.500 20h4.500" stroke="#8a4a31" stroke-width="2" stroke-linecap="round"/>',
         'more'   => '<rect x="4" y="4" width="11" height="11" rx="3.8" fill="url(#dz-red)"/><rect x="17" y="4" width="11" height="11" rx="3.8" fill="url(#dz-blue)"/><rect x="4" y="17" width="11" height="11" rx="3.8" fill="url(#dz-amber)"/><rect x="17" y="17" width="11" height="11" rx="5.5" fill="url(#dz-green)"/>',
     ];
 
@@ -77,6 +78,18 @@
         array_splice($shortcuts, 2, 0, [['label' => $hasShop ? __('My shop') : __('Sell'), 'route' => 'seller.index', 'art' => 'shop', 'c' => '#c93f12']]);
     }
     $sellKeep = $canSell ? rescue(fn () => rtrim(rtrim(number_format(100 - (float) \App\Support\SellerMoney::rules()->fee_percent, 2), '0'), '.'), null, false) : null;
+
+    // Websites, once the page is live. It takes the place of a "Soon" page, or of Add funds
+    // (which is already on the wallet card), so the rows stay full.
+    if (Route::has('websites.index')) {
+        $list = collect($shortcuts);
+        $out  = $list->search(fn ($a) => $a['route'] && ! Route::has($a['route']));
+        if ($out === false) $out = $list->search(fn ($a) => $a['route'] === 'wallet.index');
+        if ($out !== false) array_splice($shortcuts, $out, 1);
+        array_splice($shortcuts, 3, 0, [['label' => __('Websites'), 'route' => 'websites.index', 'art' => 'web', 'c' => '#c93f12']]);
+    }
+    $canSite = Route::has('websites.index')
+        && rescue(fn () => \Illuminate\Support\Facades\DB::table('site_products')->where('active', 1)->exists(), false, false);
 
     $stats = [
         ['label' => __('Average order'), 'value' => $average['formatted'], 'sub' => $orders . ' ' . trans_choice('order|orders', $orders)],
@@ -320,13 +333,20 @@
         </section>
     @endif
 
-    @if ($canAnimate || $canProxy || $canSell)
+    @if ($canAnimate || $canProxy || $canSell || $canSite)
         <section class="dash-promo" style="--o:1">
             @if ($canAnimate)
             <a href="{{ route('playground.index', ['tool' => 'video']) }}" class="dash-vid">
                 <span class="dash-vid-ico"><svg viewBox="0 0 24 24" width="22" height="22" style="display:block;width:22px !important;height:22px !important;max-width:none !important" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="12.500" height="12" rx="3"/><path d="m15.500 10.500 5.500-3v9l-5.500-3z"/></svg></span>
                 <span class="dash-vid-text"><b>{{ __('Image to video') }}</b><small>{{ __('Make a picture, then watch it move') }}</small></span>
                 <span class="dash-vid-go">{{ __('Try it') }}</span>
+            </a>
+            @endif
+            @if ($canSite)
+            <a href="{{ route('websites.index') }}" class="dash-vid">
+                <span class="dash-vid-ico is-still"><svg viewBox="0 0 24 24" width="22" height="22" style="display:block;width:22px !important;height:22px !important;max-width:none !important" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.500" width="18" height="15" rx="3"/><path d="M3 9.500h18M6.500 7h.1M9.500 7h.1"/></svg></span>
+                <span class="dash-vid-text"><b>{{ __('Get a website') }}</b><small>{{ __('Already built. Try it before you pay') }}</small></span>
+                <span class="dash-vid-go">{{ __('Open') }}</span>
             </a>
             @endif
             @if ($canProxy)
