@@ -13,6 +13,7 @@ use App\Http\Controllers\Admin\AdminDashboardController;
 use App\Http\Controllers\Admin\AdminTransactionController;
 use App\Http\Controllers\Admin\LogAdminController;
 use App\Http\Controllers\TrackingController;
+use App\Http\Controllers\Admin\WebsiteAdminController;
 use App\Http\Controllers\Admin\LogCategoryController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\LogStoreController;
@@ -30,6 +31,7 @@ use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\TelegramController;
 use App\Http\Controllers\TransactionController;
 use App\Http\Controllers\SupportController;
+use App\Http\Controllers\WebsiteController;
 use Illuminate\Support\Facades\Route;
 
 // First page: products and sellers, open to everyone
@@ -283,6 +285,27 @@ Route::middleware(['guest', 'throttle:20,1'])->group(function () {
     Route::get('/auth/google', [GoogleController::class, 'redirect'])->name('google.redirect');
     Route::get('/auth/google/callback', [GoogleController::class, 'callback'])->name('google.callback');
 });
+// Websites for sale
+Route::get('/websites/picture/{name}', [WebsiteController::class, 'picture'])->name('websites.picture');
+
+Route::middleware('auth')->prefix('websites')->name('websites.')->group(function () {
+    Route::get('/', [WebsiteController::class, 'index'])->name('index');
+    Route::post('/buy', [WebsiteController::class, 'purchase'])->middleware('throttle:20,1,site-buy')->name('purchase');
+    Route::post('/order/{ref}/details', [WebsiteController::class, 'update'])->name('details');
+    Route::post('/order/{ref}/cancel', [WebsiteController::class, 'cancel'])->name('cancel');
+    Route::get('/order/{ref}/download', [WebsiteController::class, 'download'])->middleware('throttle:30,1,site-file')->name('download');
+});
+
+Route::middleware('admin')->prefix('admin/websites')->name('admin.websites.')->group(function () {
+    Route::get('/', [WebsiteAdminController::class, 'index'])->name('index');
+    Route::post('/save', [WebsiteAdminController::class, 'save'])->name('save');
+    Route::post('/picture', [WebsiteAdminController::class, 'picture'])->name('picture');
+    Route::post('/upload', [WebsiteAdminController::class, 'upload'])->name('upload');
+    Route::post('/order/{ref}', [WebsiteAdminController::class, 'order'])->name('order');
+    Route::post('/{id}/toggle', [WebsiteAdminController::class, 'toggle'])->whereNumber('id')->name('toggle');
+    Route::post('/{id}/remove', [WebsiteAdminController::class, 'remove'])->whereNumber('id')->name('remove');
+});
+
 require __DIR__.'/auth.php';
 require __DIR__.'/followers.php';
 require __DIR__.'/seller.php';

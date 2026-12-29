@@ -168,6 +168,7 @@
             ['Accounts', 'admin.logs.index', 'layers'],
             ['Categories', 'admin.categories.index', 'tag'],
             ['Numbers catalog', 'admin.numbers.index', 'hash'],
+            ['Websites', 'admin.websites.index', 'globe'],
         ],
         'Website' => [
             ['Broadcast email', 'admin.broadcasts.index', 'mail'],
@@ -196,6 +197,7 @@
     ], fn ($i) => Route::has($i[1])));
 
     $adIcons = [
+        'globe'  => '<circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c5 5 5 12 0 17M12 3.500c-5 5-5 12 0 17"/>',
         'mail'   => '<rect x="3" y="5.500" width="18" height="13.500" rx="3"/><path d="m4 8 8 5.500L20 8"/>',
         'home'   => '<path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>',
         'note'   => '<path d="M5 4h10l4 4v12H5zM9 10h6M9 14h6"/>',

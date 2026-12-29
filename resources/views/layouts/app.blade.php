@@ -408,6 +408,7 @@
             ['label' => __('Overview'),        'route' => 'dashboard',          'icon' => 'home'],
             ['label' => __('Virtual numbers'), 'route' => 'numbers.index',      'icon' => 'hash'],
             ['label' => __('Logs store'),      'route' => 'logs.index',         'icon' => 'bag'],
+            ['label' => __('Websites'),        'route' => 'websites.index',     'icon' => 'site'],
             ...($canSell ? [['label' => $sellName, 'route' => 'seller.index', 'icon' => 'shop']] : []),
         ],
         __('Account') => [
@@ -446,6 +447,7 @@
         'grow'   => '<rect x="3.5" y="3.5" width="25" height="25" rx="7" fill="url(#nv-pink)"/><path d="M8.500 21.500l5-5.500 3.700 3.500 6.300-8" fill="none" stroke="#fff" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/><path d="M18.800 10.800l5-.3.200 5" fill="none" stroke="#fff" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/>',
         'spark'  => '<path d="M18.500 6.500c1.200 6 3.500 8.300 9.500 9.500-6 1.200-8.300 3.500-9.500 9.500-1.200-6-3.500-8.300-9.500-9.500 6-1.200 8.300-3.500 9.500-9.500z" fill="url(#nv-amber)" stroke="url(#nv-amber)" stroke-width="1.500" stroke-linejoin="round"/><path d="M8.500 3.500c.6 2.900 1.600 3.900 4.500 4.500-2.900.6-3.900 1.600-4.500 4.500C7.900 9.600 6.900 8.600 4 8c2.900-.6 3.900-1.600 4.500-4.500zM8 20.500c.5 2.400 1.300 3.200 3.700 3.700-2.400.5-3.200 1.300-3.700 3.700-.5-2.400-1.300-3.200-3.700-3.700 2.400-.5 3.200-1.300 3.700-3.700z" fill="#ff9d6b"/>',
         'ticket' => '<g transform="rotate(-18 16 16)"><path d="M5.500 8.500h21A2.500 2.500 0 0 1 29 11v2.300a2.800 2.800 0 0 0 0 5.400V21a2.500 2.500 0 0 1-2.500 2.500h-21A2.500 2.500 0 0 1 3 21v-2.300a2.800 2.800 0 0 0 0-5.400V11a2.500 2.500 0 0 1 2.500-2.500z" fill="url(#nv-teal)"/><path d="M20.500 11v10" stroke="#fff" stroke-width="1.800" stroke-linecap="round" stroke-dasharray=".1 3.300"/><path d="M8 13.800h8M8 18.200h5" stroke="#fff" stroke-width="2.200" stroke-linecap="round"/></g>',
+        'web'    => '<rect x="3" y="5" width="26" height="22" rx="5" fill="url(#nv-red)"/><path d="M3 12h26v10a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5z" fill="#fff"/><circle cx="7.500" cy="8.500" r="1.300" fill="#fff"/><circle cx="11.500" cy="8.500" r="1.300" fill="#fff"/><rect x="7" y="15" width="8.500" height="8.500" rx="2" fill="#f49b76"/><path d="M18.500 16.500H25M18.500 20h4.500" stroke="#8a4a31" stroke-width="2" stroke-linecap="round"/>',
         'net'    => '<rect x="4" y="5" width="24" height="10" rx="3.600" fill="url(#nv-blue)"/><rect x="4" y="17" width="24" height="10" rx="3.600" fill="#8a4a31"/><circle cx="9.300" cy="10" r="1.800" fill="#fff"/><circle cx="9.300" cy="22" r="1.800" fill="#fff"/><path d="M15 10h8M15 22h8" stroke="#fff" stroke-width="2.200" stroke-linecap="round"/>',
         'track'  => '<path d="M14.500 3.500 25.500 9v11.500L14.500 26 3.500 20.500V9z" fill="#d99a5b"/><path d="M14.500 14.500V26l-11-5.500V9z" fill="#c07f40"/><path d="M14.500 3.500 25.500 9l-11 5.500L3.500 9z" fill="#efbd84"/><path d="m9 6.250 11 5.500v4l-2.500 1.200v-4L6.500 7.500z" fill="#a5672c"/><path d="m25.500 25.500 3 3" stroke="#7a3a22" stroke-width="3.600" stroke-linecap="round"/><circle cx="21.500" cy="21.500" r="5.700" fill="#fdeee7" stroke="url(#nv-blue)" stroke-width="2.600"/>',
         'plane'  => '<path d="M29 4 3.200 13.600a.7.7 0 0 0 0 1.300l7.600 2.900z" fill="#f7b79a"/><path d="M29 4 10.800 17.800l1.700 8.700z" fill="#8f2d0b"/><path d="M29 4 12.500 26.500l4.700-5z" fill="#e2693c"/><path d="M29 4 15 19.700l8.300 6.500a.8.8 0 0 0 1.300-.5z" fill="url(#nv-blue)"/>',
@@ -464,6 +466,7 @@
             ['label' => __('Logs store'),      'route' => 'logs.index',         'art' => 'bag',    'c' => '#8a4a31'],
             ...($canSell ? [['label' => $sellName, 'route' => 'seller.index', 'art' => 'shop', 'c' => '#c93f12']] : []),
             ['label' => __('Proxies'),        'route' => 'proxies.index',     'art' => 'net',    'c' => '#8a4a31'],
+            ['label' => __('Websites'),       'route' => 'websites.index',    'art' => 'web',    'c' => '#c93f12'],
             // These show "Soon" until a route with that name exists, then become links by themselves.
             ['label' => __('Telegram'),       'route' => 'telegram.index',    'art' => 'plane',  'c' => '#d9562a'],
             ['label' => __('Grow followers'), 'route' => 'followers.index',   'art' => 'grow',   'c' => '#e0693c'],
@@ -507,6 +510,7 @@
         'shop'   => '<path d="M4 9.500 5.500 4h13L20 9.500M4 9.500a2.700 2.700 0 0 0 5.300 0 2.700 2.700 0 0 0 5.400 0 2.700 2.700 0 0 0 5.300 0M5.500 12.500V20h13v-7.500M10 20v-4.500h4V20"/>',
         'mail'   => '<path d="M4 6.500A2.500 2.500 0 0 1 6.500 4h11A2.500 2.500 0 0 1 20 6.500v7a2.500 2.500 0 0 1-2.500 2.500H11l-4.500 4v-4A2.500 2.500 0 0 1 4 13.500zM8 8.500h8M8 12h5"/>',
         'flag'   => '<path d="M6 21V4M6 5h11.500l-2.500 4 2.500 4H6"/>',
+        'site'   => '<rect x="3" y="4.500" width="18" height="15" rx="3"/><path d="M3 9.500h18M6.500 7h.1M9.500 7h.1"/>',
         'menu'   => '<path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/>',
     ];
 
